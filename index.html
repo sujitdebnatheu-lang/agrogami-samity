@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>অগ্রগামী শ্রমিক সমিতি - Osmani Nagar, Sylhet</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1e3a5f;
+      --primary-light: #2b548a;
+      --accent: #0d9488;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #16a34a;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 1.35rem; }
+    header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.92; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .role-badge {
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .sync-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    .btn-light { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+    .btn-light:hover { background: rgba(255,255,255,0.28); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { opacity: 0.92; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { opacity: 0.9; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: #f8fafc; color: var(--primary); border: 1px solid #cbd5e1; }
+    .btn-outline:hover { background: #eef2f6; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    .hidden { display: none !important; }
+
+    nav.tabs {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 4px;
+      padding: 0 24px;
+      overflow-x: auto;
+    }
+    nav.tabs button {
+      background: transparent;
+      color: var(--muted);
+      border-radius: 0;
+      padding: 14px 18px;
+      border-bottom: 3px solid transparent;
+      font-size: 0.95rem;
+      white-space: nowrap;
+    }
+    nav.tabs button.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    main { max-width: 1360px; margin: 20px auto; padding: 0 18px 40px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+    }
+    .kpi-label { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 1.55rem; font-weight: 700; color: var(--primary); }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .text-success { color: var(--success); }
+    .text-danger { color: var(--danger); }
+    .text-warning { color: var(--warning); }
+
+    .split-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    input, select, textarea {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .privacy-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      margin-bottom: 14px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      background: #fff;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 11px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; font-weight: 700; color: var(--primary); white-space: nowrap; }
+    tr:hover { background: #f9fafb; }
+    tr.my-row { background: #f0fdfa !important; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .locked-cell { color: var(--muted); font-style: italic; font-size: 0.8rem; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-due { background: #fef3c7; color: #92400e; }
+    .badge-self { background: #ccfbf1; color: #115e59; margin-left: 6px; }
+
+    /* মোবাইল কার্ড ভিউ (শুধু ছোট স্ক্রিনে দেখাবে) */
+    .mobile-cards-list {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .m-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .m-card.my-card {
+      border-color: var(--accent);
+      background: #f0fdfa;
+    }
+    .m-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .m-card-title { font-weight: 700; font-size: 1rem; color: var(--primary); }
+    .m-card-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .m-card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+    .m-stat {
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #eef2f6;
+    }
+    .m-stat span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .m-stat strong { font-size: 0.92rem; }
+    .m-months-box {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 0.8rem;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .m-month-chip {
+      background: #f1f5f9;
+      padding: 5px 6px;
+      border-radius: 5px;
+      text-align: center;
+    }
+    .m-card-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media (max-width: 768px) {
+      header { padding: 14px 16px; }
+      header h1 { font-size: 1.15rem; }
+      nav.tabs { padding: 0 10px; }
+      nav.tabs button { padding: 12px 12px; font-size: 0.86rem; }
+      main { padding: 12px 12px 32px; margin-top: 8px; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .kpi-value { font-size: 1.25rem; }
+      .card { padding: 14px; }
+      .desktop-only-view { display: none !important; }
+      .mobile-cards-list { display: flex; }
+      .toolbar input, .toolbar select { width: 100%; }
+      .toolbar > div:first-child { width: 100%; }
+    }
+
+    @media (max-width: 420px) {
+      .grid-4 { grid-template-columns: 1fr; }
+      .m-card-grid { grid-template-columns: 1fr; }
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 10px; max-width: 520px; width: 100%;
+      padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal h3 { margin: 0 0 14px; color: var(--primary); }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.85rem; margin-bottom: 4px; font-weight: 600; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; }
+    .months-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 8px;
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .month-box label { font-size: 0.76rem; color: var(--muted); margin-bottom: 2px; }
+    .month-box input { padding: 5px 7px; font-size: 0.82rem; }
+    .help-text { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>অগ্রগামী শ্রমিক সমিতি</h1>
+    <p>Osmani Nagar, Sylhet • ২৭ সদস্যের ৩-ধাপের মাসিক চাঁদা, অফিস ভাড়া বকেয়া ও গাড়ি (ঢাকা মেট্রো-ন- ১৪-৮৭৩৮) আয়-ব্যয় রেজিস্টার</p>
+  </div>
+  <div class="header-actions">
+    <span class="sync-pill" id="syncStatus">মোড: লোকাল (অফলাইন/ডেমো)</span>
+    <span class="role-badge" id="roleBadge">মোড: Guest</span>
+    <button class="btn-light" onclick="openLoginModal()">পাসওয়ার্ড লগইন</button>
+    <button class="btn-accent" onclick="openShareModal()">Share</button>
+    <button class="btn-light" onclick="exportBackup()">ব্যাকআপ (JSON)</button>
+    <button class="btn-light" onclick="document.getElementById('importFile').click()">রিস্টোর</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+    <button class="btn-light admin-only hidden" onclick="resetDefaultData()">ডিফল্ট ডাটা</button>
+    <button class="btn-light hidden" id="logoutBtn" onclick="logoutUser()">লগআউট</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="active" onclick="switchTab('dashboard', this)">📊 সারসংক্ষেপ (Dashboard)</button>
+  <button onclick="switchTab('members', this)">👥 চাঁদা ও বকেয়া (২৭ সদস্য)</button>
+  <button onclick="switchTab('vehicle', this)">🚚 গাড়ির আয়-ব্যয়</button>
+</nav>
+
+<main>
+  <!-- DASHBOARD -->
+  <section id="dashboard" class="section active">
+    <div id="myDashboardBanner" class="privacy-banner hidden"></div>
+    <div class="grid-4" id="kpiGrid"></div>
+
+    <div class="card" style="margin-bottom:20px">
+      <h3 style="margin-top:0;color:var(--primary)">⚙️ ৩-ধাপের মাসিক চাঁদা কাঠামো (এপ্রিল ২০২৫ – ডিসেম্বর ২০২৬, ২০ মাস)</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;font-size:0.9rem">
+        <div style="padding:10px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
+          <strong>১ম ধাপ (এপ্রিল–অক্টোবর ২০২৫):</strong><br/>৭ মাস × ৳২০০ = <strong>৳১,৪০০</strong>
+        </div>
+        <div style="padding:10px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
+          <strong>২য় ধাপ (নভেম্বর ২০২৫–মার্চ ২০২৬):</strong><br/>৫ মাস × ৳১,০০০ = <strong>৳৫,০০০</strong>
+        </div>
+        <div style="padding:10px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
+          <strong>৩য় ধাপ (এপ্রিল–ডিসেম্বর ২০২৬):</strong><br/>চলমান ৮ মাস × ৳৫০০ = <strong>৳৪,০০০</strong>
+        </div>
+        <div style="padding:10px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0">
+          <strong>সদস্য প্রতি মোট প্রাপ্য (২০ মাস):</strong><br/><strong style="font-size:1.05rem;color:var(--success)">৳১০,৪০০</strong> (২৭ জনে ৳২,৮০,৮০০)
+        </div>
+      </div>
+    </div>
+
+    <div class="split-box">
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--primary)">🏦 নগদ তহবিল বিভাজন (ব্যাংক ও কোষাধ্যক্ষ)</h3>
+        <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px">
+          মোট হাতে থাকা নগদ তহবিল থেকে ব্যাংক অ্যাকাউন্টের জমা বাদ দিলে কোষাধ্যক্ষের কাছে থাকা নগদ টাকা স্বয়ংক্রিয়ভাবে হিসাব হয়।
+        </p>
+        <div class="input-row">
+          <label for="bankInput"><strong>ব্যাংক অ্যাকাউন্টে জমা (৳):</strong></label>
+          <input type="number" id="bankInput" />
+          <button class="btn-primary admin-only hidden" onclick="updateBankBalance()">আপডেট করুন</button>
+        </div>
+        <div style="margin-top:14px;padding:12px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+            <span>মোট হাতে থাকা নগদ তহবিল:</span>
+            <strong id="dashTotalCash">৳0</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+            <span>ব্যাংক অ্যাকাউন্টে জমা:</span>
+            <strong id="dashBankCash" class="text-success">৳0</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;border-top:1px dashed #cbd5e1;padding-top:6px">
+            <span>কোষাধ্যক্ষের কাছে নগদ (Cash with Treasurer):</span>
+            <strong id="dashTreasurerCash" style="color:var(--primary);font-size:1.1rem">৳0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--primary)">🏛️ সমিতির সর্বমোট সম্পদ ও বকেয়া স্থিতি</h3>
+        <div id="assetSummary" style="font-size:0.92rem;line-height:1.8"></div>
+      </div>
+    </div>
+
+    <!-- ডেস্কটপ স্টেটমেন্ট টেবিল -->
+    <div class="table-wrap desktop-only-view">
+      <table>
+        <thead>
+          <tr>
+            <th>হিসাবের প্রধান খাত ও বিবরণ</th>
+            <th class="num">মোট আয় / আদায় (৳)</th>
+            <th class="num">মোট ব্যয় / খরচ (৳)</th>
+            <th class="num">নিট স্থিতি (৳)</th>
+            <th class="num">বকেয়া স্থিতি (৳)</th>
+          </tr>
+        </thead>
+        <tbody id="statementBody"></tbody>
+      </table>
+    </div>
+
+    <!-- মোবাইল স্টেটমেন্ট কার্ড -->
+    <div class="mobile-cards-list" id="mobileStatementCards"></div>
+  </section>
+
+  <!-- MEMBERS -->
+  <section id="members" class="section">
+    <div id="memberPrivacyBanner" class="privacy-banner"></div>
+
+    <div class="toolbar">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="text" id="memberSearch" placeholder="নাম, পদবী বা ক্রমিক খুঁজুন..." oninput="renderMembers()" />
+        <select id="dueFilter" onchange="renderMembers()">
+          <option value="all">সকল সদস্য (২৭ জন)</option>
+          <option value="due">যাদের বকেয়া আছে</option>
+          <option value="clear">কোনো বকেয়া নেই</option>
+        </select>
+      </div>
+      <div id="memberTotalsBadge" style="font-weight:600;color:var(--primary)"></div>
+    </div>
+
+    <!-- ডেস্কটপ সদস্য টেবিল -->
+    <div class="table-wrap desktop-only-view">
+      <table>
+        <thead>
+          <tr id="membersHeadRow"></tr>
+        </thead>
+        <tbody id="membersBody"></tbody>
+      </table>
+    </div>
+
+    <!-- মোবাইল সদস্য কার্ড ভিউ -->
+    <div class="mobile-cards-list" id="mobileMembersCards"></div>
+  </section>
+
+  <!-- VEHICLE -->
+  <section id="vehicle" class="section">
+    <div class="toolbar">
+      <div>
+        <strong style="color:var(--primary)">গাড়ির নং: ঢাকা মেট্রো-ন- ১৪-৮৭৩৮</strong> | চালক: <strong>01838582242</strong> | ক্রয়মূল্য: <strong>৳১,৬০,০০০</strong>
+      </div>
+      <button class="btn-primary admin-only hidden" onclick="openVehicleModal()">+ নতুন মাসের আয়-ব্যয় যোগ করুন</button>
+    </div>
+
+    <!-- ডেস্কটপ গাড়ির টেবিল -->
+    <div class="table-wrap desktop-only-view">
+      <table>
+        <thead>
+          <tr>
+            <th>ক্রমিক</th>
+            <th>মাস / সময়কাল</th>
+            <th>বিবরণ ও প্রধান খরচের খাত</th>
+            <th class="num">এন্ট্রি</th>
+            <th class="num">মোট আয় (৳)</th>
+            <th class="num">মোট ব্যয় (৳)</th>
+            <th class="num">মাসিক নিট লাভ/ক্ষতি (৳)</th>
+            <th class="num">ক্রমপুঞ্জিত লাভ (৳)</th>
+          </tr>
+        </thead>
+        <tbody id="vehicleBody"></tbody>
+      </table>
+    </div>
+
+    <!-- মোবাইল গাড়ির কার্ড ভিউ -->
+    <div class="mobile-cards-list" id="mobileVehicleCards"></div>
+  </section>
+</main>
+
+<!-- Login Modal -->
+<div class="modal-backdrop" id="loginModal">
+  <div class="modal">
+    <h3>পাসওয়ার্ড দিয়ে প্রবেশ করুন</h3>
+    <div class="form-group">
+      <label>অ্যাক্সেস ধরন</label>
+      <select id="loginRoleSelect" onchange="toggleMemberLoginField()">
+        <option value="admin">অ্যাডমিন (সম্পূর্ণ Edit ও সব হিসাব)</option>
+        <option value="member">সদস্য (ড্যাশবোর্ড + সব সাধারণ তথ্য + শুধু নিজের চাঁদার হিসাব)</option>
+      </select>
+    </div>
+    <div class="form-group hidden" id="memberLoginIdGroup">
+      <label>সদস্য ক্রমিক নম্বর (১ থেকে ২৭)</label>
+      <input type="number" id="loginMemberId" min="1" max="27" placeholder="যেমন: 1" />
+    </div>
+    <div class="form-group">
+      <label>পাসওয়ার্ড</label>
+      <input type="password" id="loginPasswordInput" placeholder="পাসওয়ার্ড লিখুন" />
+    </div>
+    <p class="help-text">
+      ডিফল্ট অ্যাডমিন পাসওয়ার্ড: <strong>admin123</strong><br/>
+      সদস্যদের ডিফল্ট পাসওয়ার্ড: <strong>1234</strong> (সদস্য লগইনে ড্যাশবোর্ড ও নিজের চাঁদার হিসাব দেখা যাবে, অন্য সদস্যদের চাঁদার হিসাব গোপন থাকবে)
+    </p>
+    <div class="modal-actions">
+      <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('loginModal')">বাতিল</button>
+      <button class="btn-primary" onclick="performLogin()">প্রবেশ করুন</button>
+    </div>
+  </div>
+</div>
+
+<!-- Member Edit & Monthly Payment Modal -->
+<div class="modal-backdrop" id="memberModal">
+  <div class="modal">
+    <h3 id="modalMemberTitle">সদস্যের তথ্য Edit ও মাসিক চাঁদা আপডেট</h3>
+    <input type="hidden" id="editMemberId" />
+    <div class="form-group">
+      <label>সদস্যের নাম</label>
+      <input type="text" id="editMemberName" />
+    </div>
+    <div class="form-group">
+      <label>মোবাইল / ফোন নম্বর</label>
+      <input type="text" id="editMemberPhone" />
+    </div>
+    <div class="form-group">
+      <label>সদস্যের লগইন পাসওয়ার্ড</label>
+      <input type="text" id="editMemberPassword" />
+    </div>
+    <div class="form-group">
+      <label>মাসিক চাঁদা জমা (৳) — <span id="modalSubInfo" style="font-weight:normal;color:var(--muted)"></span></label>
+      <div id="monthlyInputsContainer" class="months-grid"></div>
+    </div>
+    <div class="form-group">
+      <label>অফিস ভাড়া বকেয়া (৳) — <span id="modalRentInfo" style="font-weight:normal;color:var(--muted)"></span></label>
+      <input type="number" id="directRentDue" min="0" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('memberModal')">বাতিল</button>
+      <button class="btn-success" onclick="saveMemberUpdate()">সংরক্ষণ করুন</button>
+    </div>
+  </div>
+</div>
+
+<!-- Vehicle Add Modal -->
+<div class="modal-backdrop" id="vehicleModal">
+  <div class="modal">
+    <h3>নতুন মাসের গাড়ির আয়-ব্যয় যোগ করুন</h3>
+    <div class="form-group">
+      <label>মাস / সময়কাল</label>
+      <input type="text" id="vMonth" placeholder="যেমন: নভেম্বর ২০২৬" />
+    </div>
+    <div class="form-group">
+      <label>বিবরণ ও প্রধান খরচের খাত</label>
+      <input type="text" id="vDesc" placeholder="পিক-আপ ইনকাম এবং মবিল-মেরামত খরচ" />
+    </div>
+    <div class="form-group">
+      <label>এন্ট্রি সংখ্যা</label>
+      <input type="number" id="vEntries" value="30" />
+    </div>
+    <div class="form-group">
+      <label>মোট আয় (৳)</label>
+      <input type="number" id="vIncome" value="0" />
+    </div>
+    <div class="form-group">
+      <label>মোট ব্যয় (৳)</label>
+      <input type="number" id="vExpense" value="0" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('vehicleModal')">বাতিল</button>
+      <button class="btn-success" onclick="saveVehicleEntry()">যোগ করুন</button>
+    </div>
+  </div>
+</div>
+
+<!-- Share Modal -->
+<div class="modal-backdrop" id="shareModal">
+  <div class="modal">
+    <h3>অগ্রগামী শ্রমিক সমিতি — Share</h3>
+    <div class="form-group">
+      <label>অ্যাপের লিংক ও সারসংক্ষেপ</label>
+      <textarea id="shareTextBox" rows="8"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('shareModal')">বন্ধ করুন</button>
+      <button class="btn-primary" onclick="copyShareSummary()">কপি করুন</button>
+      <button class="btn-accent" onclick="shareSummarySafe()">কপি ও শেয়ার প্রস্তুত করুন</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  const APP_PUBLIC_URL = ""; // অনলাইনে পাবলিশ করার পর লিংকটি এখানে বসান, যেমন: "https://example.github.io/samity/"
+
+  const FIREBASE_CONFIG = {
+    apiKey: "",
+    authDomain: "",
+    databaseURL: "",
+    projectId: "",
+    storageBucket: "",
+    messagingSenderId: "",
+    appId: ""
+  };
+
+  const LIVE_DB_PATH = "agrogami_shromik_samity/live_data_v1";
+  const STORAGE_KEY = "agrogami_shromik_samity_data_v6";
+  const ADMIN_PASS = "admin123";
+  const EXPECTED_PER_MEMBER = 10400;
+
+  const MONTHS_CONFIG = [
+    { key: 'apr25', label: 'এপ্রিল ২০২৫', rate: 200 },
+    { key: 'may25', label: 'মে ২০২৫', rate: 200 },
+    { key: 'jun25', label: 'জুন ২০২৫', rate: 200 },
+    { key: 'jul25', label: 'জুলাই ২০২৫', rate: 200 },
+    { key: 'aug25', label: 'আগস্ট ২০২৫', rate: 200 },
+    { key: 'sep25', label: 'সেপ্টেম্বর ২০২৫', rate: 200 },
+    { key: 'oct25', label: 'অক্টোবর ২০২৫', rate: 200 },
+    { key: 'nov25', label: 'নভেম্বর ২০২৫', rate: 1000 },
+    { key: 'dec25', label: 'ডিসেম্বর ২০২৫', rate: 1000 },
+    { key: 'jan26', label: 'জানুয়ারি ২০২৬', rate: 1000 },
+    { key: 'feb26', label: 'ফেব্রুয়ারি ২০২৬', rate: 1000 },
+    { key: 'mar26', label: 'মার্চ ২০২৬', rate: 1000 },
+    { key: 'apr26', label: 'এপ্রিল ২০২৬', rate: 500 },
+    { key: 'may26', label: 'মে ২০২৬', rate: 500 },
+    { key: 'jun26', label: 'জুন ২০২৬', rate: 500 },
+    { key: 'jul26', label: 'জুলাই ২০২৬', rate: 500 },
+    { key: 'aug26', label: 'আগস্ট ২০২৬', rate: 500 },
+    { key: 'sep26', label: 'সেপ্টেম্বর ২০২৬', rate: 500 },
+    { key: 'oct26', label: 'অক্টোবর ২০২৬', rate: 500 },
+    { key: 'nov26', label: 'নভেম্বর ২০২৬', rate: 500 },
+    { key: 'dec26', label: 'ডিসেম্বর ২০২৬', rate: 500 }
+  ];
+
+  function makeMonthsObj(paidMonthsCount) {
+    const obj = {};
+    MONTHS_CONFIG.forEach((m, idx) => {
+      obj[m.key] = idx < paidMonthsCount ? m.rate : 0;
+    });
+    return obj;
+  }
+
+  const DEFAULT_DATA = {
+    expectedPerMember: EXPECTED_PER_MEMBER,
+    vehicleCost: 160000,
+    bankBalance: 117899,
+    members: [
+      { id: 1,  name: "Anggur miha",   role: "সভাপতি",          phone: "01711-000001", password: "1234", rentDue: 290, months: makeMonthsObj(18) },
+      { id: 2,  name: "Moynul houqe",  role: "সহ-সভাপতি",       phone: "01711-000002", password: "1234", rentDue: 0,   months: makeMonthsObj(19) },
+      { id: 3,  name: "Sujit debnath", role: "সাধারণ সম্পাদক",   phone: "01711-000003", password: "1234", rentDue: 370, months: makeMonthsObj(17) },
+      { id: 4,  name: "Eman ali",      role: "সাংগঠনিক সম্পাদক", phone: "01711-000004", password: "1234", rentDue: 910, months: makeMonthsObj(15) },
+      { id: 5,  name: "Rakib ali",     role: "কোষাধ্যক্ষ",       phone: "01711-000005", password: "1234", rentDue: 290, months: makeMonthsObj(18) },
+      { id: 6,  name: "Ruson ali",     role: "সহ- সম্পাদক",      phone: "01711-000006", password: "1234", rentDue: 530, months: makeMonthsObj(16) },
+      { id: 7,  name: "Amir ali",      role: "সাধারণ সদস্য",    phone: "01711-000007", password: "1234", rentDue: 120, months: makeMonthsObj(17) },
+      { id: 8,  name: "Kukhon miha",   role: "সাধারণ সদস্য",    phone: "01711-000008", password: "1234", rentDue: 0,   months: makeMonthsObj(19) },
+      { id: 9,  name: "Masud miha",    role: "সাধারণ সদস্য",    phone: "01711-000009", password: "1234", rentDue: 450, months: makeMonthsObj(13) },
+      { id: 10, name: "Shahin miha",   role: "সাধারণ সদস্য",    phone: "01711-000010", password: "1234", rentDue: 80,  months: makeMonthsObj(19) },
+      { id: 11, name: "Ahad ali",      role: "সাধারণ সদস্য",    phone: "01711-000011", password: "1234", rentDue: 120, months: makeMonthsObj(17) },
+      { id: 12, name: "Ahmed ali",     role: "সাধারণ সদস্য",    phone: "01711-000012", password: "1234", rentDue: 290, months: makeMonthsObj(15) },
+      { id: 13, name: "Selim miha",    role: "সাধারণ সদস্য",    phone: "01711-000013", password: "1234", rentDue: 920, months: makeMonthsObj(12) },
+      { id: 14, name: "Saiful miha",   role: "সাধারণ সদস্য",    phone: "01711-000014", password: "1234", rentDue: 0,   months: makeMonthsObj(19) },
+      { id: 15, name: "Rohim miha",    role: "সাধারণ সদস্য",    phone: "01711-000015", password: "1234", rentDue: 60,  months: makeMonthsObj(18) },
+      { id: 16, name: "Fahim miha",    role: "সাধারণ সদস্য",    phone: "01711-000016", password: "1234", rentDue: 450, months: makeMonthsObj(14) },
+      { id: 17, name: "Hasan miha",    role: "সাধারণ সদস্য",    phone: "01711-000017", password: "1234", rentDue: 940, months: makeMonthsObj(15) },
+      { id: 18, name: "Rayhan miha",   role: "সাধারণ সদস্য",    phone: "01711-000018", password: "1234", rentDue: 760, months: makeMonthsObj(13) },
+      { id: 19, name: "Suhed miha",    role: "সাধারণ সদস্য",    phone: "01711-000019", password: "1234", rentDue: 530, months: makeMonthsObj(12) },
+      { id: 20, name: "Marjan miha",   role: "সাধারণ সদস্য",    phone: "01711-000020", password: "1234", rentDue: 760, months: makeMonthsObj(15) },
+      { id: 21, name: "Nasir miha",    role: "সাধারণ সদস্য",    phone: "01711-000021", password: "1234", rentDue: 700, months: makeMonthsObj(13) },
+      { id: 22, name: "Mojid miha",    role: "সাধারণ সদস্য",    phone: "01711-000022", password: "1234", rentDue: 790, months: makeMonthsObj(12) },
+      { id: 23, name: "Alomgir miha",  role: "সাধারণ সদস্য",    phone: "01711-000023", password: "1234", rentDue: 390, months: makeMonthsObj(15) },
+      { id: 24, name: "Monor ali",     role: "সাধারণ সদস্য",    phone: "01711-000024", password: "1234", rentDue: 470, months: makeMonthsObj(13) },
+      { id: 25, name: "Aynur miha",    role: "সাধারণ সদস্য",    phone: "01711-000025", password: "1234", rentDue: 290, months: makeMonthsObj(17) },
+      { id: 26, name: "Ramim ahmed",   role: "সাধারণ সদস্য",    phone: "01711-000026", password: "1234", rentDue: 60,  months: makeMonthsObj(18) },
+      { id: 27, name: "Alamin",        role: "সাধারণ সদস্য",    phone: "01711-000027", password: "1234", rentDue: 440, months: makeMonthsObj(17) }
+    ],
+    vehicleLogs: [
+      { month: "নভেম্বর - ডিসেম্বর ২০২৫ (২২ Nov – ৩১ Dec ২০২৫)", desc: "পিক-আপ ইনকাম এবং ইঞ্জিন/স্প্রিং/পার্টস/মবিল মেরামত", entries: 48, income: 23000, expense: 20021 },
+      { month: "জানুয়ারি ২০২৬ (০১ Jan – ৩১ Jan ২০২৬)", desc: "পিক-আপ ইনকাম এবং মবিল-ফিল্টার, লকিং গ্লাস, সাইলেন্সার ওয়াল্ডিং", entries: 30, income: 17900, expense: 3450 },
+      { month: "ফেব্রুয়ারি ২০২৬ (০১ Feb – ২৮ Feb ২০২৬)", desc: "পিক-আপ ইনকাম ও ট্রান্সপোর্ট এবং টায়ার, সেল্ফ-ডায়নামা, চেসিস ও ক্রস মেরামত", entries: 27, income: 14600, expense: 7680 },
+      { month: "মার্চ ২০২৬ (০১ Mar – ৩১ Mar ২০২৬)", desc: "পিক-আপ ইনকাম এবং ৪টি নতুন টায়ার (৭,২০০৳), ড্রাম-বিয়ারিং (৫,৩০০৳), টাইমিং বেল্ট-পাম্প (৫,০০০৳) ও ব্যাটারি (২,৯৫০৳)", entries: 33, income: 14400, expense: 24480 },
+      { month: "এপ্রিল ২০২৬ (০১ Apr – ৩০ Apr ২০২৬)", desc: "পিক-আপ ইনকাম এবং মবিল-ফিল্টার (২,২১০৳), রিলে-ফিউজ ও বডি মেরামত", entries: 26, income: 12500, expense: 3910 },
+      { month: "মে ২০২৬ (০১ May – ৩১ May ২০২৬)", desc: "পিক-আপ ইনকাম এবং টায়ার-টিউব (৮,২০০৳), চাকার এন্ড ও বুশ-পিন মেরামত", entries: 36, income: 21800, expense: 12150 },
+      { month: "জুন ২০২৬ (০১ Jun – ৩০ Jun ২০২৬)", desc: "পিক-আপ ইনকাম এবং মবিল-গিয়ার অয়েল, টায়ার, বেভেল সেট ও স্প্রিং মেরামত", entries: 33, income: 17900, expense: 12480 },
+      { month: "জুলাই ২০২৬ (০১ Jul – ৩১ Jul ২০২৬)", desc: "পিক-আপ ইনকাম এবং সম্পূর্ণ গাড়ি ওয়্যারিং (৩,৫৩০৳), টায়ার (২,৫০০৳) ও অন্যান্য খরচ", entries: 29, income: 14900, expense: 7030 },
+      { month: "আগস্ট ২০২৬ (০১ Aug – ৩১ Aug ২০২৬)", desc: "পিক-আপ ইনকাম এবং টায়ার-টিউব (৩,২০০৳), মবিল-ফিল্টার (২,৩৫০৳) ও বিয়ারিং-সিল মেরামত", entries: 33, income: 17800, expense: 7750 },
+      { month: "সেপ্টেম্বর ২০২৬ (০১ Sep – ৩০ Sep ২০২৬)", desc: "পিক-আপ ইনকাম এবং বেন্দার ক্রস (৭০০৳) ও দরজার হ্যান্ডেল (৩০০৳) মেরামত", entries: 30, income: 16400, expense: 1000 },
+      { month: "অক্টোবর ২০২৬ (০১ Oct – ৩১ Oct ২০২৬)", desc: "পিক-আপ ইনকাম এবং মবিল-ফিল্টার (২,৭০০৳), টায়ার মেরামত (২,১০০৳), বেন্টিজ-বিয়ারিং ও চেসিস মেরামত", entries: 32, income: 17600, expense: 6400 }
+    ]
+  };
+
+  function normalizeData(raw) {
+    const base = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    if (!raw || typeof raw !== 'object') return base;
+    const members = Array.isArray(raw.members)
+      ? raw.members.filter(Boolean).map((m, idx) => ({
+          password: '1234',
+          rentDue: 0,
+          months: makeMonthsObj(12),
+          ...m,
+          id: m.id || idx + 1
+        }))
+      : base.members;
+    const vehicleLogs = Array.isArray(raw.vehicleLogs)
+      ? raw.vehicleLogs.filter(Boolean)
+      : base.vehicleLogs;
+
+    return {
+      expectedPerMember: Number(raw.expectedPerMember || EXPECTED_PER_MEMBER),
+      vehicleCost: Number(raw.vehicleCost ?? 160000),
+      bankBalance: Number(raw.bankBalance ?? 117899),
+      members,
+      vehicleLogs
+    };
+  }
+
+  let appData = normalizeData(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
+  let session = { role: 'guest', memberId: null };
+  let expandedMobileMembers = new Set();
+  let dbRef = null;
+  let isLiveMode = false;
+
+  const hasFirebaseConfig = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL);
+  if (hasFirebaseConfig) {
+    try {
+      const fbApp = initializeApp(FIREBASE_CONFIG);
+      const db = getDatabase(fbApp);
+      dbRef = ref(db, LIVE_DB_PATH);
+      isLiveMode = true;
+      document.getElementById('syncStatus').textContent = '🟢 লাইভ সিংক সক্রিয়';
+
+      onValue(dbRef, (snapshot) => {
+        if (snapshot.exists()) {
+          appData = normalizeData(snapshot.val());
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+          renderAll();
+        } else {
+          set(dbRef, appData);
+        }
+      });
+    } catch (e) {
+      isLiveMode = false;
+      document.getElementById('syncStatus').textContent = '⚠️ লোকাল মোড';
+    }
+  }
+
+  function getMemberPaid(member) {
+    if (member && member.months && typeof member.months === 'object') {
+      return Object.values(member.months).reduce((sum, v) => sum + Number(v || 0), 0);
+    }
+    return Number(member.paid || 0);
+  }
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    if (isLiveMode && dbRef) {
+      set(dbRef, appData).catch(() => {});
+    }
+    renderAll();
+  }
+
+  function fmt(num) {
+    return '৳' + Number(num || 0).toLocaleString('en-IN');
+  }
+
+  window.toggleMobileMonths = function(memberId) {
+    const idNum = Number(memberId);
+    if (expandedMobileMembers.has(idNum)) {
+      expandedMobileMembers.delete(idNum);
+    } else {
+      expandedMobileMembers.add(idNum);
+    }
+    window.renderMembers();
+  };
+
+  window.switchTab = function(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  };
+
+  window.openLoginModal = function() {
+    document.getElementById('loginPasswordInput').value = '';
+    document.getElementById('loginMemberId').value = '';
+    document.getElementById('loginRoleSelect').value = 'admin';
+    window.toggleMemberLoginField();
+    document.getElementById('loginModal').classList.add('open');
+  };
+
+  window.toggleMemberLoginField = function() {
+    const role = document.getElementById('loginRoleSelect').value;
+    document.getElementById('memberLoginIdGroup').classList.toggle('hidden', role !== 'member');
+  };
+
+  window.performLogin = function() {
+    const role = document.getElementById('loginRoleSelect').value;
+    const pass = document.getElementById('loginPasswordInput').value.trim();
+
+    if (role === 'admin') {
+      if (pass === ADMIN_PASS) {
+        session = { role: 'admin', memberId: null };
+        window.closeModal('loginModal');
+        renderAll();
+      } else {
+        alert('অ্যাডমিন পাসওয়ার্ড সঠিক নয়।');
+      }
+    } else {
+      const mId = Number(document.getElementById('loginMemberId').value);
+      const member = appData.members.find(m => Number(m.id) === mId && String(m.password) === pass);
+      if (member) {
+        session = { role: 'member', memberId: member.id };
+        window.closeModal('loginModal');
+        renderAll();
+      } else {
+        alert('সদস্য ক্রমিক নম্বর বা পাসওয়ার্ড সঠিক নয়।');
+      }
+    }
+  };
+
+  window.logoutUser = function() {
+    session = { role: 'guest', memberId: null };
+    expandedMobileMembers.clear();
+    renderAll();
+  };
+
+  function canViewMemberSubscription(memberId) {
+    if (session.role === 'admin') return true;
+    if (session.role === 'member' && Number(session.memberId) === Number(memberId)) return true;
+    return false;
+  }
+
+  function renderAll() {
+    const isAdmin = session.role === 'admin';
+    const isMember = session.role === 'member';
+    const badge = document.getElementById('roleBadge');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    if (isAdmin) {
+      badge.textContent = 'মোড: অ্যাডমিন (সম্পূর্ণ Edit সক্রিয়)';
+      logoutBtn.classList.remove('hidden');
+    } else if (isMember) {
+      const currentMember = appData.members.find(m => Number(m.id) === Number(session.memberId));
+      badge.textContent = `মোড: সদস্য (${currentMember ? currentMember.name : session.memberId})`;
+      logoutBtn.classList.remove('hidden');
+    } else {
+      badge.textContent = 'মোড: Guest';
+      logoutBtn.classList.add('hidden');
+    }
+
+    document.querySelectorAll('.admin-only').forEach(el => {
+      el.classList.toggle('hidden', !isAdmin);
+    });
+
+    renderDashboard();
+    renderMembers();
+    renderVehicle();
+  }
+
+  function renderDashboard() {
+    const isMember = session.role === 'member';
+    const myBanner = document.getElementById('myDashboardBanner');
+
+    const vIncome = appData.vehicleLogs.reduce((s, v) => s + Number(v.income || 0), 0);
+    const vExpense = appData.vehicleLogs.reduce((s, v) => s + Number(v.expense || 0), 0);
+    const vNetProfit = vIncome - vExpense;
+
+    const allSubPaid = appData.members.reduce((s, m) => s + getMemberPaid(m), 0);
+    const allExpected = appData.members.length * appData.expectedPerMember;
+    const allSubDue = appData.members.reduce((s, m) => s + Math.max(0, appData.expectedPerMember - getMemberPaid(m)), 0);
+    const allRentDue = appData.members.reduce((s, m) => s + Number(m.rentDue || 0), 0);
+    const allMemberDue = allSubDue + allRentDue;
+
+    const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
+    const bankCash = Number(appData.bankBalance || 0);
+    const treasurerCash = cashInHand - bankCash;
+    const totalAssets = cashInHand + appData.vehicleCost;
+    const recoveryPct = ((vNetProfit / appData.vehicleCost) * 100).toFixed(1);
+
+    if (isMember) {
+      const me = appData.members.find(m => Number(m.id) === Number(session.memberId));
+      const myPaid = getMemberPaid(me);
+      const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
+      const myRentDue = Number(me.rentDue || 0);
+      myBanner.classList.remove('hidden');
+      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me.name}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(myRentDue)} (অন্য সদস্যদের চাঁদার হিসাব গোপন রাখা হয়েছে)`;
+    } else {
+      myBanner.classList.add('hidden');
+    }
+
+    document.getElementById('kpiGrid').innerHTML = `
+      <div class="card">
+        <div class="kpi-label">আদায়কৃত চাঁদা (২৭ সদস্য)</div>
+        <div class="kpi-value text-success">${fmt(allSubPaid)}</div>
+        <div class="kpi-sub">মোট প্রাপ্য: ${fmt(allExpected)}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">সর্বমোট বকেয়া</div>
+        <div class="kpi-value text-danger">${fmt(allMemberDue)}</div>
+        <div class="kpi-sub">চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস ভাড়া: ${fmt(allRentDue)}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">গাড়ি পরিচালনা নিট লাভ</div>
+        <div class="kpi-value">${fmt(vNetProfit)}</div>
+        <div class="kpi-sub">আয়: ${fmt(vIncome)} | ব্যয়: ${fmt(vExpense)}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">বর্তমান হাতে নগদ তহবিল</div>
+        <div class="kpi-value text-success">${fmt(cashInHand)}</div>
+        <div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${fmt(treasurerCash)}</div>
+      </div>
+    `;
+
+    document.getElementById('bankInput').value = bankCash;
+    document.getElementById('bankInput').disabled = session.role !== 'admin';
+    document.getElementById('dashTotalCash').textContent = fmt(cashInHand);
+    document.getElementById('dashBankCash').textContent = fmt(bankCash);
+    document.getElementById('dashTreasurerCash').textContent = fmt(treasurerCash);
+
+    document.getElementById('assetSummary').innerHTML = `
+      <div>• <strong>সমিতি:</strong> অগ্রগামী শ্রমিক সমিতি (Osmani Nagar, Sylhet)</div>
+      <div>• <strong>নগদ স্থিতি (Cash in Hand):</strong> ${fmt(cashInHand)}</div>
+      <div>• <strong>স্থায়ী সম্পদ (পিক-আপ গাড়ি ক্রয়মূল্য):</strong> ${fmt(appData.vehicleCost)}</div>
+      <div>• <strong>সমিতির সর্বমোট নীট সম্পদ:</strong> <span style="color:var(--primary);font-weight:700">${fmt(totalAssets)}</span></div>
+      <div>• <strong>সকল বকেয়া (${fmt(allMemberDue)}) আদায় হলে মোট সম্পদ:</strong> <span class="text-success" style="font-weight:700">${fmt(totalAssets + allMemberDue)}</span></div>
+      <div>• <strong>গাড়ির মূলধন পুনরুদ্ধার হার:</strong> ${recoveryPct}% (বাকি: ${fmt(Math.max(0, appData.vehicleCost - vNetProfit))})</div>
+    `;
+
+    const statementRows = [
+      { title: "১. সদস্য চাঁদা তহবিল (আদায়কৃত চাঁদা)", inc: fmt(allSubPaid), exp: "৳0", net: fmt(allSubPaid), netClass: "text-success", due: fmt(allSubDue), dueClass: "text-danger", highlight: false },
+      { title: "২. বাদ: সদস্যদের বকেয়া অফিস ভাড়া পরিশোধ", inc: "৳0", exp: fmt(allRentDue), net: `-${fmt(allRentDue)}`, netClass: "text-danger", due: fmt(allRentDue), dueClass: "text-warning", highlight: false },
+      { title: "৩. বাদ: গাড়ি ক্রয় বাবদ মূলধন ব্যয়", inc: "৳0", exp: fmt(appData.vehicleCost), net: `-${fmt(appData.vehicleCost)}`, netClass: "text-danger", due: "৳0", dueClass: "", highlight: false },
+      { title: "৪. যোগ: গাড়ি পরিচালনা নিট লাভ", inc: fmt(vIncome), exp: fmt(vExpense), net: fmt(vNetProfit), netClass: "text-success", due: "৳0", dueClass: "", highlight: false },
+      { title: "💵 সমিতির বর্তমান হাতে নগদ তহবিল (Cash in Hand)", inc: fmt(allSubPaid + vIncome), exp: fmt(allRentDue + appData.vehicleCost + vExpense), net: fmt(cashInHand), netClass: "text-success", due: fmt(allMemberDue), dueClass: "text-danger", highlight: true }
+    ];
+
+    document.getElementById('statementBody').innerHTML = statementRows.map(r => `
+      <tr style="${r.highlight ? 'background:#f0fdf4;font-weight:700' : ''}">
+        <td>${r.title}</td>
+        <td class="num">${r.inc}</td>
+        <td class="num">${r.exp}</td>
+        <td class="num ${r.netClass}">${r.net}</td>
+        <td class="num ${r.dueClass}">${r.due}</td>
+      </tr>
+    `).join('');
+
+    document.getElementById('mobileStatementCards').innerHTML = statementRows.map(r => `
+      <div class="m-card" style="${r.highlight ? 'background:#f0fdf4;border-color:#bbf7d0' : ''}">
+        <div style="font-weight:700;margin-bottom:8px;color:var(--primary)">${r.title}</div>
+        <div class="m-card-grid">
+          <div class="m-stat"><span>মোট আয় / আদায়</span><strong>${r.inc}</strong></div>
+          <div class="m-stat"><span>মোট ব্যয় / খরচ</span><strong>${r.exp}</strong></div>
+          <div class="m-stat"><span>নিট স্থিতি</span><strong class="${r.netClass}">${r.net}</strong></div>
+          <div class="m-stat"><span>বকেয়া স্থিতি</span><strong class="${r.dueClass}">${r.due}</strong></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.updateBankBalance = function() {
+    if (session.role !== 'admin') return alert('শুধুমাত্র অ্যাডমিন ব্যাংক ব্যালেন্স আপডেট করতে পারেন।');
+    appData.bankBalance = Number(document.getElementById('bankInput').value || 0);
+    saveData();
+  };
+
+  window.renderMembers = function() {
+    const isAdmin = session.role === 'admin';
+    const isMember = session.role === 'member';
+    const banner = document.getElementById('memberPrivacyBanner');
+
+    if (isAdmin) {
+      banner.textContent = 'অ্যাডমিন মোড: সকল সদস্যের সাধারণ তথ্য এবং মাসিক চাঁদার পূর্ণাঙ্গ হিসাব দৃশ্যমান ও সম্পাদনযোগ্য।';
+    } else if (isMember) {
+      banner.textContent = 'সদস্য মোড: আপনি সব সদস্যের সাধারণ তথ্য দেখতে পাচ্ছেন, তবে গোপনীয়তা রক্ষায় নিজের চাঁদার হিসাব ছাড়া অন্য কোনো সদস্যের চাঁদার হিসাব দেখা যাবে না।';
+    } else {
+      banner.textContent = 'Guest মোড: সাধারণ সদস্য তালিকা দৃশ্যমান। নিজের চাঁদার হিসাব দেখতে "পাসওয়ার্ড লগইন" করুন।';
+    }
+
+    const showMonthCols = isAdmin || isMember;
+
+    let headHtml = `
+      <th>ক্রমিক</th>
+      <th>সদস্যের নাম</th>
+      <th>পদবী</th>
+      <th>মোবাইল</th>
+      ${isAdmin ? '<th>পাসওয়ার্ড</th>' : ''}
+      <th class="num">মোট প্রাপ্য (৳)</th>
+      <th class="num">চাঁদা জমা (৳)</th>
+      <th class="num">চাঁদা বকেয়া (৳)</th>
+      <th class="num">অফিস ভাড়া বকেয়া (৳)</th>
+      <th class="num">সর্বমোট বকেয়া (৳)</th>
+    `;
+    if (showMonthCols) {
+      MONTHS_CONFIG.forEach(m => {
+        headHtml += `<th class="num">${m.label}<br/><span style="font-weight:400;font-size:0.72rem">@৳${m.rate}</span></th>`;
+      });
+    }
+    headHtml += `<th>অবস্থা</th>`;
+    if (isAdmin) headHtml += `<th>Edit / চাঁদা</th>`;
+    document.getElementById('membersHeadRow').innerHTML = headHtml;
+
+    const q = document.getElementById('memberSearch').value.toLowerCase().trim();
+    const filter = document.getElementById('dueFilter').value;
+
+    const filtered = appData.members.filter(m => {
+      const paid = getMemberPaid(m);
+      const subDue = Math.max(0, appData.expectedPerMember - paid);
+      const totalDue = subDue + Number(m.rentDue || 0);
+      if (filter === 'due' && totalDue <= 0) return false;
+      if (filter === 'clear' && totalDue > 0) return false;
+      if (q && !(
+        String(m.name).toLowerCase().includes(q) ||
+        String(m.role).toLowerCase().includes(q) ||
+        String(m.phone).toLowerCase().includes(q) ||
+        String(m.id) === q
+      )) return false;
+      return true;
+    });
+
+    if (isAdmin) {
+      const totalPaid = appData.members.reduce((s, m) => s + getMemberPaid(m), 0);
+      const totalSubDue = appData.members.reduce((s, m) => s + Math.max(0, appData.expectedPerMember - getMemberPaid(m)), 0);
+      const totalRent = appData.members.reduce((s, m) => s + Number(m.rentDue || 0), 0);
+      document.getElementById('memberTotalsBadge').textContent =
+        `মোট জমা: ${fmt(totalPaid)} | চাঁদা বকেয়া: ${fmt(totalSubDue)} | অফিস ভাড়া বকেয়া: ${fmt(totalRent)}`;
+    } else if (isMember) {
+      const me = appData.members.find(m => Number(m.id) === Number(session.memberId));
+      const myPaid = getMemberPaid(me);
+      const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
+      document.getElementById('memberTotalsBadge').textContent =
+        `আপনার চাঁদা জমা: ${fmt(myPaid)} | আপনার চাঁদা বকেয়া: ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া: ${fmt(me.rentDue || 0)}`;
+    } else {
+      document.getElementById('memberTotalsBadge').textContent = `মোট নিবন্ধিত সদস্য: ${appData.members.length} জন`;
+    }
+
+    const tbody = document.getElementById('membersBody');
+    const mobileList = document.getElementById('mobileMembersCards');
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;color:#6b7280;padding:18px;">কোনো সদস্যের তথ্য পাওয়া যায়নি।</td></tr>`;
+      mobileList.innerHTML = `<div class="m-card" style="text-align:center;color:#6b7280">কোনো সদস্যের তথ্য পাওয়া যায়নি।</div>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(m => {
+      const isSelf = isMember && Number(m.id) === Number(session.memberId);
+      const allowedSub = canViewMemberSubscription(m.id);
+
+      const paid = getMemberPaid(m);
+      const subDue = Math.max(0, appData.expectedPerMember - paid);
+      const rentDue = Number(m.rentDue || 0);
+      const totalDue = subDue + rentDue;
+
+      let rowHtml = `<tr class="${isSelf ? 'my-row' : ''}">`;
+      rowHtml += `<td>${m.id}</td>`;
+      rowHtml += `<td><strong>${m.name}</strong>${isSelf ? '<span class="badge badge-self">আপনি</span>' : ''}</td>`;
+      rowHtml += `<td>${m.role}</td>`;
+      rowHtml += `<td>${m.phone}</td>`;
+      if (isAdmin) rowHtml += `<td>${m.password}</td>`;
+
+      rowHtml += `<td class="num">${fmt(appData.expectedPerMember)}</td>`;
+
+      if (allowedSub) {
+        rowHtml += `<td class="num text-success"><strong>${fmt(paid)}</strong></td>`;
+        rowHtml += `<td class="num ${subDue > 0 ? 'text-danger' : ''}">${fmt(subDue)}</td>`;
+      } else {
+        rowHtml += `<td class="num locked-cell" title="শুধুমাত্র নিজের চাঁদার হিসাব দেখা যায়">🔒 গোপন</td>`;
+        rowHtml += `<td class="num locked-cell" title="শুধুমাত্র নিজের চাঁদার হিসাব দেখা যায়">🔒 গোপন</td>`;
+      }
+
+      rowHtml += `<td class="num ${rentDue > 0 ? 'text-warning' : ''}">${fmt(rentDue)}</td>`;
+      rowHtml += `<td class="num ${totalDue > 0 ? 'text-danger' : 'text-success'}"><strong>${fmt(totalDue)}</strong></td>`;
+
+      if (showMonthCols) {
+        MONTHS_CONFIG.forEach(mc => {
+          if (allowedSub) {
+            const val = Number((m.months && m.months[mc.key]) || 0);
+            rowHtml += `<td class="num">${val > 0 ? fmt(val) : '-'}</td>`;
+          } else {
+            rowHtml += `<td class="num locked-cell">🔒</td>`;
+          }
+        });
+      }
+
+      rowHtml += `<td><span class="badge ${totalDue > 0 ? 'badge-due' : 'badge-ok'}">${totalDue > 0 ? 'বকেয়া আছে' : 'পরিশোধিত'}</span></td>`;
+
+      if (isAdmin) {
+        rowHtml += `<td><button class="btn-primary btn-sm" onclick="openMemberModal(${m.id})">Edit / চাঁদা</button></td>`;
+      }
+      rowHtml += `</tr>`;
+      return rowHtml;
+    }).join('');
+
+    mobileList.innerHTML = filtered.map(m => {
+      const isSelf = isMember && Number(m.id) === Number(session.memberId);
+      const allowedSub = canViewMemberSubscription(m.id);
+      const isExpanded = expandedMobileMembers.has(Number(m.id));
+
+      const paid = getMemberPaid(m);
+      const subDue = Math.max(0, appData.expectedPerMember - paid);
+      const rentDue = Number(m.rentDue || 0);
+      const totalDue = subDue + rentDue;
+
+      const monthsChips = (allowedSub && isExpanded)
+        ? `<div class="m-months-box">${MONTHS_CONFIG.map(mc => {
+            const val = Number((m.months && m.months[mc.key]) || 0);
+            return `<div class="m-month-chip"><div>${mc.label}</div><strong>${val > 0 ? fmt(val) : '-'}</strong></div>`;
+          }).join('')}</div>`
+        : '';
+
+      const monthToggleBtn = allowedSub
+        ? `<button class="btn-outline btn-sm" onclick="toggleMobileMonths(${m.id})">${isExpanded ? 'মাসিক হিসাব লুকান' : 'মাসিক হিসাব দেখুন'}</button>`
+        : '';
+
+      return `
+        <div class="m-card ${isSelf ? 'my-card' : ''}">
+          <div class="m-card-top">
+            <div>
+              <div class="m-card-title">${m.id}. ${m.name}${isSelf ? '<span class="badge badge-self">আপনি</span>' : ''}</div>
+              <div class="m-card-sub">${m.role} • ফোন: ${m.phone}${isAdmin ? ` • পাস: ${m.password}` : ''}</div>
+            </div>
+            <span class="badge ${totalDue > 0 ? 'badge-due' : 'badge-ok'}">${totalDue > 0 ? 'বকেয়া আছে' : 'পরিশোধিত'}</span>
+          </div>
+          <div class="m-card-grid">
+            <div class="m-stat"><span>মোট প্রাপ্য</span><strong>${fmt(appData.expectedPerMember)}</strong></div>
+            <div class="m-stat"><span>চাঁদা জমা</span><strong class="${allowedSub ? 'text-success' : 'locked-cell'}">${allowedSub ? fmt(paid) : '🔒 গোপন'}</strong></div>
+            <div class="m-stat"><span>চাঁদা বকেয়া</span><strong class="${allowedSub ? (subDue > 0 ? 'text-danger' : '') : 'locked-cell'}">${allowedSub ? fmt(subDue) : '🔒 গোপন'}</strong></div>
+            <div class="m-stat"><span>অফিস ভাড়া বকেয়া</span><strong class="${rentDue > 0 ? 'text-warning' : ''}">${fmt(rentDue)}</strong></div>
+          </div>
+          <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:0.9rem">
+            <span><strong>সর্বমোট বকেয়া:</strong></span>
+            <strong class="${totalDue > 0 ? 'text-danger' : 'text-success'}">${fmt(totalDue)}</strong>
+          </div>
+          ${monthsChips}
+          <div class="m-card-actions">
+            ${monthToggleBtn}
+            ${isAdmin ? `<button class="btn-primary btn-sm" onclick="openMemberModal(${m.id})">Edit / চাঁদা</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  window.openMemberModal = function(id) {
+    if (session.role !== 'admin') return;
+    const m = appData.members.find(x => Number(x.id) === Number(id));
+    if (!m) return;
+
+    document.getElementById('editMemberId').value = m.id;
+    document.getElementById('modalMemberTitle').textContent = `${m.id}. ${m.name} — তথ্য ও মাসিক চাঁদা আপডেট`;
+    document.getElementById('editMemberName').value = m.name;
+    document.getElementById('editMemberPhone').value = m.phone;
+    document.getElementById('editMemberPassword').value = m.password || '1234';
+    document.getElementById('directRentDue').value = Number(m.rentDue || 0);
+
+    const paid = getMemberPaid(m);
+    const subDue = Math.max(0, appData.expectedPerMember - paid);
+    document.getElementById('modalSubInfo').textContent = `মোট জমা: ${fmt(paid)} | চাঁদা বকেয়া: ${fmt(subDue)}`;
+    document.getElementById('modalRentInfo').textContent = `বর্তমান অফিস ভাড়া বকেয়া: ${fmt(m.rentDue || 0)}`;
+
+    const grid = document.getElementById('monthlyInputsContainer');
+    grid.innerHTML = MONTHS_CONFIG.map(mc => {
+      const val = Number((m.months && m.months[mc.key]) || 0);
+      return `
+        <div class="month-box">
+          <label for="m_${mc.key}">${mc.label} (৳${mc.rate})</label>
+          <input type="number" id="m_${mc.key}" min="0" step="50" value="${val}" />
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('memberModal').classList.add('open');
+  };
+
+  window.saveMemberUpdate = function() {
+    if (session.role !== 'admin') return;
+    const id = Number(document.getElementById('editMemberId').value);
+    const m = appData.members.find(x => Number(x.id) === id);
+    if (!m) return;
+
+    m.name = document.getElementById('editMemberName').value.trim() || m.name;
+    m.phone = document.getElementById('editMemberPhone').value.trim() || m.phone;
+    m.password = document.getElementById('editMemberPassword').value.trim() || '1234';
+    m.rentDue = Math.max(0, Number(document.getElementById('directRentDue').value || 0));
+
+    if (!m.months) m.months = {};
+    MONTHS_CONFIG.forEach(mc => {
+      const inp = document.getElementById(`m_${mc.key}`);
+      m.months[mc.key] = Math.max(0, Number(inp ? inp.value : 0));
+    });
+
+    window.closeModal('memberModal');
+    saveData();
+  };
+
+  function renderVehicle() {
+    let cumulative = 0;
+    let totalEntries = 0;
+    let totalIncome = 0;
+    let totalExpense = 0;
+
+    const prepared = appData.vehicleLogs.map((v, idx) => {
+      const inc = Number(v.income || 0);
+      const exp = Number(v.expense || 0);
+      const net = inc - exp;
+      cumulative += net;
+      totalEntries += Number(v.entries || 0);
+      totalIncome += inc;
+      totalExpense += exp;
+      return { ...v, idx: idx + 1, inc, exp, net, cumulative };
+    });
+
+    const rowsHtml = prepared.map(v => `
+      <tr>
+        <td>${v.idx}</td>
+        <td><strong>${v.month}</strong></td>
+        <td>${v.desc}</td>
+        <td class="num">${Number(v.entries || 0)}</td>
+        <td class="num">${fmt(v.inc)}</td>
+        <td class="num">${fmt(v.exp)}</td>
+        <td class="num ${v.net >= 0 ? 'text-success' : 'text-danger'}"><strong>${fmt(v.net)}</strong></td>
+        <td class="num"><strong>${fmt(v.cumulative)}</strong></td>
+      </tr>
+    `).join('');
+
+    const grandNet = totalIncome - totalExpense;
+    document.getElementById('vehicleBody').innerHTML = rowsHtml + `
+      <tr style="background:#f0fdf4;font-weight:700">
+        <td colspan="3">সর্বমোট (Grand Total)</td>
+        <td class="num">${totalEntries}</td>
+        <td class="num">${fmt(totalIncome)}</td>
+        <td class="num">${fmt(totalExpense)}</td>
+        <td class="num ${grandNet >= 0 ? 'text-success' : 'text-danger'}">${fmt(grandNet)}</td>
+        <td class="num">${fmt(cumulative)}</td>
+      </tr>
+    `;
+
+    document.getElementById('mobileVehicleCards').innerHTML = prepared.map(v => `
+      <div class="m-card">
+        <div class="m-card-top">
+          <div>
+            <div class="m-card-title">${v.idx}. ${v.month}</div>
+            <div class="m-card-sub">${v.desc}</div>
+          </div>
+          <span class="badge ${v.net >= 0 ? 'badge-ok' : 'badge-due'}">${v.net >= 0 ? 'লাভ' : 'ক্ষতি'}</span>
+        </div>
+        <div class="m-card-grid">
+          <div class="m-stat"><span>মোট আয়</span><strong class="text-success">${fmt(v.inc)}</strong></div>
+          <div class="m-stat"><span>মোট ব্যয়</span><strong class="text-danger">${fmt(v.exp)}</strong></div>
+          <div class="m-stat"><span>মাসিক নিট</span><strong class="${v.net >= 0 ? 'text-success' : 'text-danger'}">${fmt(v.net)}</strong></div>
+          <div class="m-stat"><span>ক্রমপুঞ্জিত লাভ</span><strong>${fmt(v.cumulative)}</strong></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.openVehicleModal = function() {
+    if (session.role !== 'admin') return;
+    document.getElementById('vMonth').value = '';
+    document.getElementById('vDesc').value = '';
+    document.getElementById('vEntries').value = '30';
+    document.getElementById('vIncome').value = '0';
+    document.getElementById('vExpense').value = '0';
+    document.getElementById('vehicleModal').classList.add('open');
+  };
+
+  window.saveVehicleEntry = function() {
+    if (session.role !== 'admin') return;
+    const month = document.getElementById('vMonth').value.trim();
+    if (!month) return alert('মাস / সময়কাল লিখুন।');
+
+    appData.vehicleLogs.push({
+      month,
+      desc: document.getElementById('vDesc').value.trim() || 'পিক-আপ ইনকাম ও খরচ',
+      entries: Number(document.getElementById('vEntries').value || 0),
+      income: Number(document.getElementById('vIncome').value || 0),
+      expense: Number(document.getElementById('vExpense').value || 0)
+    });
+
+    window.closeModal('vehicleModal');
+    saveData();
+  };
+
+  window.openShareModal = function() {
+    const allSubPaid = appData.members.reduce((s, m) => s + getMemberPaid(m), 0);
+    const allSubDue = appData.members.reduce((s, m) => s + Math.max(0, appData.expectedPerMember - getMemberPaid(m)), 0);
+    const allRentDue = appData.members.reduce((s, m) => s + Number(m.rentDue || 0), 0);
+    const vIncome = appData.vehicleLogs.reduce((s, v) => s + Number(v.income || 0), 0);
+    const vExpense = appData.vehicleLogs.reduce((s, v) => s + Number(v.expense || 0), 0);
+    const vNetProfit = vIncome - vExpense;
+    const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
+
+    const validUrl = APP_PUBLIC_URL.trim()
+      ? APP_PUBLIC_URL.trim()
+      : (window.location.protocol.startsWith('http') ? window.location.href : '');
+
+    const lines = [
+      `অগ্রগামী শ্রমিক সমিতি (Osmani Nagar, Sylhet)`,
+      validUrl ? `লিংক: ${validUrl}` : `লিংক: (অনলাইনে হোস্ট করলে লিংক যুক্ত হবে)`,
+      `• আদায়কৃত চাঁদা (২৭ সদস্য): ${fmt(allSubPaid)}`,
+      `• চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস ভাড়া বকেয়া: ${fmt(allRentDue)}`,
+      `• গাড়ি নিট লাভ: ${fmt(vNetProfit)} (আয় ${fmt(vIncome)}, ব্যয় ${fmt(vExpense)})`,
+      `• বর্তমান হাতে নগদ তহবিল: ${fmt(cashInHand)} (ব্যাংক: ${fmt(appData.bankBalance)})`
+    ];
+
+    document.getElementById('shareTextBox').value = lines.join('\n');
+    document.getElementById('shareModal').classList.add('open');
+  };
+
+  window.copyShareSummary = function() {
+    const box = document.getElementById('shareTextBox');
+    box.focus();
+    box.select();
+    try {
+      document.execCommand('copy');
+      alert('লিংক ও সারসংক্ষেপ কপি করা হয়েছে।');
+    } catch (e) {
+      alert('বক্সের লেখা সিলেক্ট করে কপি করুন।');
+    }
+  };
+
+  window.shareSummarySafe = function() {
+    const text = document.getElementById('shareTextBox').value;
+    if (navigator.clipboard && navigator.clipboard.writeText && window.location.protocol.startsWith('http')) {
+      navigator.clipboard.writeText(text)
+        .then(() => alert('সারসংক্ষেপ কপি হয়েছে! এখন WhatsApp বা মেসেজে পেস্ট করে পাঠাতে পারেন।'))
+        .catch(() => window.copyShareSummary());
+    } else {
+      window.copyShareSummary();
+    }
+  };
+
+  window.exportBackup = function() {
+    const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'agrogami_samity_backup.json';
+    a.click();
+  };
+
+  window.importBackup = function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (parsed && Array.isArray(parsed.members)) {
+          appData = normalizeData(parsed);
+          saveData();
+          alert('ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।');
+        } else {
+          alert('সঠিক ব্যাকআপ ফাইল নয়।');
+        }
+      } catch (err) {
+        alert('ফাইল পড়তে সমস্যা হয়েছে।');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  window.resetDefaultData = function() {
+    if (session.role !== 'admin') return;
+    if (confirm('সব ডেটা ডিফল্ট অবস্থায় ফিরিয়ে আনতে চান?')) {
+      appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      saveData();
+    }
+  };
+
+  window.closeModal = function(id) {
+    document.getElementById(id).classList.remove('open');
+  };
+
+  renderAll();
+</script>
+</body>
+</html>
