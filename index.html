@@ -183,6 +183,7 @@
     .badge-due { background: #fef3c7; color: #92400e; }
     .badge-self { background: #ccfbf1; color: #115e59; margin-left: 6px; }
 
+    /* মোবাইল কার্ড ভিউ (শুধু ছোট স্ক্রিনে দেখাবে) */
     .mobile-cards-list {
       display: none;
       flex-direction: column;
@@ -312,6 +313,7 @@
     <button class="btn-light" onclick="document.getElementById('importFile').click()">রিস্টোর</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
     <button class="btn-light admin-only hidden" onclick="resetDefaultData()">ডিফল্ট ডাটা</button>
+    <button class="btn-light hidden" id="changePasswordBtn" onclick="changeMyPassword()">পাসওয়ার্ড পরিবর্তন</button>
     <button class="btn-light hidden" id="logoutBtn" onclick="logoutUser()">লগআউট</button>
   </div>
 </header>
@@ -379,6 +381,7 @@
       </div>
     </div>
 
+    <!-- ডেস্কটপ স্টেটমেন্ট টেবিল -->
     <div class="table-wrap desktop-only-view">
       <table>
         <thead>
@@ -394,6 +397,7 @@
       </table>
     </div>
 
+    <!-- মোবাইল স্টেটমেন্ট কার্ড -->
     <div class="mobile-cards-list" id="mobileStatementCards"></div>
   </section>
 
@@ -413,6 +417,7 @@
       <div id="memberTotalsBadge" style="font-weight:600;color:var(--primary)"></div>
     </div>
 
+    <!-- ডেস্কটপ সদস্য টেবিল -->
     <div class="table-wrap desktop-only-view">
       <table>
         <thead>
@@ -422,6 +427,7 @@
       </table>
     </div>
 
+    <!-- মোবাইল সদস্য কার্ড ভিউ -->
     <div class="mobile-cards-list" id="mobileMembersCards"></div>
   </section>
 
@@ -434,6 +440,7 @@
       <button class="btn-primary admin-only hidden" onclick="openVehicleModal()">+ নতুন মাসের আয়-ব্যয় যোগ করুন</button>
     </div>
 
+    <!-- ডেস্কটপ গাড়ির টেবিল -->
     <div class="table-wrap desktop-only-view">
       <table>
         <thead>
@@ -452,6 +459,7 @@
       </table>
     </div>
 
+    <!-- মোবাইল গাড়ির কার্ড ভিউ -->
     <div class="mobile-cards-list" id="mobileVehicleCards"></div>
   </section>
 </main>
@@ -468,17 +476,14 @@
       </select>
     </div>
     <div class="form-group hidden" id="memberLoginIdGroup">
-      <label>সদস্য ক্রমিক নম্বর (১ থেকে ২৭)</label>
-      <input type="number" id="loginMemberId" min="1" max="27" placeholder="যেমন: 1" />
+      <label>লগইন আইডি</label>
+      <input type="text" id="loginMemberId" autocomplete="username" placeholder="যেমন: member01" />
     </div>
     <div class="form-group">
       <label>পাসওয়ার্ড</label>
       <input type="password" id="loginPasswordInput" placeholder="পাসওয়ার্ড লিখুন" />
     </div>
-    <p class="help-text">
-      ডিফল্ট অ্যাডমিন পাসওয়ার্ড: <strong>admin123</strong><br/>
-      সদস্যদের ডিফল্ট পাসওয়ার্ড: <strong>1234</strong> (সদস্য লগইনে ড্যাশবোর্ড ও নিজের চাঁদার হিসাব দেখা যাবে, অন্য সদস্যদের চাঁদার হিসাব গোপন থাকবে)
-    </p>
+    <p class="help-text">আপনার নির্ধারিত Firebase লগইন আইডি ও পাসওয়ার্ড ব্যবহার করুন। পাসওয়ার্ড কারও সঙ্গে শেয়ার করবেন না।</p>
     <div class="modal-actions">
       <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('loginModal')">বাতিল</button>
       <button class="btn-primary" onclick="performLogin()">প্রবেশ করুন</button>
@@ -498,10 +503,6 @@
     <div class="form-group">
       <label>মোবাইল / ফোন নম্বর</label>
       <input type="text" id="editMemberPhone" />
-    </div>
-    <div class="form-group">
-      <label>সদস্যের লগইন পাসওয়ার্ড</label>
-      <input type="text" id="editMemberPassword" />
     </div>
     <div class="form-group">
       <label>মাসিক চাঁদা জমা (৳) — <span id="modalSubInfo" style="font-weight:normal;color:var(--muted)"></span></label>
@@ -567,23 +568,24 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  import { getDatabase, ref, set, update, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-  const APP_PUBLIC_URL = "https://sujitdebnatheu-lang.github.io/agrogami-samity/";
+  const APP_PUBLIC_URL = ""; // অনলাইনে পাবলিশ করার পর লিংকটি এখানে বসান, যেমন: "https://example.github.io/samity/"
 
   const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyCYwdrCWqs8Ww1tGZa_d_Fj2sUsHxagEUg",
+    apiKey: "AIzaSyCYwdrCWqs8Ww1tGZa_d_Fj2sHxagEUg",
     authDomain: "agrogami-shromik-samity.firebaseapp.com",
     databaseURL: "https://agrogami-shromik-samity-default-rtdb.firebaseio.com",
     projectId: "agrogami-shromik-samity",
     storageBucket: "agrogami-shromik-samity.firebasestorage.app",
     messagingSenderId: "522079279874",
-    appId: "1:522079279874:web:4ba12b59e0b955f0ed001b"
+    appId: "1:522079279874:web:4ba12b59e0b955f0ed001b",
+    measurementId: "G-M3XG3PXG8K"
   };
 
-  const LIVE_DB_PATH = "agrogami_shromik_samity/live_data_v1";
-  const STORAGE_KEY = "agrogami_shromik_samity_data_v6";
-  const ADMIN_PASS = "admin123";
+  const ROOT_PATH = "agrogami_shromik_samity/secure_v2";
+  const ADMIN_UID = "YdEMR2gv1GMOrSHwQBb4AiupwXp1";
   const EXPECTED_PER_MEMBER = 10400;
 
   const MONTHS_CONFIG = [
@@ -591,4 +593,848 @@
     { key: 'may25', label: 'মে ২০২৫', rate: 200 },
     { key: 'jun25', label: 'জুন ২০২৫', rate: 200 },
     { key: 'jul25', label: 'জুলাই ২০২৫', rate: 200 },
-    { key: 'aug25', label: 'আগস্ট ২০২
+    { key: 'aug25', label: 'আগস্ট ২০২৫', rate: 200 },
+    { key: 'sep25', label: 'সেপ্টেম্বর ২০২৫', rate: 200 },
+    { key: 'oct25', label: 'অক্টোবর ২০২৫', rate: 200 },
+    { key: 'nov25', label: 'নভেম্বর ২০২৫', rate: 1000 },
+    { key: 'dec25', label: 'ডিসেম্বর ২০২৫', rate: 1000 },
+    { key: 'jan26', label: 'জানুয়ারি ২০২৬', rate: 1000 },
+    { key: 'feb26', label: 'ফেব্রুয়ারি ২০২৬', rate: 1000 },
+    { key: 'mar26', label: 'মার্চ ২০২৬', rate: 1000 },
+    { key: 'apr26', label: 'এপ্রিল ২০২৬', rate: 500 },
+    { key: 'may26', label: 'মে ২০২৬', rate: 500 },
+    { key: 'jun26', label: 'জুন ২০২৬', rate: 500 },
+    { key: 'jul26', label: 'জুলাই ২০২৬', rate: 500 },
+    { key: 'aug26', label: 'আগস্ট ২০২৬', rate: 500 },
+    { key: 'sep26', label: 'সেপ্টেম্বর ২০২৬', rate: 500 },
+    { key: 'oct26', label: 'অক্টোবর ২০২৬', rate: 500 },
+    { key: 'nov26', label: 'নভেম্বর ২০২৬', rate: 500 }
+  ];
+
+  const VALID_MONTH_KEYS = new Set(MONTHS_CONFIG.map(m => m.key));
+
+  // No member records, dues, passwords, or old financial values are embedded in the public HTML.
+  // All authoritative records are loaded only after Firebase Authentication succeeds.
+  const DEFAULT_DATA = {
+    expectedPerMember: EXPECTED_PER_MEMBER,
+    vehicleCost: 0,
+    bankBalance: 0,
+    members: [],
+    vehicleLogs: [],
+    summary: null
+  };
+
+  function normalizeData(raw) {
+    const base = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    if (!raw || typeof raw !== 'object') return base;
+    const members = Array.isArray(raw.members) ? raw.members.filter(Boolean).map((m, idx) => ({
+      id: Number(m.id || idx + 1), name: String(m.name || `সদস্য ${idx + 1}`),
+      role: String(m.role || 'সাধারণ সদস্য'), phone: String(m.phone || ''),
+      months: {}, rentDue: undefined
+    })) : base.members;
+    return {
+      expectedPerMember: Number(raw.expectedPerMember || EXPECTED_PER_MEMBER),
+      vehicleCost: Number(raw.vehicleCost ?? base.vehicleCost),
+      bankBalance: Number(raw.bankBalance ?? base.bankBalance),
+      members,
+      vehicleLogs: Array.isArray(raw.vehicleLogs) ? raw.vehicleLogs : base.vehicleLogs,
+      summary: raw.summary || null
+    };
+  }
+
+  let appData = normalizeData(null);
+  let session = { role: 'guest', memberId: null, uid: null };
+  let expandedMobileMembers = new Set();
+  const fbApp = initializeApp(FIREBASE_CONFIG);
+  const db = getDatabase(fbApp);
+  const auth = getAuth(fbApp);
+  let unsubscribeFns = [];
+  let uidByMemberId = {};
+  let userMapByUid = {};
+  let secureReady = false;
+  let manualAuthFlow = false;
+  document.getElementById('syncStatus').textContent = '🔒 নিরাপদ Firebase সংযোগ প্রস্তুত';
+
+  function clearSecureListeners() {
+    unsubscribeFns.forEach(fn => { try { fn(); } catch (_) {} });
+    unsubscribeFns = [];
+  }
+
+  async function loadSecureData(user, role, memberId) {
+    clearSecureListeners();
+    secureReady = false;
+    const base = `/${ROOT_PATH}`;
+    const [membersSnap, financeSnap, summarySnap, userMapSnap, uidMapSnap] = await Promise.all([
+      get(ref(db, `${base}/shared/members`)),
+      get(ref(db, `${base}/shared/finance`)),
+      get(ref(db, `${base}/summary`)),
+      get(ref(db, `${base}/userMap${role === 'admin' ? '' : '/' + user.uid}`)),
+      role === 'admin' ? get(ref(db, `${base}/memberUidMap`)) : Promise.resolve(null)
+    ]);
+    const profiles = membersSnap.val() || {};
+    const finance = financeSnap.val() || {};
+    const mapped = userMapSnap.val() || {};
+    if (Object.keys(profiles).length !== 27 || !financeSnap.exists() || !summarySnap.exists()) {
+      throw new Error('নিরাপদ ডেটা স্থানান্তর এখনো সম্পন্ন হয়নি। পুরোনো হিসাব অক্ষত আছে; অ্যাডমিনকে আগে নিরাপদ স্থানান্তর সম্পন্ন করতে হবে।');
+    }
+    if (role === 'member' && Number(mapped.memberId) !== Number(memberId)) {
+      throw new Error('এই লগইন আইডির সঙ্গে সদস্যের তথ্য মেলেনি।');
+    }
+    userMapByUid = role === 'admin' ? mapped : { [user.uid]: mapped };
+    uidByMemberId = {};
+    if (role === 'admin') {
+      const idMap = uidMapSnap.val() || {};
+      Object.entries(idMap).forEach(([loginId, uid]) => {
+        const n = Number(String(loginId).replace('member',''));
+        if (n && uid) uidByMemberId[n] = uid;
+      });
+      if (Object.keys(uidByMemberId).length !== 27 || new Set(Object.values(uidByMemberId)).size !== 27) {
+        throw new Error('২৭ জনের লগইন আইডি ও UID তালিকা অসম্পূর্ণ; নিরাপত্তার জন্য প্রবেশ বন্ধ।');
+      }
+    } else uidByMemberId[Number(memberId)] = user.uid;
+
+    appData = normalizeData({
+      expectedPerMember: finance.expectedPerMember || EXPECTED_PER_MEMBER,
+      vehicleCost: finance.vehicleCost,
+      bankBalance: finance.bankBalance,
+      vehicleLogs: finance.vehicleLogs || [],
+      members: Object.entries(profiles).map(([id,p]) => ({ id:Number(id), ...p }))
+    });
+    appData.summary = summarySnap.val() || null;
+
+    const privateSnap = role === 'admin'
+      ? await get(ref(db, `${base}/privateData`))
+      : await get(ref(db, `${base}/privateData/${user.uid}`));
+    const privateRaw = privateSnap.val() || {};
+    if (role === 'admin' && Object.keys(privateRaw).length !== 27) {
+      throw new Error('২৭ জনের ব্যক্তিগত হিসাব সম্পূর্ণ পাওয়া যায়নি; নিরাপত্তার জন্য অ্যাপ খোলা হয়নি।');
+    }
+    if (role === 'member' && !privateSnap.exists()) {
+      throw new Error('আপনার ব্যক্তিগত হিসাব এখনো স্থানান্তর হয়নি। অ্যাডমিনের সঙ্গে যোগাযোগ করুন।');
+    }
+    if (role === 'admin') {
+      Object.entries(privateRaw).forEach(([uid, priv]) => {
+        const id = Number(priv.memberId);
+        const m = appData.members.find(x => Number(x.id) === id);
+        if (m) { m.months = priv.months || {}; m.rentDue = Number(priv.rentDue || 0); }
+      });
+    } else {
+      const m = appData.members.find(x => Number(x.id) === Number(memberId));
+      if (m) { m.months = privateRaw.months || {}; m.rentDue = Number(privateRaw.rentDue || 0); }
+    }
+    if (!appData.summary) throw new Error('সমিতির মোট হিসাব পাওয়া যায়নি; নিরাপত্তার জন্য প্রবেশ বন্ধ।');
+    secureReady = true;
+    document.getElementById('syncStatus').textContent = '🟢 নিরাপদ লাইভ ডেটা সংযুক্ত';
+    renderAll();
+
+    // Live listeners keep all signed-in devices in sync. Each member subscribes only to their own private node.
+    const watch = (path, cb) => { const u = onValue(ref(db, `${base}/${path}`), snap => cb(snap.val())); unsubscribeFns.push(u); };
+    watch('shared/members', val => {
+      const profilesNow = val || {};
+      appData.members = Object.entries(profilesNow).map(([id,p]) => {
+        const old = appData.members.find(m=>Number(m.id)===Number(id)) || {};
+        return { ...old, id:Number(id), ...p, months:old.months||{}, rentDue:old.rentDue };
+      }); renderAll();
+    });
+    watch('shared/finance', val => {
+      const f = val || {}; appData.expectedPerMember=Number(f.expectedPerMember||EXPECTED_PER_MEMBER);
+      appData.vehicleCost=Number(f.vehicleCost||0); appData.bankBalance=Number(f.bankBalance||0);
+      appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[]; renderAll();
+    });
+    watch('summary', val => { if (val) appData.summary=val; renderAll(); });
+    if (role === 'admin') {
+      watch('privateData', val => {
+        const all=val||{}; appData.members.forEach(m=>{ const uid=uidByMemberId[Number(m.id)]; const p=uid?all[uid]:null;
+          m.months=p?.months||{}; m.rentDue=Number(p?.rentDue||0); }); renderAll();
+      });
+    } else {
+      watch(`privateData/${user.uid}`, val => {
+        const m=appData.members.find(x=>Number(x.id)===Number(memberId));
+        if(m){m.months=val?.months||{};m.rentDue=Number(val?.rentDue||0);} renderAll();
+      });
+    }
+  }
+
+  async function saveData() {
+    if (session.role !== 'admin' || !secureReady) { alert('ডেটা সংরক্ষণের জন্য অ্যাডমিন লগইন ও Firebase সংযোগ প্রয়োজন।'); return false; }
+    const members = {};
+    appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
+    const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
+      bankBalance:appData.bankBalance, vehicleLogs:appData.vehicleLogs };
+    const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
+    if (missingUid) return alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
+    const summary = buildAggregateSummary();
+    const updates = { [`${ROOT_PATH}/shared/members`]:members, [`${ROOT_PATH}/shared/finance`]:finance, [`${ROOT_PATH}/summary`]:summary };
+    appData.members.forEach(m => {
+      const uid=uidByMemberId[Number(m.id)];
+      if (!uid) throw new Error(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি।`);
+      updates[`${ROOT_PATH}/privateData/${uid}`] = { memberId:Number(m.id), loginId:`member${String(m.id).padStart(2,'0')}`,
+        months:m.months||{}, rentDue:Number(m.rentDue||0) };
+    });
+    try { await update(ref(db), updates); appData.summary=summary; renderAll(); alert('সকল পরিবর্তন নিরাপদভাবে সংরক্ষিত হয়েছে।'); return true; }
+    catch(e) { console.error(e); alert('সংরক্ষণ হয়নি: '+(e.message||'Firebase error')); return false; }
+  }
+
+  function buildAggregateSummary() {
+    let totalPaid=0,totalSubscriptionDue=0,totalRentDue=0;
+    appData.members.forEach(m=>{const paid=getMemberPaid(m);totalPaid+=paid;totalSubscriptionDue+=Math.max(0,appData.expectedPerMember-paid);totalRentDue+=Number(m.rentDue||0);});
+    const totalVehicleIncome=appData.vehicleLogs.reduce((s,v)=>s+Number(v.income||0),0);
+    const totalVehicleExpense=appData.vehicleLogs.reduce((s,v)=>s+Number(v.expense||0),0);
+    return {memberCount:appData.members.length,totalPaid,totalSubscriptionDue,totalRentDue,totalDue:totalSubscriptionDue+totalRentDue,
+      totalVehicleIncome,totalVehicleExpense,totalVehicleNet:totalVehicleIncome-totalVehicleExpense,expectedPerMember:appData.expectedPerMember};
+  }
+
+  function getMemberPaid(member) {
+    if (member && member.months && typeof member.months === 'object') {
+      return MONTHS_CONFIG.reduce((sum, month) => sum + Number(member.months[month.key] || 0), 0);
+    }
+    return member ? Number(member.paid || 0) : 0;
+  }
+
+
+  function fmt(num) {
+    return '৳' + Number(num || 0).toLocaleString('en-IN');
+  }
+
+  window.toggleMobileMonths = function(memberId) {
+    const idNum = Number(memberId);
+    if (expandedMobileMembers.has(idNum)) {
+      expandedMobileMembers.delete(idNum);
+    } else {
+      expandedMobileMembers.add(idNum);
+    }
+    window.renderMembers();
+  };
+
+  window.switchTab = function(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  };
+
+  window.openLoginModal = function() {
+    document.getElementById('loginPasswordInput').value = '';
+    document.getElementById('loginMemberId').value = '';
+    document.getElementById('loginRoleSelect').value = 'admin';
+    window.toggleMemberLoginField();
+    document.getElementById('loginModal').classList.add('open');
+  };
+  window.toggleMemberLoginField = function() {
+    const role=document.getElementById('loginRoleSelect').value;
+    document.getElementById('memberLoginIdGroup').classList.toggle('hidden',role!=='member');
+  };
+  window.performLogin = async function() {
+    const role=document.getElementById('loginRoleSelect').value;
+    const pass=document.getElementById('loginPasswordInput').value;
+    const enteredId=document.getElementById('loginMemberId').value.trim().toLowerCase();
+    const loginId=role==='admin'?'admin':enteredId;
+    if(role==='member' && !/^member(0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) return alert('লগইন আইডি member01 থেকে member27-এর মধ্যে লিখুন।');
+    if(!pass) return alert('পাসওয়ার্ড লিখুন।');
+    const email=`${loginId}@agrogami-shromik-samity.firebaseapp.com`;
+    manualAuthFlow = true;
+    try {
+      const credential=await signInWithEmailAndPassword(auth,email,pass);
+      const user=credential.user;
+      if(role==='admin' && user.uid!==ADMIN_UID){await signOut(auth);throw new Error('এই অ্যাকাউন্টটি অনুমোদিত অ্যাডমিন নয়।');}
+      if(role==='member' && user.uid===ADMIN_UID){await signOut(auth);throw new Error('অ্যাডমিন অ্যাকাউন্ট দিয়ে সদস্য হিসেবে প্রবেশ করা যাবে না।');}
+      const id=role==='member'?Number(loginId.slice(6)):null;
+      session={role,memberId:id,uid:user.uid};
+      await loadSecureData(user,role,id);
+      manualAuthFlow = false;
+      window.closeModal('loginModal');
+      renderAll();
+    } catch(e) { manualAuthFlow = false; console.error(e); try { await signOut(auth); } catch(_) {} session={role:'guest',memberId:null,uid:null}; secureReady=false; appData=normalizeData(null); renderAll(); alert(e.message==='Firebase: Error (auth/invalid-credential).'?'লগইন আইডি বা পাসওয়ার্ড সঠিক নয়।':(e.message||'লগইন করা যায়নি।')); }
+  };
+  window.changeMyPassword = async function() {
+    if (!auth.currentUser) return alert('আগে লগইন করুন।');
+    const next = prompt('নতুন পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর):');
+    if (next === null) return;
+    if (next.length < 6) return alert('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+    const confirmNext = prompt('নতুন পাসওয়ার্ডটি আবার লিখুন:');
+    if (confirmNext !== next) return alert('দুটি পাসওয়ার্ড মেলেনি।');
+    try { await updatePassword(auth.currentUser, next); alert('পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে।'); }
+    catch(e) { alert('পাসওয়ার্ড পরিবর্তন হয়নি। নিরাপত্তার কারণে আবার লগইন করে চেষ্টা করুন।'); }
+  };
+
+  window.logoutUser = async function() {
+    clearSecureListeners(); secureReady=false;
+    try { await signOut(auth); } catch(_) {}
+    session={role:'guest',memberId:null,uid:null}; appData=normalizeData(null); uidByMemberId={}; expandedMobileMembers.clear(); renderAll();
+  };
+
+  function canViewMemberSubscription(memberId) {
+    if (session.role === 'admin') return true;
+    if (session.role === 'member' && Number(session.memberId) === Number(memberId)) return true;
+    return false;
+  }
+
+  function renderAll() {
+    const isAdmin = session.role === 'admin';
+    const isMember = session.role === 'member';
+    const badge = document.getElementById('roleBadge');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const changePasswordBtn = document.getElementById('changePasswordBtn');
+
+    if (isAdmin) {
+      badge.textContent = 'মোড: অ্যাডমিন (সম্পূর্ণ Edit সক্রিয়)';
+      logoutBtn.classList.remove('hidden');
+      changePasswordBtn.classList.remove('hidden');
+    } else if (isMember) {
+      const currentMember = appData.members.find(m => Number(m.id) === Number(session.memberId));
+      badge.textContent = `মোড: সদস্য (${currentMember ? currentMember.name : session.memberId})`;
+      logoutBtn.classList.remove('hidden');
+      changePasswordBtn.classList.remove('hidden');
+    } else {
+      badge.textContent = 'মোড: Guest';
+      logoutBtn.classList.add('hidden');
+      changePasswordBtn.classList.add('hidden');
+    }
+
+    document.querySelectorAll('.admin-only').forEach(el => {
+      el.classList.toggle('hidden', !isAdmin);
+    });
+
+    renderDashboard();
+    renderMembers();
+    renderVehicle();
+  }
+
+  function renderDashboard() {
+    const isMember = session.role === 'member';
+    const myBanner = document.getElementById('myDashboardBanner');
+
+    const vIncome = appData.vehicleLogs.reduce((s, v) => s + Number(v.income || 0), 0);
+    const vExpense = appData.vehicleLogs.reduce((s, v) => s + Number(v.expense || 0), 0);
+    const vNetProfit = vIncome - vExpense;
+
+    const aggregate = appData.summary || { totalPaid:0,totalSubscriptionDue:0,totalRentDue:0,totalDue:0,memberCount:appData.members.length };
+    const allSubPaid = Number(aggregate.totalPaid||0);
+    const allExpected = Number(aggregate.memberCount||appData.members.length) * appData.expectedPerMember;
+    const allSubDue = Number(aggregate.totalSubscriptionDue||0);
+    const allRentDue = Number(aggregate.totalRentDue||0);
+    const allMemberDue = Number(aggregate.totalDue||allSubDue+allRentDue);
+
+    const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
+    const bankCash = Number(appData.bankBalance || 0);
+    const treasurerCash = cashInHand - bankCash;
+    const totalAssets = cashInHand + appData.vehicleCost;
+    const recoveryPct = ((vNetProfit / appData.vehicleCost) * 100).toFixed(1);
+
+    if (isMember) {
+      const me = appData.members.find(m => Number(m.id) === Number(session.memberId));
+      const myPaid = getMemberPaid(me);
+      const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
+      const myRentDue = Number(me?.rentDue || 0);
+      myBanner.classList.remove('hidden');
+      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(myRentDue)} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
+    } else {
+      myBanner.classList.add('hidden');
+    }
+
+    document.getElementById('kpiGrid').innerHTML = `
+      <div class="card">
+        <div class="kpi-label">আদায়কৃত চাঁদা (২৭ সদস্য)</div>
+        <div class="kpi-value text-success">${fmt(allSubPaid)}</div>
+        <div class="kpi-sub">মোট প্রাপ্য: ${fmt(allExpected)}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">সর্বমোট বকেয়া</div>
+        <div class="kpi-value text-danger">${fmt(allMemberDue)}</div>
+        <div class="kpi-sub">চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস ভাড়া: ${fmt(allRentDue)}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">গাড়ি পরিচালনা নিট লাভ</div>
+        <div class="kpi-value">${fmt(vNetProfit)}</div>
+        <div class="kpi-sub">আয়: ${fmt(vIncome)} | ব্যয়: ${fmt(vExpense)}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">বর্তমান হাতে নগদ তহবিল</div>
+        <div class="kpi-value text-success">${fmt(cashInHand)}</div>
+        <div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${fmt(treasurerCash)}</div>
+      </div>
+    `;
+
+    document.getElementById('bankInput').value = bankCash;
+    document.getElementById('bankInput').disabled = session.role !== 'admin';
+    document.getElementById('dashTotalCash').textContent = fmt(cashInHand);
+    document.getElementById('dashBankCash').textContent = fmt(bankCash);
+    document.getElementById('dashTreasurerCash').textContent = fmt(treasurerCash);
+
+    document.getElementById('assetSummary').innerHTML = `
+      <div>• <strong>সমিতি:</strong> অগ্রগামী শ্রমিক সমিতি (Osmani Nagar, Sylhet)</div>
+      <div>• <strong>নগদ স্থিতি (Cash in Hand):</strong> ${fmt(cashInHand)}</div>
+      <div>• <strong>স্থায়ী সম্পদ (পিক-আপ গাড়ি ক্রয়মূল্য):</strong> ${fmt(appData.vehicleCost)}</div>
+      <div>• <strong>সমিতির সর্বমোট নীট সম্পদ:</strong> <span style="color:var(--primary);font-weight:700">${fmt(totalAssets)}</span></div>
+      <div>• <strong>সকল বকেয়া (${fmt(allMemberDue)}) আদায় হলে মোট সম্পদ:</strong> <span class="text-success" style="font-weight:700">${fmt(totalAssets + allMemberDue)}</span></div>
+      <div>• <strong>গাড়ির মূলধন পুনরুদ্ধার হার:</strong> ${recoveryPct}% (বাকি: ${fmt(Math.max(0, appData.vehicleCost - vNetProfit))})</div>
+    `;
+
+    const statementRows = [
+      { title: "১. সদস্য চাঁদা তহবিল (আদায়কৃত চাঁদা)", inc: fmt(allSubPaid), exp: "৳0", net: fmt(allSubPaid), netClass: "text-success", due: fmt(allSubDue), dueClass: "text-danger", highlight: false },
+      { title: "২. বাদ: সদস্যদের বকেয়া অফিস ভাড়া পরিশোধ", inc: "৳0", exp: fmt(allRentDue), net: `-${fmt(allRentDue)}`, netClass: "text-danger", due: fmt(allRentDue), dueClass: "text-warning", highlight: false },
+      { title: "৩. বাদ: গাড়ি ক্রয় বাবদ মূলধন ব্যয়", inc: "৳0", exp: fmt(appData.vehicleCost), net: `-${fmt(appData.vehicleCost)}`, netClass: "text-danger", due: "৳0", dueClass: "", highlight: false },
+      { title: "৪. যোগ: গাড়ি পরিচালনা নিট লাভ", inc: fmt(vIncome), exp: fmt(vExpense), net: fmt(vNetProfit), netClass: "text-success", due: "৳0", dueClass: "", highlight: false },
+      { title: "💵 সমিতির বর্তমান হাতে নগদ তহবিল (Cash in Hand)", inc: fmt(allSubPaid + vIncome), exp: fmt(allRentDue + appData.vehicleCost + vExpense), net: fmt(cashInHand), netClass: "text-success", due: fmt(allMemberDue), dueClass: "text-danger", highlight: true }
+    ];
+
+    document.getElementById('statementBody').innerHTML = statementRows.map(r => `
+      <tr style="${r.highlight ? 'background:#f0fdf4;font-weight:700' : ''}">
+        <td>${r.title}</td>
+        <td class="num">${r.inc}</td>
+        <td class="num">${r.exp}</td>
+        <td class="num ${r.netClass}">${r.net}</td>
+        <td class="num ${r.dueClass}">${r.due}</td>
+      </tr>
+    `).join('');
+
+    document.getElementById('mobileStatementCards').innerHTML = statementRows.map(r => `
+      <div class="m-card" style="${r.highlight ? 'background:#f0fdf4;border-color:#bbf7d0' : ''}">
+        <div style="font-weight:700;margin-bottom:8px;color:var(--primary)">${r.title}</div>
+        <div class="m-card-grid">
+          <div class="m-stat"><span>মোট আয় / আদায়</span><strong>${r.inc}</strong></div>
+          <div class="m-stat"><span>মোট ব্যয় / খরচ</span><strong>${r.exp}</strong></div>
+          <div class="m-stat"><span>নিট স্থিতি</span><strong class="${r.netClass}">${r.net}</strong></div>
+          <div class="m-stat"><span>বকেয়া স্থিতি</span><strong class="${r.dueClass}">${r.due}</strong></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.updateBankBalance = function() {
+    if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ব্যাংক ব্যালেন্স আপডেট করতে পারেন।');
+    appData.bankBalance = Number(document.getElementById('bankInput').value || 0);
+    saveData();
+  };
+
+  window.renderMembers = function() {
+    const isAdmin = session.role === 'admin';
+    const isMember = session.role === 'member';
+    const banner = document.getElementById('memberPrivacyBanner');
+
+    if (isAdmin) {
+      banner.textContent = 'অ্যাডমিন মোড: সকল সদস্যের সাধারণ তথ্য এবং মাসিক চাঁদার পূর্ণাঙ্গ হিসাব দৃশ্যমান ও সম্পাদনযোগ্য।';
+    } else if (isMember) {
+      banner.textContent = 'সদস্য মোড: আপনি সব সদস্যের সাধারণ তথ্য দেখতে পাচ্ছেন, তবে গোপনীয়তা রক্ষায় নিজের চাঁদার হিসাব ছাড়া অন্য কোনো সদস্যের চাঁদার হিসাব দেখা যাবে না।';
+    } else {
+      banner.textContent = 'Guest মোড: সাধারণ সদস্য তালিকা দৃশ্যমান। নিজের চাঁদার হিসাব দেখতে "পাসওয়ার্ড লগইন" করুন।';
+    }
+
+    const showMonthCols = isAdmin || isMember;
+
+    let headHtml = `
+      <th>ক্রমিক</th>
+      <th>সদস্যের নাম</th>
+      <th>পদবী</th>
+      <th>মোবাইল</th>
+      <th class="num">মোট প্রাপ্য (৳)</th>
+      <th class="num">চাঁদা জমা (৳)</th>
+      <th class="num">চাঁদা বকেয়া (৳)</th>
+      <th class="num">অফিস ভাড়া বকেয়া (৳)</th>
+      <th class="num">সর্বমোট বকেয়া (৳)</th>
+    `;
+    if (showMonthCols) {
+      MONTHS_CONFIG.forEach(m => {
+        headHtml += `<th class="num">${m.label}<br/><span style="font-weight:400;font-size:0.72rem">@৳${m.rate}</span></th>`;
+      });
+    }
+    headHtml += `<th>অবস্থা</th>`;
+    if (isAdmin) headHtml += `<th>Edit / চাঁদা</th>`;
+    document.getElementById('membersHeadRow').innerHTML = headHtml;
+
+    const q = document.getElementById('memberSearch').value.toLowerCase().trim();
+    const filter = document.getElementById('dueFilter').value;
+
+    const filtered = appData.members.filter(m => {
+      const paid = getMemberPaid(m);
+      const subDue = Math.max(0, appData.expectedPerMember - paid);
+      const privateVisible = isAdmin || (isMember && Number(m.id)===Number(session.memberId));
+      const totalDue = privateVisible ? subDue + Number(m.rentDue || 0) : null;
+      if (privateVisible && filter === 'due' && totalDue <= 0) return false;
+      if (privateVisible && filter === 'clear' && totalDue > 0) return false;
+      if (q && !(
+        String(m.name).toLowerCase().includes(q) ||
+        String(m.role).toLowerCase().includes(q) ||
+        String(m.phone).toLowerCase().includes(q) ||
+        String(m.id) === q
+      )) return false;
+      return true;
+    });
+
+    if (isAdmin) {
+      const totalPaid = appData.members.reduce((s, m) => s + getMemberPaid(m), 0);
+      const totalSubDue = appData.members.reduce((s, m) => s + Math.max(0, appData.expectedPerMember - getMemberPaid(m)), 0);
+      const totalRent = appData.members.reduce((s, m) => s + Number(m.rentDue || 0), 0);
+      document.getElementById('memberTotalsBadge').textContent =
+        `মোট জমা: ${fmt(totalPaid)} | চাঁদা বকেয়া: ${fmt(totalSubDue)} | অফিস ভাড়া বকেয়া: ${fmt(totalRent)}`;
+    } else if (isMember) {
+      const me = appData.members.find(m => Number(m.id) === Number(session.memberId));
+      const myPaid = getMemberPaid(me);
+      const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
+      document.getElementById('memberTotalsBadge').textContent =
+        `আপনার চাঁদা জমা: ${fmt(myPaid)} | আপনার চাঁদা বকেয়া: ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া: ${fmt(me?.rentDue || 0)}`;
+    } else {
+      document.getElementById('memberTotalsBadge').textContent = `মোট নিবন্ধিত সদস্য: ${appData.members.length} জন`;
+    }
+
+    const tbody = document.getElementById('membersBody');
+    const mobileList = document.getElementById('mobileMembersCards');
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;color:#6b7280;padding:18px;">কোনো সদস্যের তথ্য পাওয়া যায়নি।</td></tr>`;
+      mobileList.innerHTML = `<div class="m-card" style="text-align:center;color:#6b7280">কোনো সদস্যের তথ্য পাওয়া যায়নি।</div>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(m => {
+      const isSelf = isMember && Number(m.id) === Number(session.memberId);
+      const allowedSub = canViewMemberSubscription(m.id);
+
+      const paid = getMemberPaid(m);
+      const subDue = Math.max(0, appData.expectedPerMember - paid);
+      const rentDue = Number(m.rentDue || 0);
+      const totalDue = subDue + rentDue;
+
+      let rowHtml = `<tr class="${isSelf ? 'my-row' : ''}">`;
+      rowHtml += `<td>${m.id}</td>`;
+      rowHtml += `<td><strong>${m.name}</strong>${isSelf ? '<span class="badge badge-self">আপনি</span>' : ''}</td>`;
+      rowHtml += `<td>${m.role}</td>`;
+      rowHtml += `<td>${m.phone}</td>`;
+      rowHtml += `<td class="num">${fmt(appData.expectedPerMember)}</td>`;
+
+      if (allowedSub) {
+        rowHtml += `<td class="num text-success"><strong>${fmt(paid)}</strong></td>`;
+        rowHtml += `<td class="num ${subDue > 0 ? 'text-danger' : ''}">${fmt(subDue)}</td>`;
+      } else {
+        rowHtml += `<td class="num locked-cell" title="শুধুমাত্র নিজের চাঁদার হিসাব দেখা যায়">🔒 গোপন</td>`;
+        rowHtml += `<td class="num locked-cell" title="শুধুমাত্র নিজের চাঁদার হিসাব দেখা যায়">🔒 গোপন</td>`;
+      }
+
+      rowHtml += allowedSub ? `<td class="num ${rentDue > 0 ? 'text-warning' : ''}">${fmt(rentDue)}</td>` : `<td class="num locked-cell">🔒 গোপন</td>`;
+      rowHtml += allowedSub ? `<td class="num ${totalDue > 0 ? 'text-danger' : 'text-success'}"><strong>${fmt(totalDue)}</strong></td>` : `<td class="num locked-cell">🔒 গোপন</td>`;
+
+      if (showMonthCols) {
+        MONTHS_CONFIG.forEach(mc => {
+          if (allowedSub) {
+            const val = Number((m.months && m.months[mc.key]) || 0);
+            rowHtml += `<td class="num">${val > 0 ? fmt(val) : '-'}</td>`;
+          } else {
+            rowHtml += `<td class="num locked-cell">🔒</td>`;
+          }
+        });
+      }
+
+      rowHtml += allowedSub ? `<td><span class="badge ${totalDue > 0 ? 'badge-due' : 'badge-ok'}">${totalDue > 0 ? 'বকেয়া আছে' : 'পরিশোধিত'}</span></td>` : `<td><span class="badge">ব্যক্তিগত তথ্য গোপন</span></td>`;
+
+      if (isAdmin) {
+        rowHtml += `<td><button class="btn-primary btn-sm" onclick="openMemberModal(${m.id})">Edit / চাঁদা</button></td>`;
+      }
+      rowHtml += `</tr>`;
+      return rowHtml;
+    }).join('');
+
+    mobileList.innerHTML = filtered.map(m => {
+      const isSelf = isMember && Number(m.id) === Number(session.memberId);
+      const allowedSub = canViewMemberSubscription(m.id);
+      const isExpanded = expandedMobileMembers.has(Number(m.id));
+
+      const paid = getMemberPaid(m);
+      const subDue = Math.max(0, appData.expectedPerMember - paid);
+      const rentDue = Number(m.rentDue || 0);
+      const totalDue = allowedSub ? subDue + rentDue : null;
+
+      const monthsChips = (allowedSub && isExpanded)
+        ? `<div class="m-months-box">${MONTHS_CONFIG.map(mc => {
+            const val = Number((m.months && m.months[mc.key]) || 0);
+            return `<div class="m-month-chip"><div>${mc.label}</div><strong>${val > 0 ? fmt(val) : '-'}</strong></div>`;
+          }).join('')}</div>`
+        : '';
+
+      const monthToggleBtn = allowedSub
+        ? `<button class="btn-outline btn-sm" onclick="toggleMobileMonths(${m.id})">${isExpanded ? 'মাসিক হিসাব লুকান' : 'মাসিক হিসাব দেখুন'}</button>`
+        : '';
+
+      return `
+        <div class="m-card ${isSelf ? 'my-card' : ''}">
+          <div class="m-card-top">
+            <div>
+              <div class="m-card-title">${m.id}. ${m.name}${isSelf ? '<span class="badge badge-self">আপনি</span>' : ''}</div>
+              <div class="m-card-sub">${m.role} • ফোন: ${m.phone}</div>
+            </div>
+            ${allowedSub ? `<span class="badge ${totalDue > 0 ? 'badge-due' : 'badge-ok'}">${totalDue > 0 ? 'বকেয়া আছে' : 'পরিশোধিত'}</span>` : `<span class="badge">ব্যক্তিগত তথ্য গোপন</span>`}
+          </div>
+          <div class="m-card-grid">
+            <div class="m-stat"><span>মোট প্রাপ্য</span><strong>${fmt(appData.expectedPerMember)}</strong></div>
+            <div class="m-stat"><span>চাঁদা জমা</span><strong class="${allowedSub ? 'text-success' : 'locked-cell'}">${allowedSub ? fmt(paid) : '🔒 গোপন'}</strong></div>
+            <div class="m-stat"><span>চাঁদা বকেয়া</span><strong class="${allowedSub ? (subDue > 0 ? 'text-danger' : '') : 'locked-cell'}">${allowedSub ? fmt(subDue) : '🔒 গোপন'}</strong></div>
+            <div class="m-stat"><span>অফিস ভাড়া বকেয়া</span><strong>${allowedSub ? fmt(rentDue) : '🔒 গোপন'}</strong></div>
+          </div>
+          <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:0.9rem">
+            <span><strong>সর্বমোট বকেয়া:</strong></span>
+            <strong>${allowedSub ? fmt(totalDue) : '🔒 গোপন'}</strong>
+          </div>
+          ${monthsChips}
+          <div class="m-card-actions">
+            ${monthToggleBtn}
+            ${isAdmin ? `<button class="btn-primary btn-sm" onclick="openMemberModal(${m.id})">Edit / চাঁদা</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  window.openMemberModal = function(id) {
+    if (session.role !== 'admin') return;
+    const m = appData.members.find(x => Number(x.id) === Number(id));
+    if (!m) return;
+
+    document.getElementById('editMemberId').value = m.id;
+    document.getElementById('modalMemberTitle').textContent = `${m.id}. ${m.name} — তথ্য ও মাসিক চাঁদা আপডেট`;
+    document.getElementById('editMemberName').value = m.name;
+    document.getElementById('editMemberPhone').value = m.phone;
+    document.getElementById('directRentDue').value = Number(m.rentDue || 0);
+
+    const paid = getMemberPaid(m);
+    const subDue = Math.max(0, appData.expectedPerMember - paid);
+    document.getElementById('modalSubInfo').textContent = `মোট জমা: ${fmt(paid)} | চাঁদা বকেয়া: ${fmt(subDue)}`;
+    document.getElementById('modalRentInfo').textContent = `বর্তমান অফিস ভাড়া বকেয়া: ${fmt(m.rentDue || 0)}`;
+
+    const grid = document.getElementById('monthlyInputsContainer');
+    grid.innerHTML = MONTHS_CONFIG.map(mc => {
+      const val = Number((m.months && m.months[mc.key]) || 0);
+      return `
+        <div class="month-box">
+          <label for="m_${mc.key}">${mc.label} (৳${mc.rate})</label>
+          <input type="number" id="m_${mc.key}" min="0" step="50" value="${val}" />
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('memberModal').classList.add('open');
+  };
+
+  window.saveMemberUpdate = async function() {
+    if (session.role !== 'admin') return;
+    const id = Number(document.getElementById('editMemberId').value);
+    const m = appData.members.find(x => Number(x.id) === id);
+    if (!m) return;
+
+    m.name = document.getElementById('editMemberName').value.trim() || m.name;
+    m.phone = document.getElementById('editMemberPhone').value.trim() || m.phone;
+    m.rentDue = Math.max(0, Number(document.getElementById('directRentDue').value || 0));
+
+    if (!m.months) m.months = {};
+    MONTHS_CONFIG.forEach(mc => {
+      const inp = document.getElementById(`m_${mc.key}`);
+      m.months[mc.key] = Math.max(0, Number(inp ? inp.value : 0));
+    });
+
+    window.closeModal('memberModal');
+    await saveData();
+  };
+
+  function renderVehicle() {
+    let cumulative = 0;
+    let totalEntries = 0;
+    let totalIncome = 0;
+    let totalExpense = 0;
+
+    const prepared = appData.vehicleLogs.map((v, idx) => {
+      const inc = Number(v.income || 0);
+      const exp = Number(v.expense || 0);
+      const net = inc - exp;
+      cumulative += net;
+      totalEntries += Number(v.entries || 0);
+      totalIncome += inc;
+      totalExpense += exp;
+      return { ...v, idx: idx + 1, inc, exp, net, cumulative };
+    });
+
+    const rowsHtml = prepared.map(v => `
+      <tr>
+        <td>${v.idx}</td>
+        <td><strong>${v.month}</strong></td>
+        <td>${v.desc}</td>
+        <td class="num">${Number(v.entries || 0)}</td>
+        <td class="num">${fmt(v.inc)}</td>
+        <td class="num">${fmt(v.exp)}</td>
+        <td class="num ${v.net >= 0 ? 'text-success' : 'text-danger'}"><strong>${fmt(v.net)}</strong></td>
+        <td class="num"><strong>${fmt(v.cumulative)}</strong></td>
+      </tr>
+    `).join('');
+
+    const grandNet = totalIncome - totalExpense;
+    document.getElementById('vehicleBody').innerHTML = rowsHtml + `
+      <tr style="background:#f0fdf4;font-weight:700">
+        <td colspan="3">সর্বমোট (Grand Total)</td>
+        <td class="num">${totalEntries}</td>
+        <td class="num">${fmt(totalIncome)}</td>
+        <td class="num">${fmt(totalExpense)}</td>
+        <td class="num ${grandNet >= 0 ? 'text-success' : 'text-danger'}">${fmt(grandNet)}</td>
+        <td class="num">${fmt(cumulative)}</td>
+      </tr>
+    `;
+
+    document.getElementById('mobileVehicleCards').innerHTML = prepared.map(v => `
+      <div class="m-card">
+        <div class="m-card-top">
+          <div>
+            <div class="m-card-title">${v.idx}. ${v.month}</div>
+            <div class="m-card-sub">${v.desc}</div>
+          </div>
+          <span class="badge ${v.net >= 0 ? 'badge-ok' : 'badge-due'}">${v.net >= 0 ? 'লাভ' : 'ক্ষতি'}</span>
+        </div>
+        <div class="m-card-grid">
+          <div class="m-stat"><span>মোট আয়</span><strong class="text-success">${fmt(v.inc)}</strong></div>
+          <div class="m-stat"><span>মোট ব্যয়</span><strong class="text-danger">${fmt(v.exp)}</strong></div>
+          <div class="m-stat"><span>মাসিক নিট</span><strong class="${v.net >= 0 ? 'text-success' : 'text-danger'}">${fmt(v.net)}</strong></div>
+          <div class="m-stat"><span>ক্রমপুঞ্জিত লাভ</span><strong>${fmt(v.cumulative)}</strong></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.openVehicleModal = function() {
+    if (session.role !== 'admin') return;
+    document.getElementById('vMonth').value = '';
+    document.getElementById('vDesc').value = '';
+    document.getElementById('vEntries').value = '30';
+    document.getElementById('vIncome').value = '0';
+    document.getElementById('vExpense').value = '0';
+    document.getElementById('vehicleModal').classList.add('open');
+  };
+
+  window.saveVehicleEntry = function() {
+    if (session.role !== 'admin') return;
+    const month = document.getElementById('vMonth').value.trim();
+    if (!month) return alert('মাস / সময়কাল লিখুন।');
+
+    appData.vehicleLogs.push({
+      month,
+      desc: document.getElementById('vDesc').value.trim() || 'পিক-আপ ইনকাম ও খরচ',
+      entries: Number(document.getElementById('vEntries').value || 0),
+      income: Number(document.getElementById('vIncome').value || 0),
+      expense: Number(document.getElementById('vExpense').value || 0)
+    });
+
+    window.closeModal('vehicleModal');
+    saveData();
+  };
+
+  window.openShareModal = function() {
+    const aggregate = appData.summary || {};
+    const allSubPaid = Number(aggregate.totalPaid || 0);
+    const allSubDue = Number(aggregate.totalSubscriptionDue || 0);
+    const allRentDue = Number(aggregate.totalRentDue || 0);
+    const vIncome = appData.vehicleLogs.reduce((s, v) => s + Number(v.income || 0), 0);
+    const vExpense = appData.vehicleLogs.reduce((s, v) => s + Number(v.expense || 0), 0);
+    const vNetProfit = vIncome - vExpense;
+    const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
+
+    const validUrl = APP_PUBLIC_URL.trim()
+      ? APP_PUBLIC_URL.trim()
+      : (window.location.protocol.startsWith('http') ? window.location.href : '');
+
+    const lines = [
+      `অগ্রগামী শ্রমিক সমিতি (Osmani Nagar, Sylhet)`,
+      validUrl ? `লিংক: ${validUrl}` : `লিংক: (অনলাইনে হোস্ট করলে লিংক যুক্ত হবে)`,
+      `• আদায়কৃত চাঁদা (২৭ সদস্য): ${fmt(allSubPaid)}`,
+      `• চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস ভাড়া বকেয়া: ${fmt(allRentDue)}`,
+      `• গাড়ি নিট লাভ: ${fmt(vNetProfit)} (আয় ${fmt(vIncome)}, ব্যয় ${fmt(vExpense)})`,
+      `• বর্তমান হাতে নগদ তহবিল: ${fmt(cashInHand)} (ব্যাংক: ${fmt(appData.bankBalance)})`
+    ];
+
+    document.getElementById('shareTextBox').value = lines.join('\n');
+    document.getElementById('shareModal').classList.add('open');
+  };
+
+  window.copyShareSummary = function() {
+    const box = document.getElementById('shareTextBox');
+    box.focus();
+    box.select();
+    try {
+      document.execCommand('copy');
+      alert('লিংক ও সারসংক্ষেপ কপি করা হয়েছে।');
+    } catch (e) {
+      alert('বক্সের লেখা সিলেক্ট করে কপি করুন।');
+    }
+  };
+
+  window.shareSummarySafe = function() {
+    const text = document.getElementById('shareTextBox').value;
+    if (navigator.clipboard && navigator.clipboard.writeText && window.location.protocol.startsWith('http')) {
+      navigator.clipboard.writeText(text)
+        .then(() => alert('সারসংক্ষেপ কপি হয়েছে! এখন WhatsApp বা মেসেজে পেস্ট করে পাঠাতে পারেন।'))
+        .catch(() => window.copyShareSummary());
+    } else {
+      window.copyShareSummary();
+    }
+  };
+
+  window.exportBackup = function() {
+    if (session.role !== 'admin' || !secureReady) return alert('ব্যাকআপ শুধু সংযুক্ত অ্যাডমিন নিতে পারবেন।');
+    const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'agrogami_samity_backup.json';
+    a.click();
+  };
+
+  window.importBackup = function(event) {
+    if (session.role !== 'admin' || !secureReady) return alert('ব্যাকআপ শুধু সংযুক্ত অ্যাডমিন রিস্টোর করতে পারবেন।');
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (parsed && Array.isArray(parsed.members) && parsed.members.length === 27) {
+          appData = normalizeData(parsed);
+          appData.members = parsed.members.map((m, idx) => ({
+            id:Number(m.id||idx+1), name:String(m.name||''), role:String(m.role||'সাধারণ সদস্য'),
+            phone:String(m.phone||''),
+            months:Object.fromEntries(Object.entries(m.months||{}).filter(([key])=>VALID_MONTH_KEYS.has(key))),
+            rentDue:Number(m.rentDue||0)
+          }));
+          appData.expectedPerMember = EXPECTED_PER_MEMBER;
+          const saved = await saveData();
+          if (saved) alert('ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।');
+        } else {
+          alert('সঠিক ব্যাকআপ ফাইল নয়।');
+        }
+      } catch (err) {
+        alert('ফাইল পড়তে সমস্যা হয়েছে।');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  window.resetDefaultData = function() {
+    if (session.role !== 'admin') return;
+    return alert('নিরাপত্তার কারণে ডিফল্ট ডেটা দিয়ে রিসেট বন্ধ রাখা হয়েছে।');
+    if (confirm('সব ডেটা ডিফল্ট অবস্থায় ফিরিয়ে আনতে চান?')) {
+      appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      saveData();
+    }
+  };
+
+  window.closeModal = function(id) {
+    document.getElementById(id).classList.remove('open');
+  };
+
+  onAuthStateChanged(auth, async user => {
+    if (manualAuthFlow) return;
+    if (user && session.uid === user.uid && secureReady) return;
+    if (!user) { if(session.role!=='guest') { clearSecureListeners(); session={role:'guest',memberId:null,uid:null}; appData=normalizeData(null); renderAll(); } return; }
+    if (user.uid===ADMIN_UID) { session={role:'admin',memberId:null,uid:user.uid}; await loadSecureData(user,'admin',null); }
+    else {
+      try { const mapSnap=await get(ref(db,`/${ROOT_PATH}/userMap/${user.uid}`)); const map=mapSnap.val();
+        if(!map || !map.memberId) throw new Error('সদস্য পরিচয় পাওয়া যায়নি।');
+        session={role:'member',memberId:Number(map.memberId),uid:user.uid}; await loadSecureData(user,'member',Number(map.memberId));
+      } catch(e) { await signOut(auth); alert(e.message||'অ্যাকাউন্ট যাচাই হয়নি।'); }
+    }
+  });
+  renderAll();
+</script>
+</body>
+</html>
