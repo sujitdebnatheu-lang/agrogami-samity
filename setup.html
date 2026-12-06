@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>অগ্রগামী সমিতি — নিরাপদ সেটআপ</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;padding:20px;background:#f4f6f8;color:#17212b;font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif}
+    main{max-width:620px;margin:24px auto;background:#fff;border:1px solid #dce2e8;border-radius:16px;padding:22px;box-shadow:0 8px 28px #10203012}
+    h1{font-size:22px;margin:0 0 8px}p{line-height:1.65}.muted{color:#526170;font-size:14px}.warning{background:#fff5df;border:1px solid #f1d49b;padding:12px;border-radius:10px}
+    label{display:block;font-weight:650;margin:14px 0 6px}input{width:100%;padding:12px;border:1px solid #b9c4cf;border-radius:9px;font-size:16px}
+    button{width:100%;padding:13px;border:0;border-radius:9px;background:#175caa;color:white;font-size:16px;font-weight:650;margin-top:12px}button:disabled{opacity:.45}
+    .secondary{background:#475569}.danger{background:#9a3412}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101923;color:#e5edf5;padding:14px;border-radius:10px;min-height:60px;font-size:13px}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+<main>
+  <h1>অগ্রগামী শ্রমিক সমিতি</h1>
+  <p class="muted">অ্যাডমিনের মাধ্যমে ২৭টি সদস্য অ্যাকাউন্ট তৈরি এবং পুরোনো হিসাব নিরাপদভাবে স্থানান্তরের এককালীন সেটআপ পৃষ্ঠা।</p>
+  <p class="warning"><strong>সতর্কতা:</strong> এই পৃষ্ঠা ব্যবহার করার আগে Cloud Functions deploy এবং Firebase Emulator-এর নিরাপত্তা পরীক্ষা সফল হওয়া আবশ্যক। স্থানান্তরের আগে পুরোনো ডেটার ব্যাকআপ তৈরি হবে; পুরোনো ডেটা মুছে ফেলা হবে না।</p>
+
+  <section id="loginPanel">
+    <label for="password">অ্যাডমিনের বর্তমান Firebase পাসওয়ার্ড</label>
+    <input id="password" type="password" autocomplete="current-password" placeholder="আপনার অ্যাডমিন পাসওয়ার্ড">
+    <button id="loginButton" type="button">অ্যাডমিন হিসেবে প্রবেশ</button>
+  </section>
+
+  <section id="actionsPanel" hidden>
+    <p id="signedIn" class="muted">অ্যাডমিন যাচাই সম্পন্ন।</p>
+    <button id="provisionButton" type="button">ধাপ ১: ২৭টি সদস্য অ্যাকাউন্ট প্রস্তুত</button>
+    <button id="migrationButton" type="button" class="danger">ধাপ ২: পুরোনো হিসাব ব্যাকআপসহ স্থানান্তর</button>
+    <button id="logoutButton" type="button" class="secondary">লগআউট</button>
+  </section>
+  <h2 style="font-size:17px;margin:22px 0 8px">কাজের ফলাফল</h2>
+  <pre id="output" aria-live="polite">প্রথমে অ্যাডমিন হিসেবে প্রবেশ করুন।</pre>
+</main>
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+  import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
+
+  const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
+  const ADMIN_EMAIL = 'admin@agrogami-shromik-samity.firebaseapp.com';
+  const app = initializeApp({
+    apiKey: 'AIzaSyCYwdrCWqs8Ww1tGZa_d_Fj2sHxagEUg',
+    authDomain: 'agrogami-shromik-samity.firebaseapp.com',
+    databaseURL: 'https://agrogami-shromik-samity-default-rtdb.firebaseio.com',
+    projectId: 'agrogami-shromik-samity',
+    storageBucket: 'agrogami-shromik-samity.firebasestorage.app',
+    messagingSenderId: '522079279874',
+    appId: '1:522079279874:web:4ba12b59e0b955f0ed001b'
+  });
+  const auth = getAuth(app);
+  const functions = getFunctions(app, 'us-central1');
+  const output = document.getElementById('output');
+  const loginPanel = document.getElementById('loginPanel');
+  const actionsPanel = document.getElementById('actionsPanel');
+  const provisionButton = document.getElementById('provisionButton');
+  const migrationButton = document.getElementById('migrationButton');
+  const say = value => { output.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); };
+  const friendly = error => `${error.code || 'error'}: ${error.message || 'কাজটি সম্পন্ন হয়নি।'}`;
+
+  onAuthStateChanged(auth, user => {
+    const isAdmin = !!user && user.uid === ADMIN_UID;
+    loginPanel.hidden = isAdmin;
+    actionsPanel.hidden = !isAdmin;
+    if (user && !isAdmin) {
+      signOut(auth);
+      say('এই অ্যাকাউন্টটি অনুমোদিত অ্যাডমিন নয়।');
+    } else if (isAdmin) {
+      document.getElementById('signedIn').textContent = `অ্যাডমিন UID যাচাই হয়েছে: ${user.uid}`;
+      say('অ্যাডমিন যাচাই সম্পন্ন। এখন ধাপ ১ চালাতে পারেন।');
+    }
+  });
+
+  document.getElementById('loginButton').addEventListener('click', async () => {
+    const password = document.getElementById('password').value;
+    if (!password) return say('অ্যাডমিন পাসওয়ার্ড লিখুন।');
+    const button = document.getElementById('loginButton'); button.disabled = true;
+    try {
+      const credential = await signInWithEmailAndPassword(auth, ADMIN_EMAIL, password);
+      if (credential.user.uid !== ADMIN_UID) { await signOut(auth); throw new Error('অ্যাডমিন UID মেলেনি।'); }
+      document.getElementById('password').value = '';
+    } catch (error) { say(friendly(error)); }
+    finally { button.disabled = false; }
+  });
+
+  provisionButton.addEventListener('click', async () => {
+    if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) return say('অ্যাডমিন সেশন পাওয়া যায়নি।');
+    if (!confirm('পুরোনো তালিকা যাচাই করে member01–member27 অ্যাকাউন্ট প্রস্তুত করবেন? আগে থাকা অ্যাকাউন্টের পাসওয়ার্ড বদলাবে না।')) return;
+    provisionButton.disabled = true;
+    say('২৭টি অ্যাকাউন্ট যাচাই/প্রস্তুত করা হচ্ছে…');
+    try {
+      const result = await httpsCallable(functions, 'provisionMembers')({});
+      const data = result.data;
+      say({ ...data, note: `${data.note || ''}\nনতুন অ্যাকাউন্টগুলোর অস্থায়ী পাসওয়ার্ড: ${data.defaultPasswordForNewAccountsOnly || 'প্রযোজ্য নয়'}` });
+    } catch (error) { say(friendly(error)); }
+    finally { provisionButton.disabled = false; }
+  });
+
+  migrationButton.addEventListener('click', async () => {
+    if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) return say('অ্যাডমিন সেশন পাওয়া যায়নি।');
+    if (!confirm('শেষবার নিশ্চিত করুন: পুরোনো হিসাবের ব্যাকআপ তৈরি করে ২০ মাসের (৳১০,৪০০) হিসাব Secure v2-তে স্থানান্তর করবেন?')) return;
+    migrationButton.disabled = true;
+    say('সদস্যদের UID যাচাই, ব্যাকআপ এবং হিসাব স্থানান্তর চলছে…');
+    try {
+      const result = await httpsCallable(functions, 'migrateLegacyData')({});
+      say(result.data);
+    } catch (error) { say(friendly(error)); }
+    finally { migrationButton.disabled = false; }
+  });
+
+  document.getElementById('logoutButton').addEventListener('click', async () => {
+    await signOut(auth);
+    say('লগআউট হয়েছে।');
+  });
+</script>
+</body>
+</html>
