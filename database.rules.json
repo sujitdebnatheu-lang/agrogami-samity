@@ -1,0 +1,48 @@
+{
+  "rules": {
+    "agrogami_shromik_samity": {
+      "secure_v2": {
+        "shared": {
+          "members": {
+            ".read": "auth != null",
+            ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+          },
+          "finance": {
+            ".read": "auth != null",
+            ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+          }
+        },
+        "summary": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+        },
+        "privateData": {
+          ".read": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1')",
+            ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+          }
+        },
+        "userMap": {
+          ".read": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1')",
+            ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+          }
+        },
+        "memberUidMap": {
+          ".read": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'",
+          ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+        },
+        "provisioning": {
+          ".read": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'",
+          ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+        },
+        "migration": {
+          ".read": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'",
+          ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+        }
+      }
+    }
+  }
+}

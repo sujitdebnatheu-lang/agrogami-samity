@@ -1,0 +1,5 @@
+এই প্যাকেজটি প্রস্তুতিমূলক কোড প্রার্থী। Firebase Emulator ও বাস্তব Firebase-এ end-to-end যাচাই না হওয়া পর্যন্ত:
+- database.rules.json Publish করবেন না
+- Cloud Functions Deploy করবেন না
+- index.html GitHub/Hosting-এ চালু করবেন না
+- পুরোনো live_data_v1 ডেটা মুছবেন না
