@@ -1,0 +1,84 @@
+import { readFile } from 'node:fs/promises';
+import { before, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails
+} from '@firebase/rules-unit-testing';
+import { ref, get, set } from 'firebase/database';
+
+const PROJECT_ID = 'agrogami-shromik-samity-emulator';
+const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
+const MEMBER01_UID = 'l6FoNN6fSuc2cPhXwi6rO9dSNSk2';
+const MEMBER02_UID = 'emulator-member02-uid';
+const ROOT = 'agrogami_shromik_samity/secure_v2';
+let env;
+
+before(async () => {
+  const rules = await readFile(new URL('../database.rules.json', import.meta.url), 'utf8');
+  env = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    database: { rules, host: '127.0.0.1', port: 9000 }
+  });
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.database();
+    await set(ref(db, `${ROOT}/shared/members`), { '1': { name: 'সদস্য ১' }, '2': { name: 'সদস্য ২' } });
+    await set(ref(db, `${ROOT}/shared/finance`), { expectedPerMember: 10400 });
+    await set(ref(db, `${ROOT}/summary`), { totalDue: 5000 });
+    await set(ref(db, `${ROOT}/privateData/${MEMBER01_UID}`), { memberId: 1, months: { apr25: 200 }, rentDue: 0 });
+    await set(ref(db, `${ROOT}/privateData/${MEMBER02_UID}`), { memberId: 2, months: { apr25: 400 }, rentDue: 100 });
+    await set(ref(db, `${ROOT}/userMap/${MEMBER01_UID}`), { memberId: 1, loginId: 'member01' });
+    await set(ref(db, `${ROOT}/userMap/${MEMBER02_UID}`), { memberId: 2, loginId: 'member02' });
+  });
+});
+
+after(async () => { if (env) await env.cleanup(); });
+
+test('authenticated members can read shared member profiles, finance and aggregate summary', async () => {
+  const db = env.authenticatedContext(MEMBER01_UID).database();
+  await assertSucceeds(get(ref(db, `${ROOT}/shared/members`)));
+  await assertSucceeds(get(ref(db, `${ROOT}/shared/finance`)));
+  await assertSucceeds(get(ref(db, `${ROOT}/summary`)));
+});
+
+test('a member can read their own private data', async () => {
+  const db = env.authenticatedContext(MEMBER01_UID).database();
+  const snap = await assertSucceeds(get(ref(db, `${ROOT}/privateData/${MEMBER01_UID}`)));
+  assert.equal(snap.val().memberId, 1);
+});
+
+test('a member cannot read another member private data or privateData parent', async () => {
+  const db = env.authenticatedContext(MEMBER01_UID).database();
+  await assertFails(get(ref(db, `${ROOT}/privateData/${MEMBER02_UID}`)));
+  await assertFails(get(ref(db, `${ROOT}/privateData`)));
+});
+
+test('a member can read only their own user mapping', async () => {
+  const db = env.authenticatedContext(MEMBER01_UID).database();
+  await assertSucceeds(get(ref(db, `${ROOT}/userMap/${MEMBER01_UID}`)));
+  await assertFails(get(ref(db, `${ROOT}/userMap/${MEMBER02_UID}`)));
+  await assertFails(get(ref(db, `${ROOT}/userMap`)));
+});
+
+test('members cannot write shared data, summary, or private data', async () => {
+  const db = env.authenticatedContext(MEMBER01_UID).database();
+  await assertFails(set(ref(db, `${ROOT}/shared/finance/expectedPerMember`), 1));
+  await assertFails(set(ref(db, `${ROOT}/summary/totalDue`), 1));
+  await assertFails(set(ref(db, `${ROOT}/privateData/${MEMBER01_UID}/rentDue`), 1));
+});
+
+test('admin can read all private data and write protected records', async () => {
+  const db = env.authenticatedContext(ADMIN_UID).database();
+  await assertSucceeds(get(ref(db, `${ROOT}/privateData`)));
+  await assertSucceeds(get(ref(db, `${ROOT}/userMap`)));
+  await assertSucceeds(set(ref(db, `${ROOT}/shared/finance/expectedPerMember`), 10400));
+  await assertSucceeds(set(ref(db, `${ROOT}/privateData/${MEMBER02_UID}/rentDue`), 100));
+});
+
+test('unauthenticated users cannot read protected data', async () => {
+  const db = env.unauthenticatedContext().database();
+  await assertFails(get(ref(db, `${ROOT}/shared/members`)));
+  await assertFails(get(ref(db, `${ROOT}/summary`)));
+  await assertFails(get(ref(db, `${ROOT}/privateData/${MEMBER01_UID}`)));
+});
