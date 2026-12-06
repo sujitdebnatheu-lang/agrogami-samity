@@ -1,4 +1,3 @@
-YAML
 name: Firebase Realtime Database Rules Tests
 
 on:
