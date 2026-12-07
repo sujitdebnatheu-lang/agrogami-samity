@@ -169,8 +169,8 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
   let totalPaid = 0;
   let totalSubscriptionDue = 0;
   let totalRentDue = 0;
-  // The approved contribution schedule is fixed at 20 months / ৳10,400.
-  // Never import an outdated 21-month total from legacy metadata.
+  // Calculate expected dues from completed contribution months in Bangladesh time.
+  // Never trust an outdated expectedPerMember value from legacy metadata.
   const completedMonths = buildCompletedMonths();
   const completedMonthKeys = new Set(completedMonths.map(item => item.key));
   const expectedTotal = completedMonths.reduce((sum, item) => sum + item.amount, 0);
