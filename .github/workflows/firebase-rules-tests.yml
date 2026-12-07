@@ -22,6 +22,8 @@ jobs:
         run: node --check functions/index.js
       - name: Test Bangladesh-time accounting periods
         run: node --test tests/accounting.test.cjs
+      - name: Test legacy migration validation guards
+        run: node --test tests/migration-validation.test.cjs
       - name: Run security and migration preflight checks
         run: node preflight-check.js
       - name: Check application JavaScript syntax
