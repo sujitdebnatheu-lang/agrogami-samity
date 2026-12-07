@@ -39,7 +39,7 @@ function expectedPerMember(date = new Date()) {
   return buildCompletedMonths(date).reduce((sum, item) => sum + item.amount, 0);
 }
 function monthIndexFromKey(key) {
-  const match = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(\\d{2})$/.exec(key);
+  const match = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(\d{2})$/.exec(key);
   if (!match) return null;
   const year = 2000 + Number(match[2]);
   return year * 12 + MONTH_CODE_TO_NUMBER[match[1]];
@@ -79,6 +79,7 @@ exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: fals
     const memberInfo = oldMembers.find(m => m && Number(m.id) === n) || {};
     let user;
     let created = false;
+    let temporaryPassword = null;
     try {
       user = await auth.getUserByEmail(email);
     } catch (err) {
@@ -87,9 +88,10 @@ exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: fals
       if (n === 1) {
         throw new HttpsError('failed-precondition', 'আগে থেকে থাকা member01 অ্যাকাউন্টটি পাওয়া যায়নি; নতুন অ্যাকাউন্ট তৈরি করা হয়নি।');
       }
+      temporaryPassword = randomBytes(24).toString('base64url');
       user = await auth.createUser({
         email,
-        password: randomBytes(24).toString('base64url'),
+        password: temporaryPassword,
         displayName: String(memberInfo.name || `সদস্য ${n}`),
         emailVerified: true,
         disabled: false
@@ -111,7 +113,7 @@ exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: fals
     };
     await db.ref(`${V2_PATH}/userMap/${user.uid}`).set(map);
     await db.ref(`${V2_PATH}/memberUidMap/${loginId}`).set(user.uid);
-    results.push({ loginId, status: created ? 'created_with_unique_temporary_password' : 'existing_account_preserved' });
+    results.push({ loginId, status: created ? 'created_with_unique_temporary_password' : 'existing_account_preserved', ...(temporaryPassword ? { temporaryPassword } : {}) });
   }
 
   return {
@@ -213,8 +215,7 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
     const loginId = `member${String(id).padStart(2, '0')}`;
     const uid = uidMap[loginId];
     const sourceMonths = (m.months && typeof m.months === 'object') ? m.months : {};
-    // Only the agreed 20 contribution months are migrated. The original legacy
-    // record (including any stray dec26 field) remains untouched in the backup.
+    // Only completed contribution months are migrated. Current/future entries remain in the untouched legacy backup.
     const months = {};
     for (const [key, value] of Object.entries(sourceMonths)) {
       const sourceMonthIndex = monthIndexFromKey(key);
