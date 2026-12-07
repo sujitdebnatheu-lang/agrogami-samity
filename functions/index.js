@@ -12,6 +12,7 @@ const ROOT = 'agrogami_shromik_samity';
 const LEGACY_PATH = `${ROOT}/live_data_v1`;
 const V2_PATH = `${ROOT}/secure_v2`;
 const { FIRST_MONTH_INDEX, buildCompletedMonths, dhakaYearMonth, monthIndexFromKey } = require('./accounting');
+const { validateLegacyMembers, validateAndSelectCompletedMonths } = require('./migration-validation');
 
 function requireAdmin(request) {
   if (!request.auth || request.auth.uid !== ADMIN_UID) {
@@ -103,9 +104,7 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
   const legacySnap = await legacyRef.get();
   if (!legacySnap.exists()) throw new HttpsError('failed-precondition', 'পুরোনো হিসাব পাওয়া যায়নি।');
   const legacy = legacySnap.val();
-  if (!Array.isArray(legacy.members) || legacy.members.length !== 27) {
-    throw new HttpsError('failed-precondition', 'পুরোনো তালিকায় ২৭ জন সদস্য নিশ্চিত হয়নি; স্থানান্তর বন্ধ।');
-  }
+  try { validateLegacyMembers(legacy.members); } catch (err) { throw new HttpsError('failed-precondition', 'পুরোনো তালিকায় ১–২৭ পর্যন্ত ২৭টি আলাদা সদস্য নিশ্চিত হয়নি; স্থানান্তর বন্ধ।'); }
 
   const existingStatus = await db.ref(`${V2_PATH}/migration/status`).get();
   if (existingStatus.exists() && existingStatus.val() === 'complete') {
@@ -182,24 +181,11 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
     const id = Number(m.id);
     const loginId = `member${String(id).padStart(2, '0')}`;
     const uid = uidMap[loginId];
-    const sourceMonths = (m.months && typeof m.months === 'object') ? m.months : {};
-    // Only completed contribution months are migrated. Current/future entries remain in the untouched legacy backup.
-    const months = {};
-    for (const [key, value] of Object.entries(sourceMonths)) {
-      const sourceMonthIndex = monthIndexFromKey(key);
-      if (sourceMonthIndex === null || sourceMonthIndex < FIRST_MONTH_INDEX) {
-        throw new HttpsError('failed-precondition', `${loginId}-এর ${key} মাসের হিসাবের মাস-চাবি সঠিক নয়; স্থানান্তর বন্ধ।`);
-      }
-      // Future/current-month entries remain in the untouched legacy backup and are not imported as completed dues.
-      if (sourceMonthIndex >= currentMonthIndex) continue;
-      if (!completedMonthKeys.has(key)) {
-        throw new HttpsError('failed-precondition', `${loginId}-এর ${key} মাসের হিসাব নির্ধারিত সম্পন্ন মাসের তালিকায় নেই; স্থানান্তর বন্ধ।`);
-      }
-      const amount = Number(value);
-      if (!Number.isFinite(amount) || amount < 0) {
-        throw new HttpsError('failed-precondition', `${loginId}-এর ${key} মাসের টাকার অঙ্ক সঠিক নয়; স্থানান্তর বন্ধ।`);
-      }
-      months[key] = amount;
+    let months;
+    try {
+      months = validateAndSelectCompletedMonths(m.months, loginId);
+    } catch (err) {
+      throw new HttpsError('failed-precondition', `${loginId}-এর মাসভিত্তিক হিসাব সঠিক নয়; স্থানান্তর বন্ধ।`);
     }
     const paid = Object.values(months).reduce((sum, v) => sum + v, 0);
     const rentDue = Math.max(0, number(m.rentDue));
