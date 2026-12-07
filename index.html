@@ -814,7 +814,7 @@
 
   function buildAggregateSummary() {
     let totalPaid=0,totalSubscriptionDue=0,totalRentDue=0;
-    appData.members.forEach(m=>{const paid=getMemberPaid(m);totalPaid+=paid;totalSubscriptionDue+=Math.max(0,appData.expectedPerMember-paid);totalRentDue+=Number(m.rentDue||0);});
+    appData.members.forEach(m=>{const paid=getMemberPaid(m);totalPaid+=paid;totalSubscriptionDue+=Math.max(0,appData.expectedPerMember-paid);totalRentDue+=getOfficeDueForMember(m);});
     const totalVehicleIncome=appData.vehicleLogs.reduce((s,v)=>s+Number(v.income||0),0);
     const totalVehicleExpense=appData.vehicleLogs.reduce((s,v)=>s+Number(v.expense||0),0);
     return {memberCount:appData.members.length,totalPaid,totalSubscriptionDue,totalRentDue,totalDue:totalSubscriptionDue+totalRentDue,
@@ -1010,7 +1010,7 @@
       const me = appData.members.find(m => Number(m.id) === Number(session.memberId));
       const myPaid = getMemberPaid(me);
       const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
-      const myRentDue = Number(me?.rentDue || 0);
+      const myRentDue = me ? getOfficeDueForMember(me) : 0;
       myBanner.classList.remove('hidden');
       myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(myRentDue)} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
     } else {
@@ -1210,7 +1210,7 @@
       const paid = getMemberPaid(m);
       const subDue = Math.max(0, appData.expectedPerMember - paid);
       const privateVisible = isAdmin || (isMember && Number(m.id)===Number(session.memberId));
-      const totalDue = privateVisible ? subDue + Number(m.rentDue || 0) : null;
+      const totalDue = privateVisible ? subDue + getOfficeDueForMember(m) : null;
       if (privateVisible && filter === 'due' && totalDue <= 0) return false;
       if (privateVisible && filter === 'clear' && totalDue > 0) return false;
       if (q && !(
@@ -1225,7 +1225,7 @@
     if (isAdmin) {
       const totalPaid = appData.members.reduce((s, m) => s + getMemberPaid(m), 0);
       const totalSubDue = appData.members.reduce((s, m) => s + Math.max(0, appData.expectedPerMember - getMemberPaid(m)), 0);
-      const totalRent = appData.members.reduce((s, m) => s + Number(m.rentDue || 0), 0);
+      const totalRent = appData.members.reduce((s, m) => s + getOfficeDueForMember(m), 0);
       document.getElementById('memberTotalsBadge').textContent =
         `মোট জমা: ${fmt(totalPaid)} | চাঁদা বকেয়া: ${fmt(totalSubDue)} | অফিস ভাড়া বকেয়া: ${fmt(totalRent)}`;
     } else if (isMember) {
@@ -1233,7 +1233,7 @@
       const myPaid = getMemberPaid(me);
       const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
       document.getElementById('memberTotalsBadge').textContent =
-        `আপনার চাঁদা জমা: ${fmt(myPaid)} | আপনার চাঁদা বকেয়া: ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া: ${fmt(me?.rentDue || 0)}`;
+        `আপনার চাঁদা জমা: ${fmt(myPaid)} | আপনার চাঁদা বকেয়া: ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া: ${fmt(me ? getOfficeDueForMember(me) : 0)}`;
     } else {
       document.getElementById('memberTotalsBadge').textContent = `মোট নিবন্ধিত সদস্য: ${appData.members.length} জন`;
     }
@@ -1253,7 +1253,7 @@
 
       const paid = getMemberPaid(m);
       const subDue = Math.max(0, appData.expectedPerMember - paid);
-      const rentDue = Number(m.rentDue || 0);
+      const rentDue = getOfficeDueForMember(m);
       const totalDue = subDue + rentDue;
 
       let rowHtml = `<tr class="${isSelf ? 'my-row' : ''}">`;
