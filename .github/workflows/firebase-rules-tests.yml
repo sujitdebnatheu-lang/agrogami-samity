@@ -49,3 +49,5 @@ jobs:
         run: npm install --no-save --no-audit --no-fund firebase-tools @firebase/rules-unit-testing firebase
       - name: Run database rules tests
         run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "node --test tests/database.rules.test.mjs"
+      - name: Run full Auth and migration integration tests in emulators
+        run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only auth,database,functions "node --test tests/migration-emulator.test.cjs"
