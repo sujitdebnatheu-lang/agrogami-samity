@@ -11,22 +11,19 @@ permissions:
 jobs:
   rules-emulator:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - name: Check Cloud Functions JavaScript syntax
         run: node --check functions/index.js
-
       - name: Test Bangladesh-time accounting periods
         run: node --test tests/accounting.test.cjs
-
+      - name: Run security and migration preflight checks
+        run: node preflight-check.js
       - name: Check application JavaScript syntax
         run: |
           python3 - <<'PY'
@@ -39,18 +36,14 @@ jobs:
           Path("/tmp/agrogami-index.mjs").write_text(scripts[0], encoding="utf-8")
           PY
           node --check /tmp/agrogami-index.mjs
-
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
-
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-
       - name: Install rules test tools
         run: npm install --no-save --no-audit --no-fund firebase-tools @firebase/rules-unit-testing firebase
-
       - name: Run database rules tests
         run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "node --test tests/database.rules.test.mjs"
