@@ -5,6 +5,7 @@ const rules = JSON.parse(read('database.rules.json'));
 const functions = read('functions/index.js');
 const resetFunction = functions.split('exports.resetMemberPassword')[1]?.split('// One-time, admin-only migration')[0] || '';
 const accounting = read('functions/accounting.js');
+const officeLedger = read('functions/office-ledger.js');
 const html = read('index.html');
 const readme = read('README-BN.txt');
 const secure = rules.rules?.agrogami_shromik_samity?.secure_v2;
@@ -30,6 +31,10 @@ const checks = [
   ['migration does not delete legacy data', !/legacyRef\.remove\s*\(/.test(functions)],
   ['migration calculates dues from completed months', functions.includes('buildCompletedMonths()') && functions.includes('completedMonthKeys')],
   ['accounting helper uses Bangladesh time', accounting.includes("timeZone: 'Asia/Dhaka'") && accounting.includes('function buildCompletedMonths')],
+  ['office bill ledger allocates actual monthly bills by member count', officeLedger.includes('function allocateOfficeBill') && officeLedger.includes('memberShares')],
+  ['office arrears calculation subtracts only actual office collections', officeLedger.includes('function calculateOfficeRentDue') && officeLedger.includes('collected')],
+  ['office arrears are not treated as a cash expense', !html.includes('allSubPaid - allRentDue') && html.includes('পাওনা; নগদ ব্যয় নয়')],
+  ['cashier cash is kept separate and unknown until entered', html.includes('treasurerCash: null') && html.includes('treasurerCash === null')],
   ['app builds its month list dynamically', html.includes('let MONTHS_CONFIG = buildCompletedMonths()') && html.includes("timeZone: 'Asia/Dhaka'")],
   ['client uses Firebase Authentication', html.includes('signInWithEmailAndPassword')],
   ['client has no embedded member/private account data', !!defaultData && !/months\s*:|rentDue|password|member0[1-9]/.test(defaultData[1])],
