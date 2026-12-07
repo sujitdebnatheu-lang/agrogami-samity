@@ -774,19 +774,18 @@
       appData.vehicleCost=Number(f.vehicleCost||0); appData.bankBalance=Number(f.bankBalance||0);
       appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[];
       appData.treasurerCash=f.treasurerCash==null?null:Number(f.treasurerCash);
-      appData.officeBills=Array.isArray(f.officeBills)?f.officeBills:[];
-      appData.officePayments=Array.isArray(f.officePayments)?f.officePayments:[]; renderAll();
+      appData.officeBills=Array.isArray(f.officeBills)?f.officeBills:[]; renderAll();
     });
     watch('summary', val => { if (val) appData.summary=val; renderAll(); });
     if (role === 'admin') {
       watch('privateData', val => {
         const all=val||{}; appData.members.forEach(m=>{ const uid=uidByMemberId[Number(m.id)]; const p=uid?all[uid]:null;
-          m.months=p?.months||{}; m.rentDue=Number(p?.rentDue||0); }); renderAll();
+          m.months=p?.months||{}; m.rentDue=Number(p?.rentDue||0); }); appData.officePayments=appData.members.flatMap(m=>(all[uidByMemberId[Number(m.id)]]?.officePayments||[]).map(p=>({...p,memberId:Number(m.id)}))); renderAll();
       });
     } else {
       watch(`privateData/${user.uid}`, val => {
         const m=appData.members.find(x=>Number(x.id)===Number(memberId));
-        if(m){m.months=val?.months||{};m.rentDue=Number(val?.rentDue||0);} renderAll();
+        if(m){m.months=val?.months||{};m.rentDue=Number(val?.rentDue||0);appData.officePayments=Array.isArray(val?.officePayments)?val.officePayments.map(p=>({...p,memberId:Number(memberId)})):[];} renderAll();
       });
     }
   }
@@ -797,7 +796,7 @@
     appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
     const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
       bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
-      officeBills:appData.officeBills, officePayments:appData.officePayments, vehicleLogs:appData.vehicleLogs };
+      officeBills:appData.officeBills.map(b=>({month:b.month,rent:b.rent,electricity:b.electricity,other:b.other,total:b.total,memberCount:b.memberCount,memberIds:b.memberIds})), vehicleLogs:appData.vehicleLogs };
     const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
     if (missingUid) return alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
     const summary = buildAggregateSummary();
@@ -806,7 +805,7 @@
       const uid=uidByMemberId[Number(m.id)];
       if (!uid) throw new Error(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি।`);
       updates[`${ROOT_PATH}/privateData/${uid}`] = { memberId:Number(m.id), loginId:`member${String(m.id).padStart(2,'0')}`,
-        months:m.months||{}, rentDue:Number(m.rentDue||0) };
+        months:m.months||{}, rentDue:Number(m.rentDue||0), officePayments:appData.officePayments.filter(p=>Number(p.memberId)===Number(m.id)) };
     });
     try { await update(ref(db), updates); appData.summary=summary; renderAll(); alert('সকল পরিবর্তন নিরাপদভাবে সংরক্ষিত হয়েছে।'); return true; }
     catch(e) { console.error(e); alert('সংরক্ষণ হয়নি: '+(e.message||'Firebase error')); return false; }
@@ -997,7 +996,7 @@
     const allSubPaid = Number(aggregate.totalPaid||0);
     const allExpected = Number(aggregate.memberCount||appData.members.length) * appData.expectedPerMember;
     const allSubDue = Math.max(0, allExpected - allSubPaid);
-    const allRentDue = Number(aggregate.totalRentDue||0);
+    const allRentDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
     const allMemberDue = allSubDue + allRentDue;
 
     const bankCash = Number(appData.bankBalance || 0);
@@ -1098,7 +1097,7 @@
   function getOfficeDueForMember(member) {
     const id = Number(member.id);
     const openingDue = Number(member.rentDue || 0);
-    const allocated = appData.officeBills.reduce((sum, bill) => sum + Number((bill.memberShares || {})[String(id)] || 0), 0);
+    const allocated = appData.officeBills.reduce((sum, bill) => { const ids=Array.isArray(bill.memberIds)?bill.memberIds.map(Number):appData.members.map(x=>Number(x.id)); const index=ids.indexOf(id); if(index<0||!ids.length)return sum; const paisa=Math.round(Number(bill.total||0)*100); const base=Math.floor(paisa/ids.length), rem=paisa%ids.length; return sum+(base+(index<rem?1:0))/100; }, 0);
     const collected = appData.officePayments.filter(p => Number(p.memberId) === id).reduce((sum, p) => sum + Number(p.amount || 0), 0);
     return Math.max(0, Math.round((openingDue + allocated - collected) * 100) / 100);
   }
@@ -1301,7 +1300,7 @@
 
       const paid = getMemberPaid(m);
       const subDue = Math.max(0, appData.expectedPerMember - paid);
-      const rentDue = Number(m.rentDue || 0);
+      const rentDue = getOfficeDueForMember(m);
       const totalDue = allowedSub ? subDue + rentDue : null;
 
       const monthsChips = (allowedSub && isExpanded)
@@ -1486,7 +1485,7 @@
     const aggregate = appData.summary || {};
     const allSubPaid = Number(aggregate.totalPaid || 0);
     const allSubDue = Number(aggregate.totalSubscriptionDue || 0);
-    const allRentDue = Number(aggregate.totalRentDue || 0);
+    const allRentDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
     const vIncome = appData.vehicleLogs.reduce((s, v) => s + Number(v.income || 0), 0);
     const vExpense = appData.vehicleLogs.reduce((s, v) => s + Number(v.expense || 0), 0);
     const vNetProfit = vIncome - vExpense;
