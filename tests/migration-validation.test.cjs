@@ -24,10 +24,9 @@ test('imports only completed months and preserves current/future entries outside
 test('rejects invalid month keys, pre-start months, unscheduled completed months, and bad amounts', () => {
   const date = new Date('2026-12-15T00:00:00.000Z');
   assert.throws(() => validateAndSelectCompletedMonths({ bad26: 10 }, 'member01', date), /invalid month key/);
-  assert.throws(() => validateAndSelectCompletedMonths({ mar25: 10 }, 'member01', date), /invalid month key/);
+  assert.throws(() => validateAndSelectCompletedMonths({ jan25: 10 }, 'member01', date), /invalid month key/);
   assert.throws(() => validateAndSelectCompletedMonths({ nov26: -1 }, 'member01', date), /invalid amount/);
   assert.throws(() => validateAndSelectCompletedMonths({ nov26: 'not-money' }, 'member01', date), /invalid amount/);
-
 });
 
 test('rejects array-shaped month records', () => {
