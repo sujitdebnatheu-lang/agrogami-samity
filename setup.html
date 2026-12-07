@@ -31,6 +31,12 @@
     <p id="signedIn" class="muted">অ্যাডমিন যাচাই সম্পন্ন।</p>
     <button id="provisionButton" type="button">ধাপ ১: ২৭টি সদস্য অ্যাকাউন্ট প্রস্তুত</button>
     <button id="migrationButton" type="button" class="danger">ধাপ ২: পুরোনো হিসাব ব্যাকআপসহ স্থানান্তর</button>
+    <hr>
+    <h3>সদস্যের পাসওয়ার্ড রিসেট</h3>
+    <label for="resetMemberId">সদস্য লগইন আইডি (যেমন member01)</label>
+    <input id="resetMemberId" type="text" placeholder="member01 থেকে member27" autocomplete="off">
+    <button id="resetMemberButton" type="button">এই সদস্যের নতুন অস্থায়ী পাসওয়ার্ড তৈরি</button>
+    <p class="warning">পাসওয়ার্ড একবারই দেখানো হবে। সংশ্লিষ্ট সদস্যকে নিরাপদে জানিয়ে দ্রুত নিজের পাসওয়ার্ড পরিবর্তন করাবেন।
     <button id="logoutButton" type="button" class="secondary">লগআউট</button>
   </section>
   <h2 style="font-size:17px;margin:22px 0 8px">কাজের ফলাফল</h2>
@@ -42,7 +48,7 @@
   import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 
   const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
-  const ADMIN_EMAIL = 'admin@agrogami-shromik-samity.firebaseapp.com';
+  const ADMIN_EMAILS = ['sujitdebnath.eu@gmail.com', 'admin@agrogami-shromik-samity.firebaseapp.com'];
   const app = initializeApp({
     apiKey: 'AIzaSyCYwdrCWqs8Ww1tGZa_d_Fj2sUsHxagEUg',
     authDomain: 'agrogami-shromik-samity.firebaseapp.com',
@@ -80,7 +86,12 @@
     if (!password) return say('অ্যাডমিন পাসওয়ার্ড লিখুন।');
     const button = document.getElementById('loginButton'); button.disabled = true;
     try {
-      const credential = await signInWithEmailAndPassword(auth, ADMIN_EMAIL, password);
+      let credential = null, lastError = null;
+      for (const email of ADMIN_EMAILS) {
+        try { credential = await signInWithEmailAndPassword(auth, email, password); break; }
+        catch (error) { lastError = error; if (!['auth/invalid-credential','auth/user-not-found','auth/invalid-email'].includes(error.code)) throw error; }
+      }
+      if (!credential) throw lastError || new Error('অ্যাডমিন লগইন করা যায়নি।');
       if (credential.user.uid !== ADMIN_UID) { await signOut(auth); throw new Error('অ্যাডমিন UID মেলেনি।'); }
       document.getElementById('password').value = '';
     } catch (error) { say(friendly(error)); }
@@ -98,6 +109,21 @@
       say({ ...data, note: `${data.note || ''}\nনতুন অ্যাকাউন্টগুলোর অস্থায়ী পাসওয়ার্ড: ${data.defaultPasswordForNewAccountsOnly || 'প্রযোজ্য নয়'}` });
     } catch (error) { say(friendly(error)); }
     finally { provisionButton.disabled = false; }
+  });
+
+  document.getElementById('resetMemberButton').addEventListener('click', async () => {
+    const input = document.getElementById('resetMemberId');
+    const loginId = input.value.trim().toLowerCase();
+    if (!/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) return say('member01 থেকে member27-এর মধ্যে সঠিক লগইন আইডি লিখুন।');
+    if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) return say('অ্যাডমিন সেশন পাওয়া যায়নি।');
+    if (!confirm(`${loginId}-এর বর্তমান পাসওয়ার্ড বাতিল করে নতুন অস্থায়ী পাসওয়ার্ড তৈরি করবেন?`)) return;
+    const button = document.getElementById('resetMemberButton'); button.disabled = true;
+    try {
+      const result = await httpsCallable(functions, 'resetMemberPassword')({ loginId });
+      const data = result.data || {};
+      say({ loginId: data.loginId, temporaryPassword: data.temporaryPassword, message: 'এই অস্থায়ী পাসওয়ার্ডটি শুধু একবার দেখানো হচ্ছে। নিরাপদে সদস্যকে দিন; সদস্যকে লগইন করে সঙ্গে সঙ্গে পাসওয়ার্ড পরিবর্তন করতে বলুন।' });
+    } catch (error) { say(friendly(error)); }
+    finally { button.disabled = false; }
   });
 
   migrationButton.addEventListener('click', async () => {

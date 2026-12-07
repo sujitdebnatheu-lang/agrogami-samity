@@ -471,6 +471,7 @@
       <input type="password" id="loginPasswordInput" placeholder="পাসওয়ার্ড লিখুন" />
     </div>
     <p class="help-text">আপনার নির্ধারিত Firebase লগইন আইডি ও পাসওয়ার্ড ব্যবহার করুন। পাসওয়ার্ড কারও সঙ্গে শেয়ার করবেন না।</p>
+    <p class="help-text" style="text-align:right;margin-top:6px"><button type="button" class="btn-light" style="padding:6px 10px" onclick="resetAdminPassword()">পাসওয়ার্ড ভুলে গেছেন?</button></p>
     <div class="modal-actions">
       <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('loginModal')">বাতিল</button>
       <button class="btn-primary" onclick="performLogin()">প্রবেশ করুন</button>
@@ -556,7 +557,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getDatabase, ref, set, update, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
   const APP_PUBLIC_URL = ""; // অনলাইনে পাবলিশ করার পর লিংকটি এখানে বসান, যেমন: "https://example.github.io/samity/"
 
@@ -573,6 +574,7 @@
 
   const ROOT_PATH = "agrogami_shromik_samity/secure_v2";
   const ADMIN_UID = "YdEMR2gv1GMOrSHwQBb4AiupwXp1";
+  const ADMIN_EMAILS = ["sujitdebnath.eu@gmail.com", "admin@agrogami-shromik-samity.firebaseapp.com"];
   // মাস গণনা বাংলাদেশ সময় অনুযায়ী হবে; চলতি মাস শেষ না হওয়া পর্যন্ত যোগ হবে না।
   const MONTH_LABELS_BN = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
   const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
@@ -825,6 +827,15 @@
     const role=document.getElementById('loginRoleSelect').value;
     document.getElementById('memberLoginIdGroup').classList.toggle('hidden',role!=='member');
   };
+  window.resetAdminPassword = async function() {
+    const role=document.getElementById("loginRoleSelect").value;
+    if(role!=="admin") return alert("পাসওয়ার্ড রিসেটের জন্য অ্যাডমিন নির্বাচন করুন।");
+    if(!confirm("অ্যাডমিন পাসওয়ার্ড রিসেটের লিংক আপনার Gmail-এ পাঠানোর চেষ্টা করব। আগে Firebase Authentication-এ অ্যাডমিন ইমেইল Gmail-এ পরিবর্তন ও যাচাই করা থাকতে হবে। চালাবেন?")) return;
+    try {
+      await sendPasswordResetEmail(auth, ADMIN_EMAILS[0]);
+      alert("অনুরোধ পাঠানো হয়েছে। Gmail-এর Inbox ও Spam ফোল্ডার দেখুন। ইমেইল পরিবর্তন সম্পন্ন না থাকলে লিংক নাও আসতে পারে।");
+    } catch(error) { alert("রিসেট ইমেইল পাঠানো যায়নি: "+(error.message||error.code)); }
+  };
   window.performLogin = async function() {
     const role=document.getElementById('loginRoleSelect').value;
     const pass=document.getElementById('loginPasswordInput').value;
@@ -832,10 +843,15 @@
     const loginId=role==='admin'?'admin':enteredId;
     if(role==='member' && !/^member(0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) return alert('লগইন আইডি member01 থেকে member27-এর মধ্যে লিখুন।');
     if(!pass) return alert('পাসওয়ার্ড লিখুন।');
-    const email=`${loginId}@agrogami-shromik-samity.firebaseapp.com`;
+    const emails=role==="admin"?ADMIN_EMAILS:[`${loginId}@agrogami-shromik-samity.firebaseapp.com`];
     manualAuthFlow = true;
     try {
-      const credential=await signInWithEmailAndPassword(auth,email,pass);
+      let credential=null, lastError=null;
+      for (const email of emails) {
+        try { credential=await signInWithEmailAndPassword(auth,email,pass); break; }
+        catch (error) { lastError=error; if (!["auth/invalid-credential","auth/user-not-found","auth/invalid-email"].includes(error.code)) throw error; }
+      }
+      if (!credential) throw lastError || new Error("লগইন করা যায়নি।");
       const user=credential.user;
       if(role==='admin' && user.uid!==ADMIN_UID){await signOut(auth);throw new Error('এই অ্যাকাউন্টটি অনুমোদিত অ্যাডমিন নয়।');}
       if(role==='member' && user.uid===ADMIN_UID){await signOut(auth);throw new Error('অ্যাডমিন অ্যাকাউন্ট দিয়ে সদস্য হিসেবে প্রবেশ করা যাবে না।');}
