@@ -367,6 +367,23 @@
         </div>
       </div>
 
+      <div class="card admin-only hidden" id="officeLedgerCard">
+        <h3 style="margin-top:0;color:var(--primary)">🏢 অফিস ভাড়া ও বিদ্যুৎ বিলের পৃথক হিসাব</h3>
+        <p style="font-size:0.88rem;color:var(--muted)">মাস শেষে প্রকৃত বিল লিখুন। অ্যাপ সদস্যসংখ্যা দিয়ে ভাগ করবে। এটি চাঁদার হিসাব থেকে আলাদা।</p>
+        <div class="input-row"><label for="officeBillMonth">মাস/বছর:</label><input id="officeBillMonth" type="text" placeholder="যেমন: জানুয়ারি ২০২৭" /></div>
+        <div class="input-row"><label for="officeRentInput">অফিস ভাড়া (৳):</label><input id="officeRentInput" type="number" min="0" step="0.01" value="0" /></div>
+        <div class="input-row"><label for="officeElectricityInput">বিদ্যুৎ বিল (৳):</label><input id="officeElectricityInput" type="number" min="0" step="0.01" value="0" /></div>
+        <div class="input-row"><label for="officeOtherInput">অন্যান্য অফিস খরচ (৳):</label><input id="officeOtherInput" type="number" min="0" step="0.01" value="0" /></div>
+        <button class="btn-primary" onclick="addOfficeBill()">মাসের বিল যোগ করুন</button>
+        <hr style="margin:16px 0;border:0;border-top:1px solid var(--border)" />
+        <h4>সদস্যের কাছ থেকে অফিস খরচ আদায়</h4>
+        <div class="input-row"><label for="officePaymentMember">সদস্য:</label><select id="officePaymentMember"></select></div>
+        <div class="input-row"><label for="officePaymentAmount">আদায়ের টাকা (৳):</label><input id="officePaymentAmount" type="number" min="0.01" step="0.01" /></div>
+        <div class="input-row"><label for="officePaymentDate">আদায়ের তারিখ:</label><input id="officePaymentDate" type="date" /></div>
+        <button class="btn-primary" onclick="addOfficePayment()">অফিস খরচ আদায় জমা করুন</button>
+        <div id="officeLedgerSummary" style="margin-top:14px;font-size:0.9rem;line-height:1.7"></div>
+      </div>
+
       <div class="card">
         <h3 style="margin-top:0;color:var(--primary)">🏛️ সমিতির সর্বমোট সম্পদ ও বকেয়া স্থিতি</h3>
         <div id="assetSummary" style="font-size:0.92rem;line-height:1.8"></div>
@@ -621,6 +638,7 @@
     bankBalance: 0,
     treasurerCash: null,
     officeBills: [],
+    officePayments: [],
     members: [],
     vehicleLogs: [],
     summary: null
@@ -640,6 +658,7 @@
       bankBalance: Number(raw.bankBalance ?? base.bankBalance),
       treasurerCash: raw.treasurerCash == null ? null : Number(raw.treasurerCash),
       officeBills: Array.isArray(raw.officeBills) ? raw.officeBills : [],
+      officePayments: Array.isArray(raw.officePayments) ? raw.officePayments : [],
       members,
       vehicleLogs: Array.isArray(raw.vehicleLogs) ? raw.vehicleLogs : base.vehicleLogs,
       summary: raw.summary || null
@@ -755,7 +774,8 @@
       appData.vehicleCost=Number(f.vehicleCost||0); appData.bankBalance=Number(f.bankBalance||0);
       appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[];
       appData.treasurerCash=f.treasurerCash==null?null:Number(f.treasurerCash);
-      appData.officeBills=Array.isArray(f.officeBills)?f.officeBills:[]; renderAll();
+      appData.officeBills=Array.isArray(f.officeBills)?f.officeBills:[];
+      appData.officePayments=Array.isArray(f.officePayments)?f.officePayments:[]; renderAll();
     });
     watch('summary', val => { if (val) appData.summary=val; renderAll(); });
     if (role === 'admin') {
@@ -777,7 +797,7 @@
     appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
     const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
       bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
-      officeBills:appData.officeBills, vehicleLogs:appData.vehicleLogs };
+      officeBills:appData.officeBills, officePayments:appData.officePayments, vehicleLogs:appData.vehicleLogs };
     const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
     if (missingUid) return alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
     const summary = buildAggregateSummary();
@@ -927,6 +947,7 @@
     });
 
     renderDashboard();
+    renderOfficeLedger();
     renderMembers();
     renderVehicle();
   }
@@ -1071,6 +1092,72 @@
     if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ব্যাংক ব্যালেন্স আপডেট করতে পারেন।');
     appData.bankBalance = Number(document.getElementById('bankInput').value || 0);
     saveData();
+  };
+
+
+  function getOfficeDueForMember(member) {
+    const id = Number(member.id);
+    const openingDue = Number(member.rentDue || 0);
+    const allocated = appData.officeBills.reduce((sum, bill) => sum + Number((bill.memberShares || {})[String(id)] || 0), 0);
+    const collected = appData.officePayments.filter(p => Number(p.memberId) === id).reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    return Math.max(0, Math.round((openingDue + allocated - collected) * 100) / 100);
+  }
+
+  function renderOfficeLedger() {
+    const select = document.getElementById('officePaymentMember');
+    if (!select) return;
+    const prior = select.value;
+    select.innerHTML = appData.members.map(m => '<option value="' + Number(m.id) + '">' +
+      String(m.name).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) +
+      ' — ' + getOfficeDueForMember(m).toLocaleString('en-IN') + ' টাকা বকেয়া</option>').join('');
+    if (Array.from(select.options).some(o => o.value === prior)) select.value = prior;
+    const totalBills = appData.officeBills.reduce((sum,b)=>sum+Number(b.total||0),0);
+    const totalCollected = appData.officePayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+    const totalDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
+    const list = appData.officeBills.map(b=>'<div>• '+String(b.month)+': ভাড়া ৳'+Number(b.rent||0).toLocaleString('en-IN')+
+      ', বিদ্যুৎ ৳'+Number(b.electricity||0).toLocaleString('en-IN')+', অন্যান্য ৳'+Number(b.other||0).toLocaleString('en-IN')+
+      ' — মোট ৳'+Number(b.total||0).toLocaleString('en-IN')+' / '+Number(b.memberCount||0)+' জন</div>').join('');
+    document.getElementById('officeLedgerSummary').innerHTML =
+      '<strong>মোট অফিস বিল:</strong> ৳'+totalBills.toLocaleString('en-IN')+
+      '<br/><strong>সদস্যদের কাছ থেকে আদায়:</strong> ৳'+totalCollected.toLocaleString('en-IN')+
+      '<br/><strong>সদস্যদের অফিস খরচ বকেয়া:</strong> ৳'+totalDue.toLocaleString('en-IN')+
+      '<hr/>'+(list || 'এখনো কোনো মাসের বিল যোগ হয়নি।');
+  }
+
+  window.addOfficeBill = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('অ্যাডমিন লগইন ও নিরাপদ সংযোগ প্রয়োজন।');
+    const month = document.getElementById('officeBillMonth').value.trim();
+    const rent = Number(document.getElementById('officeRentInput').value || 0);
+    const electricity = Number(document.getElementById('officeElectricityInput').value || 0);
+    const other = Number(document.getElementById('officeOtherInput').value || 0);
+    if (!month) return alert('মাস ও বছর লিখুন।');
+    if (!appData.members.length) return alert('সদস্য তালিকা পাওয়া যায়নি।');
+    if (![rent,electricity,other].every(v=>Number.isFinite(v)&&v>=0) || rent+electricity+other<=0) return alert('বিলের সঠিক অঙ্ক লিখুন।');
+    if (appData.officeBills.some(b=>String(b.month).trim().toLowerCase()===month.toLowerCase())) return alert('এই মাসের বিল আগে যোগ করা হয়েছে।');
+    const ids=appData.members.map(m=>Number(m.id));
+    const totalPaisa=Math.round((rent+electricity+other)*100);
+    const base=Math.floor(totalPaisa/ids.length), remainder=totalPaisa%ids.length;
+    const memberShares={};
+    ids.forEach((id,i)=>memberShares[String(id)]=(base+(i<remainder?1:0))/100);
+    appData.officeBills.push({month,rent,electricity,other,total:totalPaisa/100,memberCount:ids.length,memberIds:ids,memberShares,createdAt:new Date().toISOString()});
+    if (await saveData()) {
+      document.getElementById('officeBillMonth').value='';
+      document.getElementById('officeRentInput').value='0';
+      document.getElementById('officeElectricityInput').value='0';
+      document.getElementById('officeOtherInput').value='0';
+    }
+  };
+
+  window.addOfficePayment = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('অ্যাডমিন লগইন ও নিরাপদ সংযোগ প্রয়োজন।');
+    const memberId=Number(document.getElementById('officePaymentMember').value);
+    const amount=Number(document.getElementById('officePaymentAmount').value);
+    const date=document.getElementById('officePaymentDate').value;
+    const member=appData.members.find(m=>Number(m.id)===memberId);
+    if (!member || !Number.isFinite(amount) || amount<=0 || !date) return alert('সদস্য, আদায়ের টাকা ও তারিখ সঠিকভাবে দিন।');
+    if (amount>getOfficeDueForMember(member)) return alert('আদায়ের টাকা সদস্যের বর্তমান অফিস খরচ বকেয়ার চেয়ে বেশি হতে পারবে না।');
+    appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
+    if (await saveData()) document.getElementById('officePaymentAmount').value='';
   };
 
   window.updateTreasurerCash = function() {
