@@ -21,7 +21,7 @@ test('office rent due is opening arrears plus allocated bills less actual collec
     allocateOfficeBill({ month: 'জুন', electricity: 200, memberIds: [1,2] })
   ];
   const payments = [{ memberId: 1, amount: 150 }];
-  assert.equal(calculateOfficeRentDue({ bills, payments, memberId: 1, openingDue: 50 }), 300);
+  assert.equal(calculateOfficeRentDue({ bills, payments, memberId: 1, openingDue: 50 }), 200);
   assert.equal(calculateOfficeRentDue({ bills, payments, memberId: 2, openingDue: 0 }), 300);
 });
 
