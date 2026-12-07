@@ -1,0 +1,160 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+// These tests run only inside Firebase Auth, Realtime Database and Functions emulators.
+process.env.GCLOUD_PROJECT = 'agrogami-shromik-samity-emulator';
+process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
+process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
+
+const { initializeApp, getApps } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
+const { getDatabase } = require('firebase-admin/database');
+const { buildCompletedMonths, dhakaYearMonth, expectedPerMember } = require('../functions/accounting');
+
+const PROJECT_ID = process.env.GCLOUD_PROJECT;
+const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
+const MEMBER01_UID = 'l6FoNN6fSuc2cPhXwi6rO9dSNSk2';
+const ROOT = 'agrogami_shromik_samity';
+const LEGACY_PATH = `${ROOT}/live_data_v1`;
+const V2_PATH = `${ROOT}/secure_v2`;
+const API_KEY = 'fake-api-key';
+const FUNCTION_BASE = `http://127.0.0.1:5001/${PROJECT_ID}/us-central1`;
+
+const app = getApps()[0] || initializeApp({
+  projectId: PROJECT_ID,
+  databaseURL: `http://127.0.0.1:9000?ns=${PROJECT_ID}`
+});
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+async function createIdToken(uid) {
+  const customToken = await auth.createCustomToken(uid);
+  const response = await fetch(
+    `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: customToken, returnSecureToken: true })
+    }
+  );
+  const body = await response.json();
+  assert.equal(response.ok, true, JSON.stringify(body));
+  return body.idToken;
+}
+
+async function callFunction(name, idToken, data = {}) {
+  const response = await fetch(`${FUNCTION_BASE}/${name}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(idToken ? { authorization: `Bearer ${idToken}` } : {})
+    },
+    body: JSON.stringify({ data })
+  });
+  const body = await response.json();
+  return { response, body };
+}
+
+test('full Auth + RTDB migration flow works safely in local emulators', async () => {
+  const stamp = Date.now();
+  const adminEmail = `emulator-admin-${stamp}@example.test`;
+  const member01Email = 'member01@agrogami-shromik-samity.firebaseapp.com';
+  const existingPassword = 'ExistingMember01!';
+
+  const members = Array.from({ length: 27 }, (_, i) => {
+    const id = i + 1;
+    return {
+      id,
+      name: `পরীক্ষা সদস্য ${id}`,
+      role: id === 1 ? 'অ্যাডমিন' : 'সাধারণ সদস্য',
+      phone: '',
+      months: { apr25: 200, dec26: 500, jan27: 500 },
+      rentDue: id === 1 ? 25 : 0
+    };
+  });
+  const legacy = {
+    members,
+    vehicleCost: 1234,
+    bankBalance: 5678,
+    vehicleLogs: [{ income: 300, expense: 100 }],
+    expectedPerMember: 1
+  };
+
+  // Create fixed emulator identities. Nothing here connects to production Firebase.
+  await auth.createUser({ uid: ADMIN_UID, email: adminEmail, password: 'EmulatorAdmin!123' });
+  await auth.createUser({
+    uid: MEMBER01_UID,
+    email: member01Email,
+    password: existingPassword,
+    emailVerified: true
+  });
+  await db.ref(LEGACY_PATH).set(legacy);
+
+  const adminToken = await createIdToken(ADMIN_UID);
+  const memberToken = await createIdToken(MEMBER01_UID);
+
+  const denied = await callFunction('provisionMembers', memberToken);
+  assert.equal(denied.response.ok, false, 'a normal member must not provision accounts');
+
+  const provision = await callFunction('provisionMembers', adminToken);
+  assert.equal(provision.response.ok, true, JSON.stringify(provision.body));
+  const provisionResult = provision.body.result;
+  assert.equal(provisionResult.success, true);
+  assert.equal(provisionResult.count, 27);
+
+  const created = provisionResult.results.filter(item => item.status === 'created_with_unique_temporary_password');
+  assert.equal(created.length, 26, 'only missing accounts 02–27 should be created');
+  assert.equal(new Set(created.map(item => item.temporaryPassword)).size, 26, 'every new account gets a distinct password');
+  assert.ok(created.every(item => typeof item.temporaryPassword === 'string' && item.temporaryPassword.length >= 32));
+  assert.ok(provisionResult.results.find(item => item.loginId === 'member01').status === 'existing_account_preserved');
+
+  const uidMap = (await db.ref(`${V2_PATH}/memberUidMap`).get()).val();
+  const userMap = (await db.ref(`${V2_PATH}/userMap`).get()).val();
+  assert.equal(Object.keys(uidMap).length, 27);
+  assert.equal(Object.keys(userMap).length, 27);
+  assert.equal(uidMap.member01, MEMBER01_UID);
+  assert.equal(new Set(Object.values(uidMap)).size, 27);
+
+  // Provisioning must not reset the already-existing member01 password.
+  const oldPasswordLogin = await fetch(
+    `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: member01Email, password: existingPassword, returnSecureToken: true })
+    }
+  );
+  assert.equal(oldPasswordLogin.ok, true, 'member01 existing password must remain valid');
+
+  const migration = await callFunction('migrateLegacyData', adminToken);
+  assert.equal(migration.response.ok, true, JSON.stringify(migration.body));
+  assert.equal(migration.body.result.success, true);
+  assert.equal(migration.body.result.memberCount, 27);
+  assert.equal(migration.body.result.legacySourcePreserved, true);
+
+  const backup = (await db.ref(`${ROOT}/migration_backups/live_data_v1_before_secure_v2/data`).get()).val();
+  assert.deepEqual(backup, legacy, 'backup must preserve the complete original legacy object');
+  assert.deepEqual((await db.ref(LEGACY_PATH).get()).val(), legacy, 'migration must not delete or rewrite legacy data');
+
+  const sharedMembers = (await db.ref(`${V2_PATH}/shared/members`).get()).val();
+  const finance = (await db.ref(`${V2_PATH}/shared/finance`).get()).val();
+  const summary = (await db.ref(`${V2_PATH}/summary`).get()).val();
+  const private01 = (await db.ref(`${V2_PATH}/privateData/${MEMBER01_UID}`).get()).val();
+  assert.equal(Object.keys(sharedMembers).length, 27);
+  assert.equal(finance.expectedPerMember, expectedPerMember());
+  assert.equal(summary.memberCount, 27);
+  assert.equal(summary.totalPaid, 27 * 200);
+  assert.equal(summary.totalRentDue, 25);
+  assert.deepEqual(private01.months, { apr25: 200 }, 'current and future months must not be imported');
+  assert.equal(private01.loginId, 'member01');
+
+  const current = dhakaYearMonth();
+  const currentKey = buildCompletedMonths(new Date()).length
+    ? null
+    : `month-${current.year}-${current.month}`;
+  assert.ok(current.month >= 1 && current.month <= 12);
+  assert.equal((await db.ref(`${V2_PATH}/migration/status`).get()).val(), 'complete');
+
+  const secondMigration = await callFunction('migrateLegacyData', adminToken);
+  assert.equal(secondMigration.response.ok, false, 'a completed migration must not run a second time');
+});
