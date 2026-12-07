@@ -381,6 +381,13 @@
         <div class="input-row"><label for="officePaymentAmount">আদায়ের টাকা (৳):</label><input id="officePaymentAmount" type="number" min="0.01" step="0.01" /></div>
         <div class="input-row"><label for="officePaymentDate">আদায়ের তারিখ:</label><input id="officePaymentDate" type="date" /></div>
         <button class="btn-primary" onclick="addOfficePayment()">অফিস খরচ আদায় জমা করুন</button>
+        <hr style="margin:16px 0;border:0;border-top:1px solid var(--border)" />
+        <h4>বাস্তবে অফিস বিল পরিশোধের রেকর্ড</h4>
+        <div class="input-row"><label for="officeBillPaymentMonth">কোন মাসের বিল:</label><select id="officeBillPaymentMonth"></select></div>
+        <div class="input-row"><label for="officeBillPaymentAmount">পরিশোধিত টাকা (৳):</label><input id="officeBillPaymentAmount" type="number" min="0.01" step="0.01" /></div>
+        <div class="input-row"><label for="officeBillPaymentDate">পরিশোধের তারিখ:</label><input id="officeBillPaymentDate" type="date" /></div>
+        <div class="input-row"><label for="officeBillPaymentSource">কোন হিসাব থেকে:</label><select id="officeBillPaymentSource"><option value="cash">কোষাধ্যক্ষের নগদ</option><option value="bank">ব্যাংক</option></select></div>
+        <button class="btn-primary" onclick="addOfficeBillPayment()">বিল পরিশোধ রেকর্ড করুন</button>
         <div id="officeLedgerSummary" style="margin-top:14px;font-size:0.9rem;line-height:1.7"></div>
       </div>
 
@@ -639,6 +646,7 @@
     treasurerCash: null,
     officeBills: [],
     officePayments: [],
+    officeBillPayments: [],
     members: [],
     vehicleLogs: [],
     summary: null
@@ -659,6 +667,7 @@
       treasurerCash: raw.treasurerCash == null ? null : Number(raw.treasurerCash),
       officeBills: Array.isArray(raw.officeBills) ? raw.officeBills : [],
       officePayments: Array.isArray(raw.officePayments) ? raw.officePayments : [],
+      officeBillPayments: Array.isArray(raw.officeBillPayments) ? raw.officeBillPayments : [],
       members,
       vehicleLogs: Array.isArray(raw.vehicleLogs) ? raw.vehicleLogs : base.vehicleLogs,
       summary: raw.summary || null
@@ -776,7 +785,8 @@
       appData.vehicleCost=Number(f.vehicleCost||0); appData.bankBalance=Number(f.bankBalance||0);
       appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[];
       appData.treasurerCash=f.treasurerCash==null?null:Number(f.treasurerCash);
-      appData.officeBills=Array.isArray(f.officeBills)?f.officeBills:[]; renderAll();
+      appData.officeBills=Array.isArray(f.officeBills)?f.officeBills:[];
+      appData.officeBillPayments=Array.isArray(f.officeBillPayments)?f.officeBillPayments:[]; renderAll();
     });
     watch('summary', val => { if (val) appData.summary=val; renderAll(); });
     if (role === 'admin') {
@@ -798,7 +808,7 @@
     appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
     const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
       bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
-      officeBills:appData.officeBills.map(b=>({month:b.month,rent:b.rent,electricity:b.electricity,other:b.other,total:b.total,memberCount:b.memberCount,memberIds:b.memberIds})), vehicleLogs:appData.vehicleLogs };
+      officeBills:appData.officeBills.map(b=>({month:b.month,rent:b.rent,electricity:b.electricity,other:b.other,total:b.total,memberCount:b.memberCount,memberIds:b.memberIds})), officeBillPayments:appData.officeBillPayments, vehicleLogs:appData.vehicleLogs };
     const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
     if (missingUid) return alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
     const summary = buildAggregateSummary();
@@ -1112,7 +1122,12 @@
       String(m.name).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) +
       ' — ' + getOfficeDueForMember(m).toLocaleString('en-IN') + ' টাকা বকেয়া</option>').join('');
     if (Array.from(select.options).some(o => o.value === prior)) select.value = prior;
+    const billPaySelect=document.getElementById("officeBillPaymentMonth");
+    const previousBillMonth=billPaySelect.value;
+    billPaySelect.innerHTML=appData.officeBills.map(b=>'<option value="' + String(b.month).replace(/["&<>]/g,"") + '">' + String(b.month) + '</option>').join("");
+    if(Array.from(billPaySelect.options).some(o=>o.value===previousBillMonth)) billPaySelect.value=previousBillMonth;
     const totalBills = appData.officeBills.reduce((sum,b)=>sum+Number(b.total||0),0);
+    const totalBillPaid=appData.officeBillPayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
     const totalCollected = appData.officePayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
     const totalDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
     const list = appData.officeBills.map(b=>'<div>• '+String(b.month)+': ভাড়া ৳'+Number(b.rent||0).toLocaleString('en-IN')+
@@ -1120,6 +1135,8 @@
       ' — মোট ৳'+Number(b.total||0).toLocaleString('en-IN')+' / '+Number(b.memberCount||0)+' জন</div>').join('');
     document.getElementById('officeLedgerSummary').innerHTML =
       '<strong>মোট অফিস বিল:</strong> ৳'+totalBills.toLocaleString('en-IN')+
+      '<br/><strong>বাস্তবে অফিস বিল পরিশোধ:</strong> ৳'+totalBillPaid.toLocaleString('en-IN')+
+      '<br/><strong>এখনো বিল পরিশোধ বাকি:</strong> ৳'+Math.max(0,totalBills-totalBillPaid).toLocaleString('en-IN')+
       '<br/><strong>সদস্যদের কাছ থেকে আদায়:</strong> ৳'+totalCollected.toLocaleString('en-IN')+
       '<br/><strong>সদস্যদের অফিস খরচ বকেয়া:</strong> ৳'+totalDue.toLocaleString('en-IN')+
       '<hr/>'+(list || 'এখনো কোনো মাসের বিল যোগ হয়নি।');
@@ -1159,6 +1176,21 @@
     if (amount>getOfficeDueForMember(member)) return alert('আদায়ের টাকা সদস্যের বর্তমান অফিস খরচ বকেয়ার চেয়ে বেশি হতে পারবে না।');
     appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
     if (await saveData()) document.getElementById('officePaymentAmount').value='';
+  };
+
+
+  window.addOfficeBillPayment = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('অ্যাডমিন লগইন ও নিরাপদ সংযোগ প্রয়োজন।');
+    const month=document.getElementById('officeBillPaymentMonth').value;
+    const amount=Number(document.getElementById('officeBillPaymentAmount').value);
+    const date=document.getElementById('officeBillPaymentDate').value;
+    const source=document.getElementById('officeBillPaymentSource').value;
+    const bill=appData.officeBills.find(b=>String(b.month)===month);
+    if(!bill||!Number.isFinite(amount)||amount<=0||!date) return alert('মাস, পরিশোধিত টাকা ও তারিখ সঠিকভাবে দিন।');
+    const paid=appData.officeBillPayments.filter(p=>p.month===month).reduce((sum,p)=>sum+Number(p.amount||0),0);
+    if(amount>Number(bill.total||0)-paid+0.001) return alert('এই মাসের বাকি বিলের চেয়ে বেশি টাকা দেখানো যাবে না।');
+    appData.officeBillPayments.push({month,amount:Math.round(amount*100)/100,date,source,createdAt:new Date().toISOString()});
+    if(await saveData()) document.getElementById('officeBillPaymentAmount').value='';
   };
 
   window.updateTreasurerCash = function() {
