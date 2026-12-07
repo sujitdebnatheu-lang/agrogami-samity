@@ -21,6 +21,8 @@ const checks = [
   ['provisioner requires 27 distinct member IDs', functions.includes('oldMembers.length !== 27') && functions.includes('new Set(ids).size !== 27')],
   ['member01 cannot be recreated if missing', functions.includes('আগে থেকে থাকা member01 অ্যাকাউন্টটি পাওয়া যায়নি')],
   ['new accounts get random unique temporary passwords', functions.includes("randomBytes(24).toString('base64url')")],
+  ['member password reset is admin-only and repeatable', functions.includes('exports.resetMemberPassword') && functions.includes('requireAdmin(request)') && functions.includes('auth.updateUser(uid, { password: temporaryPassword })')],
+  ['reset passwords are not persisted to Realtime Database', !/temporaryPassword[^\\n]*\.set\\s*\\(/.test(functions)],
   ['member01 UID is pinned', functions.includes('user.uid !== KNOWN_MEMBER01_UID') && functions.includes('uid !== KNOWN_MEMBER01_UID')],
   ['migration verifies mapped Auth emails', functions.includes('authUser.email !== expectedEmail')],
   ['migration backs up legacy data before writing v2', functions.indexOf('await backupRef.set') >= 0 && functions.indexOf('await backupRef.set') < functions.indexOf('await db.ref().update(updates)')],
