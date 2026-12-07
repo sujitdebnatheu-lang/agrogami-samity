@@ -4,7 +4,10 @@ const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
 const { randomBytes } = require('node:crypto');
 
-initializeApp({ databaseURL: 'https://agrogami-shromik-samity-default-rtdb.firebaseio.com' });
+const databaseURL = process.env.FIREBASE_DATABASE_EMULATOR_HOST
+  ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}`
+  : 'https://agrogami-shromik-samity-default-rtdb.firebaseio.com';
+initializeApp({ databaseURL });
 
 const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
 const KNOWN_MEMBER01_UID = 'l6FoNN6fSuc2cPhXwi6rO9dSNSk2';
