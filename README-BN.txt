@@ -5,7 +5,7 @@
 - database.rules.json: UID-ভিত্তিক Realtime Database নিরাপত্তা নিয়ম।
 - functions/: সদস্য অ্যাকাউন্ট প্রস্তুত ও পুরোনো হিসাব স্থানান্তরের Cloud Functions।
 - functions/accounting.js: বাংলাদেশ সময় অনুযায়ী সম্পন্ন মাস ও চাঁদার হিসাব।
-- tests/: হিসাব ও Database Rules-এর স্বয়ংক্রিয় পরীক্ষা।
+- tests/: হিসাব, Database Rules এবং Auth/ডেটা স্থানান্তরের Emulator integration পরীক্ষা।
 - preflight-check.js: নিরাপত্তা ও স্থানান্তর-পূর্ব স্থির কোড যাচাই।
 
 গুরুত্বপূর্ণ নিরাপত্তা অবস্থা
