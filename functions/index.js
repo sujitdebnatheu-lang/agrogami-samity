@@ -2,6 +2,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
+const { randomBytes } = require('node:crypto');
 
 initializeApp({ databaseURL: 'https://agrogami-shromik-samity-default-rtdb.firebaseio.com' });
 
@@ -10,9 +11,39 @@ const KNOWN_MEMBER01_UID = 'l6FoNN6fSuc2cPhXwi6rO9dSNSk2';
 const ROOT = 'agrogami_shromik_samity';
 const LEGACY_PATH = `${ROOT}/live_data_v1`;
 const V2_PATH = `${ROOT}/secure_v2`;
-const DEFAULT_MEMBER_PASSWORD = 'Member@12345';
-const EXPECTED_PER_MEMBER = 10400;
-const VALID_MONTH_KEYS = new Set(['apr25','may25','jun25','jul25','aug25','sep25','oct25','nov25','dec25','jan26','feb26','mar26','apr26','may26','jun26','jul26','aug26','sep26','oct26','nov26']);
+const FIRST_MONTH_INDEX = 2025 * 12 + 3; // Apr 2025
+const MONTH_CODES = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const MONTH_CODE_TO_NUMBER = Object.fromEntries(MONTH_CODES.map((code, index) => [code, index]));
+function dhakaYearMonth(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Dhaka', year: 'numeric', month: 'numeric'
+  }).formatToParts(date);
+  return {
+    year: Number(parts.find(p => p.type === 'year').value),
+    month: Number(parts.find(p => p.type === 'month').value)
+  };
+}
+function buildCompletedMonths(date = new Date()) {
+  const { year, month } = dhakaYearMonth(date);
+  const currentIndex = year * 12 + month - 1;
+  const months = [];
+  for (let index = FIRST_MONTH_INDEX; index < currentIndex; index++) {
+    const y = Math.floor(index / 12);
+    const m = index % 12;
+    const amount = index < 2025 * 12 + 10 ? 200 : index < 2026 * 12 + 3 ? 1000 : 500;
+    months.push({ key: MONTH_CODES[m] + String(y).slice(-2), amount });
+  }
+  return months;
+}
+function expectedPerMember(date = new Date()) {
+  return buildCompletedMonths(date).reduce((sum, item) => sum + item.amount, 0);
+}
+function monthIndexFromKey(key) {
+  const match = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(\\d{2})$/.exec(key);
+  if (!match) return null;
+  const year = 2000 + Number(match[2]);
+  return year * 12 + MONTH_CODE_TO_NUMBER[match[1]];
+}
 
 function requireAdmin(request) {
   if (!request.auth || request.auth.uid !== ADMIN_UID) {
@@ -58,7 +89,7 @@ exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: fals
       }
       user = await auth.createUser({
         email,
-        password: DEFAULT_MEMBER_PASSWORD,
+        password: randomBytes(24).toString('base64url'),
         displayName: String(memberInfo.name || `সদস্য ${n}`),
         emailVerified: true,
         disabled: false
@@ -80,14 +111,13 @@ exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: fals
     };
     await db.ref(`${V2_PATH}/userMap/${user.uid}`).set(map);
     await db.ref(`${V2_PATH}/memberUidMap/${loginId}`).set(user.uid);
-    results.push({ loginId, status: created ? 'created_default_password' : 'existing_account_preserved' });
+    results.push({ loginId, status: created ? 'created_with_unique_temporary_password' : 'existing_account_preserved' });
   }
 
   return {
     success: true,
     count: results.length,
-    defaultPasswordForNewAccountsOnly: DEFAULT_MEMBER_PASSWORD,
-    note: 'আগে থেকে থাকা কোনো সদস্যের পাসওয়ার্ড পরিবর্তন করা হয়নি।',
+    note: 'আগে থেকে থাকা কোনো সদস্যের পাসওয়ার্ড পরিবর্তন করা হয়নি। নতুন অ্যাকাউন্টের জন্য আলাদা এলোমেলো অস্থায়ী পাসওয়ার্ড সেট করা হয়েছে; নিরাপদে সদস্যকে জানিয়ে প্রথম লগইনের পর বদলাতে হবে।',
     results
   };
 });
@@ -171,7 +201,12 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
   let totalRentDue = 0;
   // The approved contribution schedule is fixed at 20 months / ৳10,400.
   // Never import an outdated 21-month total from legacy metadata.
-  const expectedPerMember = EXPECTED_PER_MEMBER;
+  const completedMonths = buildCompletedMonths();
+  const completedMonthKeys = new Set(completedMonths.map(item => item.key));
+  const expectedTotal = completedMonths.reduce((sum, item) => sum + item.amount, 0);
+  const currentDhaka = dhakaYearMonth();
+  const currentMonthIndex = currentDhaka.year * 12 + currentDhaka.month - 1;
+  const expectedPerMemberAmount = expectedTotal;
 
   for (const m of legacy.members) {
     const id = Number(m.id);
@@ -182,9 +217,14 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
     // record (including any stray dec26 field) remains untouched in the backup.
     const months = {};
     for (const [key, value] of Object.entries(sourceMonths)) {
-      if (key === 'dec26') continue;
-      if (!VALID_MONTH_KEYS.has(key)) {
-        throw new HttpsError('failed-precondition', `${loginId}-এর ${key} মাসের হিসাব নির্ধারিত ২০ মাসের তালিকায় নেই; স্থানান্তর বন্ধ।`);
+      const sourceMonthIndex = monthIndexFromKey(key);
+      if (sourceMonthIndex === null || sourceMonthIndex < FIRST_MONTH_INDEX) {
+        throw new HttpsError('failed-precondition', `${loginId}-এর ${key} মাসের হিসাবের মাস-চাবি সঠিক নয়; স্থানান্তর বন্ধ।`);
+      }
+      // Future/current-month entries remain in the untouched legacy backup and are not imported as completed dues.
+      if (sourceMonthIndex >= currentMonthIndex) continue;
+      if (!completedMonthKeys.has(key)) {
+        throw new HttpsError('failed-precondition', `${loginId}-এর ${key} মাসের হিসাব নির্ধারিত সম্পন্ন মাসের তালিকায় নেই; স্থানান্তর বন্ধ।`);
       }
       const amount = Number(value);
       if (!Number.isFinite(amount) || amount < 0) {
@@ -195,7 +235,7 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
     const paid = Object.values(months).reduce((sum, v) => sum + v, 0);
     const rentDue = Math.max(0, number(m.rentDue));
     totalPaid += paid;
-    totalSubscriptionDue += Math.max(0, expectedPerMember - paid);
+    totalSubscriptionDue += Math.max(0, expectedPerMemberAmount - paid);
     totalRentDue += rentDue;
     members[String(id)] = {
       id,
@@ -207,7 +247,7 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
   }
 
   const finance = {
-    expectedPerMember,
+    expectedPerMember: expectedPerMemberAmount,
     vehicleCost: number(legacy.vehicleCost),
     bankBalance: number(legacy.bankBalance),
     vehicleLogs: Array.isArray(legacy.vehicleLogs) ? legacy.vehicleLogs : []
@@ -223,7 +263,7 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
     totalVehicleIncome: vehicleIncome,
     totalVehicleExpense: vehicleExpense,
     totalVehicleNet: vehicleIncome - vehicleExpense,
-    expectedPerMember
+    expectedPerMember: expectedPerMemberAmount
   };
 
   // Create backup only once, after every member and UID has passed validation.
