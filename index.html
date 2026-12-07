@@ -331,21 +331,8 @@
     <div class="grid-4" id="kpiGrid"></div>
 
     <div class="card" style="margin-bottom:20px">
-      <h3 style="margin-top:0;color:var(--primary)">⚙️ ৩-ধাপের মাসিক চাঁদা কাঠামো (এপ্রিল ২০২৫ – ডিসেম্বর ২০২৬, ২০ মাস)</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;font-size:0.9rem">
-        <div style="padding:10px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
-          <strong>১ম ধাপ (এপ্রিল–অক্টোবর ২০২৫):</strong><br/>৭ মাস × ৳২০০ = <strong>৳১,৪০০</strong>
-        </div>
-        <div style="padding:10px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
-          <strong>২য় ধাপ (নভেম্বর ২০২৫–মার্চ ২০২৬):</strong><br/>৫ মাস × ৳১,০০০ = <strong>৳৫,০০০</strong>
-        </div>
-        <div style="padding:10px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
-          <strong>৩য় ধাপ (এপ্রিল–ডিসেম্বর ২০২৬):</strong><br/>চলমান ৮ মাস × ৳৫০০ = <strong>৳৪,০০০</strong>
-        </div>
-        <div style="padding:10px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0">
-          <strong>সদস্য প্রতি মোট প্রাপ্য (২০ মাস):</strong><br/><strong style="font-size:1.05rem;color:var(--success)">৳১০,৪০০</strong> (২৭ জনে ৳২,৮০,৮০০)
-        </div>
-      </div>
+      <h3 id="subscriptionHeading" style="margin-top:0;color:var(--primary)">⚙️ মাসিক চাঁদা কাঠামো</h3>
+      <div id="subscriptionStructure" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;font-size:0.9rem"></div>
     </div>
 
     <div class="split-box">
@@ -586,31 +573,37 @@
 
   const ROOT_PATH = "agrogami_shromik_samity/secure_v2";
   const ADMIN_UID = "YdEMR2gv1GMOrSHwQBb4AiupwXp1";
-  const EXPECTED_PER_MEMBER = 10400;
+  // মাস গণনা বাংলাদেশ সময় অনুযায়ী হবে; চলতি মাস শেষ না হওয়া পর্যন্ত যোগ হবে না।
+  const MONTH_LABELS_BN = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+  const MONTH_KEYS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 
-  const MONTHS_CONFIG = [
-    { key: 'apr25', label: 'এপ্রিল ২০২৫', rate: 200 },
-    { key: 'may25', label: 'মে ২০২৫', rate: 200 },
-    { key: 'jun25', label: 'জুন ২০২৫', rate: 200 },
-    { key: 'jul25', label: 'জুলাই ২০২৫', rate: 200 },
-    { key: 'aug25', label: 'আগস্ট ২০২৫', rate: 200 },
-    { key: 'sep25', label: 'সেপ্টেম্বর ২০২৫', rate: 200 },
-    { key: 'oct25', label: 'অক্টোবর ২০২৫', rate: 200 },
-    { key: 'nov25', label: 'নভেম্বর ২০২৫', rate: 1000 },
-    { key: 'dec25', label: 'ডিসেম্বর ২০২৫', rate: 1000 },
-    { key: 'jan26', label: 'জানুয়ারি ২০২৬', rate: 1000 },
-    { key: 'feb26', label: 'ফেব্রুয়ারি ২০২৬', rate: 1000 },
-    { key: 'mar26', label: 'মার্চ ২০২৬', rate: 1000 },
-    { key: 'apr26', label: 'এপ্রিল ২০২৬', rate: 500 },
-    { key: 'may26', label: 'মে ২০২৬', rate: 500 },
-    { key: 'jun26', label: 'জুন ২০২৬', rate: 500 },
-    { key: 'jul26', label: 'জুলাই ২০২৬', rate: 500 },
-    { key: 'aug26', label: 'আগস্ট ২০২৬', rate: 500 },
-    { key: 'sep26', label: 'সেপ্টেম্বর ২০২৬', rate: 500 },
-    { key: 'oct26', label: 'অক্টোবর ২০২৬', rate: 500 },
-    { key: 'nov26', label: 'নভেম্বর ২০২৬', rate: 500 }
-  ];
+  function buildCompletedMonths(now = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit'
+    }).formatToParts(now);
+    const year = Number(parts.find(p => p.type === 'year').value);
+    const month = Number(parts.find(p => p.type === 'month').value);
+    const currentMonthIndex = year * 12 + month - 1;
+    const lastCompletedIndex = currentMonthIndex - 1;
+    const firstIndex = 2025 * 12 + 3; // এপ্রিল ২০২৫
+    const months = [];
 
+    for (let index = firstIndex; index <= lastCompletedIndex; index++) {
+      const y = Math.floor(index / 12);
+      const m = index % 12;
+      const rate = index < (2025 * 12 + 10) ? 200
+        : index < (2026 * 12 + 3) ? 1000 : 500;
+      months.push({
+        key: MONTH_KEYS[m] + String(y).slice(-2),
+        label: MONTH_LABELS_BN[m] + ' ' + y,
+        rate
+      });
+    }
+    return months;
+  }
+
+  let MONTHS_CONFIG = buildCompletedMonths();
+  let EXPECTED_PER_MEMBER = MONTHS_CONFIG.reduce((sum, month) => sum + month.rate, 0);
   const VALID_MONTH_KEYS = new Set(MONTHS_CONFIG.map(m => m.key));
 
   // No member records, dues, passwords, or old financial values are embedded in the public HTML.
@@ -633,7 +626,7 @@
       months: {}, rentDue: undefined
     })) : base.members;
     return {
-      expectedPerMember: Number(raw.expectedPerMember || EXPECTED_PER_MEMBER),
+      expectedPerMember: EXPECTED_PER_MEMBER,
       vehicleCost: Number(raw.vehicleCost ?? base.vehicleCost),
       bankBalance: Number(raw.bankBalance ?? base.bankBalance),
       members,
@@ -694,7 +687,7 @@
     } else uidByMemberId[Number(memberId)] = user.uid;
 
     appData = normalizeData({
-      expectedPerMember: finance.expectedPerMember || EXPECTED_PER_MEMBER,
+      expectedPerMember: EXPECTED_PER_MEMBER,
       vehicleCost: finance.vehicleCost,
       bankBalance: finance.bankBalance,
       vehicleLogs: finance.vehicleLogs || [],
@@ -725,6 +718,14 @@
     if (!appData.summary) throw new Error('সমিতির মোট হিসাব পাওয়া যায়নি; নিরাপত্তার জন্য প্রবেশ বন্ধ।');
     secureReady = true;
     document.getElementById('syncStatus').textContent = '🟢 নিরাপদ লাইভ ডেটা সংযুক্ত';
+    if (role === 'admin') {
+      appData.expectedPerMember = EXPECTED_PER_MEMBER;
+      appData.summary = buildAggregateSummary();
+      update(ref(db), {
+        [`${ROOT_PATH}/shared/finance/expectedPerMember`]: EXPECTED_PER_MEMBER,
+        [`${ROOT_PATH}/summary`]: appData.summary
+      }).catch(error => console.warn('হালনাগাদ মাসিক সারাংশ Firebase-এ লেখা যায়নি:', error));
+    }
     renderAll();
 
     // Live listeners keep all signed-in devices in sync. Each member subscribes only to their own private node.
@@ -737,7 +738,7 @@
       }); renderAll();
     });
     watch('shared/finance', val => {
-      const f = val || {}; appData.expectedPerMember=Number(f.expectedPerMember||EXPECTED_PER_MEMBER);
+      const f = val || {}; appData.expectedPerMember=EXPECTED_PER_MEMBER;
       appData.vehicleCost=Number(f.vehicleCost||0); appData.bankBalance=Number(f.bankBalance||0);
       appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[]; renderAll();
     });
@@ -900,7 +901,40 @@
     renderVehicle();
   }
 
+  function renderSubscriptionStructure() {
+    const groups = [];
+    MONTHS_CONFIG.forEach(month => {
+      let group = groups[groups.length - 1];
+      if (!group || group.rate !== month.rate) {
+        group = { rate: month.rate, first: month, last: month, count: 0, total: 0 };
+        groups.push(group);
+      }
+      group.last = month;
+      group.count += 1;
+      group.total += month.rate;
+    });
+    const total = MONTHS_CONFIG.reduce((sum, month) => sum + month.rate, 0);
+    const heading = document.getElementById('subscriptionHeading');
+    const target = document.getElementById('subscriptionStructure');
+    if (!heading || !target) return;
+    heading.textContent = MONTHS_CONFIG.length
+      ? `⚙️ মাসিক চাঁদা কাঠামো (এপ্রিল ২০২৫ – ${MONTHS_CONFIG[MONTHS_CONFIG.length - 1].label}, ${MONTHS_CONFIG.length} মাস)`
+      : '⚙️ মাসিক চাঁদা কাঠামো';
+    target.innerHTML = groups.map((group, index) => `
+      <div style="padding:10px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
+        <strong>${index + 1}ম ধাপ (${group.first.label} – ${group.last.label}):</strong><br/>
+        ${group.count} মাস × ৳${group.rate.toLocaleString('en-IN')} = <strong>৳${group.total.toLocaleString('en-IN')}</strong>
+      </div>
+    `).join('') + `
+      <div style="padding:10px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0">
+        <strong>সদস্য প্রতি মোট প্রাপ্য (${MONTHS_CONFIG.length} মাস):</strong><br/>
+        <strong style="font-size:1.05rem;color:var(--success)">৳${total.toLocaleString('en-IN')}</strong>
+        (২৭ জনে ৳${(total * 27).toLocaleString('en-IN')})
+      </div>`;
+  }
+
   function renderDashboard() {
+    renderSubscriptionStructure();
     const isMember = session.role === 'member';
     const myBanner = document.getElementById('myDashboardBanner');
 
@@ -911,9 +945,9 @@
     const aggregate = appData.summary || { totalPaid:0,totalSubscriptionDue:0,totalRentDue:0,totalDue:0,memberCount:appData.members.length };
     const allSubPaid = Number(aggregate.totalPaid||0);
     const allExpected = Number(aggregate.memberCount||appData.members.length) * appData.expectedPerMember;
-    const allSubDue = Number(aggregate.totalSubscriptionDue||0);
+    const allSubDue = Math.max(0, allExpected - allSubPaid);
     const allRentDue = Number(aggregate.totalRentDue||0);
-    const allMemberDue = Number(aggregate.totalDue||allSubDue+allRentDue);
+    const allMemberDue = allSubDue + allRentDue;
 
     const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
     const bankCash = Number(appData.bankBalance || 0);
@@ -1393,7 +1427,7 @@
           appData.members = parsed.members.map((m, idx) => ({
             id:Number(m.id||idx+1), name:String(m.name||''), role:String(m.role||'সাধারণ সদস্য'),
             phone:String(m.phone||''),
-            months:Object.fromEntries(Object.entries(m.months||{}).filter(([key])=>VALID_MONTH_KEYS.has(key))),
+            months:{ ...(m.months || {}) },
             rentDue:Number(m.rentDue||0)
           }));
           appData.expectedPerMember = EXPECTED_PER_MEMBER;
@@ -1434,6 +1468,34 @@
       } catch(e) { await signOut(auth); alert(e.message||'অ্যাকাউন্ট যাচাই হয়নি।'); }
     }
   });
+  // অ্যাপ খোলা থাকলেও বাংলাদেশ সময় অনুযায়ী মাস শেষ হলে নতুন মাস যোগ হবে।
+  async function refreshAccountingPeriod() {
+    const nextMonths = buildCompletedMonths();
+    const nextKeys = nextMonths.map(month => month.key).join(',');
+    const currentKeys = MONTHS_CONFIG.map(month => month.key).join(',');
+    if (nextKeys === currentKeys) return;
+
+    MONTHS_CONFIG.splice(0, MONTHS_CONFIG.length, ...nextMonths);
+    VALID_MONTH_KEYS.clear();
+    MONTHS_CONFIG.forEach(month => VALID_MONTH_KEYS.add(month.key));
+    EXPECTED_PER_MEMBER = MONTHS_CONFIG.reduce((sum, month) => sum + month.rate, 0);
+    appData.expectedPerMember = EXPECTED_PER_MEMBER;
+
+    if (session.role === 'admin' && secureReady) {
+      appData.summary = buildAggregateSummary();
+      try {
+        await update(ref(db), {
+          [`${ROOT_PATH}/shared/finance/expectedPerMember`]: EXPECTED_PER_MEMBER,
+          [`${ROOT_PATH}/summary`]: appData.summary
+        });
+      } catch (error) {
+        console.warn('নতুন মাসের সারাংশ Firebase-এ সংরক্ষণ হয়নি:', error);
+      }
+    }
+    renderAll();
+  }
+  setInterval(refreshAccountingPeriod, 60 * 1000);
+
   renderAll();
 </script>
 </body>

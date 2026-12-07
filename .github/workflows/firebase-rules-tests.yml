@@ -21,6 +21,19 @@ jobs:
         with:
           node-version: 20
 
+      - name: Check application JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script type="module">([\s\S]*?)</script>', html)
+          if len(scripts) != 1:
+              raise SystemExit("Expected exactly one module script in index.html")
+          Path("/tmp/agrogami-index.mjs").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/agrogami-index.mjs
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
