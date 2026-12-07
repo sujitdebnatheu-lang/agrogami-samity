@@ -1124,6 +1124,9 @@
   }
 
   function renderOfficeLedger() {
+    const card = document.getElementById('officeLedgerCard');
+    if (!card) return;
+    if (session.role !== 'admin') { card.classList.add('hidden'); return; }
     const select = document.getElementById('officePaymentMember');
     if (!select) return;
     const prior = select.value;
