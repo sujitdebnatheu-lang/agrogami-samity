@@ -27,6 +27,10 @@ const app = getApps()[0] || initializeApp({
 const auth = getAuth(app);
 const db = getDatabase(app);
 
+test.after(async () => {
+  await app.delete();
+});
+
 async function signIn(email, password) {
   const response = await fetch(
     `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
