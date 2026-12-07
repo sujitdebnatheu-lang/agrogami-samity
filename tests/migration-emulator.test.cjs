@@ -129,6 +129,44 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(uidMap.member01, MEMBER01_UID);
   assert.equal(new Set(Object.values(uidMap)).size, 27);
 
+  // A lost password response can be recovered safely by issuing a fresh password.
+  const resetDenied = await callFunction('resetMemberPassword', memberToken, { loginId: 'member02' });
+  assert.equal(resetDenied.response.ok, false, 'a normal member must not reset another account password');
+
+  const firstReset = await callFunction('resetMemberPassword', adminToken, { loginId: 'member02' });
+  assert.equal(firstReset.response.ok, true, JSON.stringify(firstReset.body));
+  const firstTemporaryPassword = firstReset.body.result.temporaryPassword;
+  assert.equal(firstReset.body.result.loginId, 'member02');
+  assert.equal(typeof firstTemporaryPassword, 'string');
+  assert.ok(firstTemporaryPassword.length >= 32);
+  assert.equal((await signIn('member02@agrogami-shromik-samity.firebaseapp.com', firstTemporaryPassword)).length > 0, true);
+
+  const secondReset = await callFunction('resetMemberPassword', adminToken, { loginId: 'member02' });
+  assert.equal(secondReset.response.ok, true, JSON.stringify(secondReset.body));
+  const secondTemporaryPassword = secondReset.body.result.temporaryPassword;
+  assert.notEqual(secondTemporaryPassword, firstTemporaryPassword, 'retry must issue a fresh password');
+  const oldPasswordAttempt = await fetch(
+    `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'member02@agrogami-shromik-samity.firebaseapp.com',
+        password: firstTemporaryPassword,
+        returnSecureToken: true
+      })
+    }
+  );
+  assert.equal(oldPasswordAttempt.ok, false, 'the previous reset password must stop working');
+  assert.ok((await signIn('member02@agrogami-shromik-samity.firebaseapp.com', secondTemporaryPassword)).length > 0);
+
+  const storedMappings = JSON.stringify({
+    uidMap: (await db.ref(`${V2_PATH}/memberUidMap`).get()).val(),
+    userMap: (await db.ref(`${V2_PATH}/userMap`).get()).val()
+  });
+  assert.equal(storedMappings.includes(firstTemporaryPassword), false);
+  assert.equal(storedMappings.includes(secondTemporaryPassword), false, 'plaintext passwords must never be stored in RTDB');
+
   // Provisioning must not reset the already-existing member01 password.
   const oldPasswordLogin = await fetch(
     `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
