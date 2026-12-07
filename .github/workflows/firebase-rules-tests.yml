@@ -24,6 +24,9 @@ jobs:
       - name: Check Cloud Functions JavaScript syntax
         run: node --check functions/index.js
 
+      - name: Test Bangladesh-time accounting periods
+        run: node --test tests/accounting.test.cjs
+
       - name: Check application JavaScript syntax
         run: |
           python3 - <<'PY'
