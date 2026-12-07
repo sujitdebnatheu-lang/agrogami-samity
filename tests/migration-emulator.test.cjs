@@ -61,6 +61,14 @@ test('full Auth + RTDB migration flow works safely in local emulators', async ()
   const member01Email = 'member01@agrogami-shromik-samity.firebaseapp.com';
   const existingPassword = 'ExistingMember01!';
 
+  const monthCodes = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const nowDhaka = dhakaYearMonth();
+  const currentMonthKey = monthCodes[nowDhaka.month - 1] + String(nowDhaka.year).slice(-2);
+  const nextMonthIndex = nowDhaka.year * 12 + nowDhaka.month;
+  const nextMonthYear = Math.floor(nextMonthIndex / 12);
+  const nextMonthNumber = nextMonthIndex % 12;
+  const nextMonthKey = monthCodes[nextMonthNumber] + String(nextMonthYear).slice(-2);
+
   const members = Array.from({ length: 27 }, (_, i) => {
     const id = i + 1;
     return {
@@ -68,7 +76,7 @@ test('full Auth + RTDB migration flow works safely in local emulators', async ()
       name: `পরীক্ষা সদস্য ${id}`,
       role: id === 1 ? 'অ্যাডমিন' : 'সাধারণ সদস্য',
       phone: '',
-      months: { apr25: 200, dec26: 500, jan27: 500 },
+      months: { apr25: 200, [currentMonthKey]: 500, [nextMonthKey]: 500 },
       rentDue: id === 1 ? 25 : 0
     };
   });
@@ -148,11 +156,7 @@ test('full Auth + RTDB migration flow works safely in local emulators', async ()
   assert.deepEqual(private01.months, { apr25: 200 }, 'current and future months must not be imported');
   assert.equal(private01.loginId, 'member01');
 
-  const current = dhakaYearMonth();
-  const currentKey = buildCompletedMonths(new Date()).length
-    ? null
-    : `month-${current.year}-${current.month}`;
-  assert.ok(current.month >= 1 && current.month <= 12);
+  assert.ok(nowDhaka.month >= 1 && nowDhaka.month <= 12);
   assert.equal((await db.ref(`${V2_PATH}/migration/status`).get()).val(), 'complete');
 
   const secondMigration = await callFunction('migrateLegacyData', adminToken);
