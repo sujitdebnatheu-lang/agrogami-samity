@@ -339,12 +339,17 @@
       <div class="card">
         <h3 style="margin-top:0;color:var(--primary)">🏦 নগদ তহবিল বিভাজন (ব্যাংক ও কোষাধ্যক্ষ)</h3>
         <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px">
-          মোট হাতে থাকা নগদ তহবিল থেকে ব্যাংক অ্যাকাউন্টের জমা বাদ দিলে কোষাধ্যক্ষের কাছে থাকা নগদ টাকা স্বয়ংক্রিয়ভাবে হিসাব হয়।
+          ব্যাংক ও কোষাধ্যক্ষের হাতে থাকা নগদ আলাদা করে প্রকৃত হিসাব অনুযায়ী লিখুন। অজানা অঙ্ক অ্যাপ অনুমান করবে না।
         </p>
         <div class="input-row">
           <label for="bankInput"><strong>ব্যাংক অ্যাকাউন্টে জমা (৳):</strong></label>
           <input type="number" id="bankInput" />
           <button class="btn-primary admin-only hidden" onclick="updateBankBalance()">আপডেট করুন</button>
+        </div>
+        <div class="input-row">
+          <label for="treasurerCashInput"><strong>কোষাধ্যক্ষের হাতে প্রকৃত নগদ (৳):</strong></label>
+          <input type="number" id="treasurerCashInput" min="0" />
+          <button class="btn-primary admin-only hidden" onclick="updateTreasurerCash()">ক্যাশ আপডেট</button>
         </div>
         <div style="margin-top:14px;padding:12px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px">
@@ -974,8 +979,6 @@
     const allRentDue = Number(aggregate.totalRentDue||0);
     const allMemberDue = allSubDue + allRentDue;
 
-    const cashInHand = appData.treasurerCash === null ? null : Number(appData.treasurerCash);
-    const totalCash = cashInHand === null ? null : Number(appData.bankBalance || 0) + cashInHand;
     const bankCash = Number(appData.bankBalance || 0);
     const treasurerCash = appData.treasurerCash;
     const totalCash = treasurerCash === null ? null : bankCash + treasurerCash;
@@ -1018,6 +1021,8 @@
 
     document.getElementById('bankInput').value = bankCash;
     document.getElementById('bankInput').disabled = session.role !== 'admin';
+    document.getElementById('treasurerCashInput').value = treasurerCash === null ? '' : treasurerCash;
+    document.getElementById('treasurerCashInput').disabled = session.role !== 'admin';
     document.getElementById('dashTotalCash').textContent = totalCash === null ? 'হিসাব যোগ হয়নি' : fmt(totalCash);
     document.getElementById('dashBankCash').textContent = fmt(bankCash);
     document.getElementById('dashTreasurerCash').textContent = treasurerCash === null ? 'অজানা' : fmt(treasurerCash);
@@ -1065,6 +1070,14 @@
   window.updateBankBalance = function() {
     if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ব্যাংক ব্যালেন্স আপডেট করতে পারেন।');
     appData.bankBalance = Number(document.getElementById('bankInput').value || 0);
+    saveData();
+  };
+
+  window.updateTreasurerCash = function() {
+    if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ক্যাশ আপডেট করতে পারেন।');
+    const value = document.getElementById('treasurerCashInput').value;
+    if (value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0) return alert('কোষাধ্যক্ষের হাতে থাকা প্রকৃত নগদ অঙ্ক লিখুন।');
+    appData.treasurerCash = Number(value);
     saveData();
   };
 
