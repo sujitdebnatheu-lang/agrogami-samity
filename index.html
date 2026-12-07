@@ -388,6 +388,7 @@
         <div class="input-row"><label for="officeBillPaymentDate">পরিশোধের তারিখ:</label><input id="officeBillPaymentDate" type="date" /></div>
         <div class="input-row"><label for="officeBillPaymentSource">কোন হিসাব থেকে:</label><select id="officeBillPaymentSource"><option value="cash">কোষাধ্যক্ষের নগদ</option><option value="bank">ব্যাংক</option></select></div>
         <button class="btn-primary" onclick="addOfficeBillPayment()">বিল পরিশোধ রেকর্ড করুন</button>
+        <p style="font-size:0.82rem;color:var(--muted)">এই রেকর্ড হিসাবের জন্য। ব্যাংক ও ক্যাশের বর্তমান স্থিতি আলাদা ঘরে প্রকৃত অঙ্ক অনুযায়ী আপডেট করবেন; এখানে রেকর্ড করলে স্থিতি নিজে থেকে বদলাবে না।</p>
         <div id="officeLedgerSummary" style="margin-top:14px;font-size:0.9rem;line-height:1.7"></div>
       </div>
 
@@ -1144,7 +1145,7 @@
     const totalDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
     const list = appData.officeBills.map(b=>'<div>• '+escapeOfficeText(b.month)+': ভাড়া ৳'+Number(b.rent||0).toLocaleString('en-IN')+
       ', বিদ্যুৎ ৳'+Number(b.electricity||0).toLocaleString('en-IN')+', অন্যান্য ৳'+Number(b.other||0).toLocaleString('en-IN')+
-      ' — মোট ৳'+Number(b.total||0).toLocaleString('en-IN')+' / '+Number(b.memberCount||0)+' জন</div>').join('');
+      ' — মোট ৳'+Number(b.total||0).toLocaleString('en-IN')+' / '+Number(b.memberCount||0)+' জন; পরিশোধ ৳'+appData.officeBillPayments.filter(p=>p.month===b.month).reduce((sum,p)=>sum+Number(p.amount||0),0).toLocaleString('en-IN')+'</div>').join('');
     document.getElementById('officeLedgerSummary').innerHTML =
       '<strong>মোট অফিস বিল:</strong> ৳'+totalBills.toLocaleString('en-IN')+
       '<br/><strong>বাস্তবে অফিস বিল পরিশোধ:</strong> ৳'+totalBillPaid.toLocaleString('en-IN')+
