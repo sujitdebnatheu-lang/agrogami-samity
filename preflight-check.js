@@ -39,6 +39,8 @@ const checks = [
   ['shared finance does not expose individual office payment records', !html.includes('officePayments:appData.officePayments,') && html.includes('officeBills:appData.officeBills.map')],
   ['office bill shares are calculated from the recorded member list', html.includes('bill.memberIds.map(Number)') && html.includes('const totalPaisa=Math.round((rent+electricity+other)*100)')],
   ['office arrears include member-specific private collections', html.includes('const collected = appData.officePayments.filter(p => Number(p.memberId) === id)')],
+  ['office ledger UI is rendered only for admins', html.includes("if (session.role !== 'admin') { card.classList.add('hidden'); return; }")],
+  ['actual office bill payments are separately recorded with date and source', html.includes('window.addOfficeBillPayment') && html.includes('officeBillPaymentSource') && html.includes('officeBillPayments')],
   ['app builds its month list dynamically', html.includes('let MONTHS_CONFIG = buildCompletedMonths()') && html.includes("timeZone: 'Asia/Dhaka'")],
   ['client uses Firebase Authentication', html.includes('signInWithEmailAndPassword')],
   ['client has no embedded member/private account data', !!defaultData && !/months\s*:|rentDue|password|member0[1-9]/.test(defaultData[1])],
