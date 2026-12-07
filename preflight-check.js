@@ -8,15 +8,16 @@ const html = read('index.html');
 const readme = read('README-BN.txt');
 const secure = rules.rules?.agrogami_shromik_samity?.secure_v2;
 const admin = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
+const adminRule = "auth != null && auth.uid === '" + admin + "'";
 const defaultData = html.match(/const DEFAULT_DATA = \{([\s\S]*?)\n  \};/);
 const checks = [
   ['RTDB rules JSON parses', !!rules.rules],
   ['legacy live_data_v1 has no client-facing rules', !rules.rules.agrogami_shromik_samity?.live_data_v1],
-  ['privateData parent read is admin-only', secure?.privateData?.['.read'] === \`auth != null && auth.uid === '\${admin}'\`],
+  ['privateData parent read is admin-only', secure?.privateData?.['.read'] === adminRule],
   ['member privateData read is own UID or admin', secure?.privateData?.$uid?.['.read']?.includes('auth.uid === $uid') && secure.privateData.$uid['.read'].includes(admin)],
-  ['privateData writes are admin-only', secure?.privateData?.$uid?.['.write'] === \`auth != null && auth.uid === '\${admin}'\`],
+  ['privateData writes are admin-only', secure?.privateData?.$uid?.['.write'] === adminRule],
   ['shared data and summary require authentication', secure?.shared?.members?.['.read'] === 'auth != null' && secure.shared.finance['.read'] === 'auth != null' && secure.summary?.['.read'] === 'auth != null'],
-  ['member UID map is admin-only', secure?.memberUidMap?.['.read'] === \`auth != null && auth.uid === '\${admin}'\` && secure.memberUidMap['.write'] === \`auth != null && auth.uid === '\${admin}'\`],
+  ['member UID map is admin-only', secure?.memberUidMap?.['.read'] === adminRule && secure.memberUidMap['.write'] === adminRule],
   ['provisioner requires 27 distinct member IDs', functions.includes('oldMembers.length !== 27') && functions.includes('new Set(ids).size !== 27')],
   ['member01 cannot be recreated if missing', functions.includes('আগে থেকে থাকা member01 অ্যাকাউন্টটি পাওয়া যায়নি')],
   ['new accounts get random unique temporary passwords', functions.includes("randomBytes(24).toString('base64url')")],
@@ -37,7 +38,7 @@ const checks = [
 ];
 let failed = false;
 for (const [name, ok] of checks) {
-  process.stdout.write(\`\${ok ? 'PASS' : 'FAIL'} \${name}\\n\`);
+  process.stdout.write((ok ? 'PASS ' : 'FAIL ') + name + '\n');
   if (!ok) failed = true;
 }
 if (failed) process.exit(1);
