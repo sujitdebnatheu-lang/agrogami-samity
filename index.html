@@ -614,6 +614,8 @@
     expectedPerMember: EXPECTED_PER_MEMBER,
     vehicleCost: 0,
     bankBalance: 0,
+    treasurerCash: null,
+    officeBills: [],
     members: [],
     vehicleLogs: [],
     summary: null
@@ -631,6 +633,8 @@
       expectedPerMember: EXPECTED_PER_MEMBER,
       vehicleCost: Number(raw.vehicleCost ?? base.vehicleCost),
       bankBalance: Number(raw.bankBalance ?? base.bankBalance),
+      treasurerCash: raw.treasurerCash == null ? null : Number(raw.treasurerCash),
+      officeBills: Array.isArray(raw.officeBills) ? raw.officeBills : [],
       members,
       vehicleLogs: Array.isArray(raw.vehicleLogs) ? raw.vehicleLogs : base.vehicleLogs,
       summary: raw.summary || null
@@ -692,6 +696,8 @@
       expectedPerMember: EXPECTED_PER_MEMBER,
       vehicleCost: finance.vehicleCost,
       bankBalance: finance.bankBalance,
+      treasurerCash: finance.treasurerCash,
+      officeBills: finance.officeBills || [],
       vehicleLogs: finance.vehicleLogs || [],
       members: Object.entries(profiles).map(([id,p]) => ({ id:Number(id), ...p }))
     });
@@ -742,7 +748,9 @@
     watch('shared/finance', val => {
       const f = val || {}; appData.expectedPerMember=EXPECTED_PER_MEMBER;
       appData.vehicleCost=Number(f.vehicleCost||0); appData.bankBalance=Number(f.bankBalance||0);
-      appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[]; renderAll();
+      appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[];
+      appData.treasurerCash=f.treasurerCash==null?null:Number(f.treasurerCash);
+      appData.officeBills=Array.isArray(f.officeBills)?f.officeBills:[]; renderAll();
     });
     watch('summary', val => { if (val) appData.summary=val; renderAll(); });
     if (role === 'admin') {
@@ -763,7 +771,8 @@
     const members = {};
     appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
     const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
-      bankBalance:appData.bankBalance, vehicleLogs:appData.vehicleLogs };
+      bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
+      officeBills:appData.officeBills, vehicleLogs:appData.vehicleLogs };
     const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
     if (missingUid) return alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
     const summary = buildAggregateSummary();
@@ -965,10 +974,12 @@
     const allRentDue = Number(aggregate.totalRentDue||0);
     const allMemberDue = allSubDue + allRentDue;
 
-    const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
+    const cashInHand = appData.treasurerCash === null ? null : Number(appData.treasurerCash);
+    const totalCash = cashInHand === null ? null : Number(appData.bankBalance || 0) + cashInHand;
     const bankCash = Number(appData.bankBalance || 0);
-    const treasurerCash = cashInHand - bankCash;
-    const totalAssets = cashInHand + appData.vehicleCost;
+    const treasurerCash = appData.treasurerCash;
+    const totalCash = treasurerCash === null ? null : bankCash + treasurerCash;
+    const totalAssets = totalCash === null ? null : totalCash + appData.vehicleCost;
     const recoveryPct = ((vNetProfit / appData.vehicleCost) * 100).toFixed(1);
 
     if (isMember) {
@@ -1000,32 +1011,32 @@
       </div>
       <div class="card">
         <div class="kpi-label">বর্তমান হাতে নগদ তহবিল</div>
-        <div class="kpi-value text-success">${fmt(cashInHand)}</div>
-        <div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${fmt(treasurerCash)}</div>
+        <div class="kpi-value text-success">${treasurerCash === null ? 'হিসাব যোগ হয়নি' : fmt(totalCash)}</div>
+        <div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${treasurerCash === null ? 'অজানা' : fmt(treasurerCash)}</div>
       </div>
     `;
 
     document.getElementById('bankInput').value = bankCash;
     document.getElementById('bankInput').disabled = session.role !== 'admin';
-    document.getElementById('dashTotalCash').textContent = fmt(cashInHand);
+    document.getElementById('dashTotalCash').textContent = totalCash === null ? 'হিসাব যোগ হয়নি' : fmt(totalCash);
     document.getElementById('dashBankCash').textContent = fmt(bankCash);
-    document.getElementById('dashTreasurerCash').textContent = fmt(treasurerCash);
+    document.getElementById('dashTreasurerCash').textContent = treasurerCash === null ? 'অজানা' : fmt(treasurerCash);
 
     document.getElementById('assetSummary').innerHTML = `
       <div>• <strong>সমিতি:</strong> অগ্রগামী শ্রমিক সমিতি (Osmani Nagar, Sylhet)</div>
-      <div>• <strong>নগদ স্থিতি (Cash in Hand):</strong> ${fmt(cashInHand)}</div>
+      <div>• <strong>ব্যাংক:</strong> ${fmt(bankCash)} | <strong>কোষাধ্যক্ষের নগদ:</strong> ${treasurerCash === null ? 'অজানা' : fmt(treasurerCash)}</div>
       <div>• <strong>স্থায়ী সম্পদ (পিক-আপ গাড়ি ক্রয়মূল্য):</strong> ${fmt(appData.vehicleCost)}</div>
-      <div>• <strong>সমিতির সর্বমোট নীট সম্পদ:</strong> <span style="color:var(--primary);font-weight:700">${fmt(totalAssets)}</span></div>
-      <div>• <strong>সকল বকেয়া (${fmt(allMemberDue)}) আদায় হলে মোট সম্পদ:</strong> <span class="text-success" style="font-weight:700">${fmt(totalAssets + allMemberDue)}</span></div>
+      <div>• <strong>নগদ ও ব্যাংকসহ মোট স্থিতি:</strong> <span style="color:var(--primary);font-weight:700">${totalAssets === null ? 'ক্যাশের অঙ্ক যোগ হয়নি' : fmt(totalAssets)}</span></div>
+      <div>• <strong>সদস্যদের মোট বকেয়া (পাওনা):</strong> <span class="text-success" style="font-weight:700">${fmt(allMemberDue)}</span></div>
       <div>• <strong>গাড়ির মূলধন পুনরুদ্ধার হার:</strong> ${recoveryPct}% (বাকি: ${fmt(Math.max(0, appData.vehicleCost - vNetProfit))})</div>
     `;
 
     const statementRows = [
       { title: "১. সদস্য চাঁদা তহবিল (আদায়কৃত চাঁদা)", inc: fmt(allSubPaid), exp: "৳0", net: fmt(allSubPaid), netClass: "text-success", due: fmt(allSubDue), dueClass: "text-danger", highlight: false },
-      { title: "২. বাদ: সদস্যদের বকেয়া অফিস ভাড়া পরিশোধ", inc: "৳0", exp: fmt(allRentDue), net: `-${fmt(allRentDue)}`, netClass: "text-danger", due: fmt(allRentDue), dueClass: "text-warning", highlight: false },
+      { title: "২. সদস্যদের অফিস খরচ বকেয়া (পাওনা; নগদ ব্যয় নয়)", inc: "৳0", exp: "৳0", net: "পাওনা", netClass: "text-warning", due: fmt(allRentDue), dueClass: "text-warning", highlight: false },
       { title: "৩. বাদ: গাড়ি ক্রয় বাবদ মূলধন ব্যয়", inc: "৳0", exp: fmt(appData.vehicleCost), net: `-${fmt(appData.vehicleCost)}`, netClass: "text-danger", due: "৳0", dueClass: "", highlight: false },
       { title: "৪. যোগ: গাড়ি পরিচালনা নিট লাভ", inc: fmt(vIncome), exp: fmt(vExpense), net: fmt(vNetProfit), netClass: "text-success", due: "৳0", dueClass: "", highlight: false },
-      { title: "💵 সমিতির বর্তমান হাতে নগদ তহবিল (Cash in Hand)", inc: fmt(allSubPaid + vIncome), exp: fmt(allRentDue + appData.vehicleCost + vExpense), net: fmt(cashInHand), netClass: "text-success", due: fmt(allMemberDue), dueClass: "text-danger", highlight: true }
+      { title: "💵 ব্যাংক ও ক্যাশের প্রকৃত স্থিতি", inc: "আলাদা হিসাব", exp: "আলাদা হিসাব", net: totalCash === null ? "ক্যাশের অঙ্ক বাকি" : fmt(totalCash), netClass: "text-success", due: fmt(allMemberDue), dueClass: "text-danger", highlight: true }
     ];
 
     document.getElementById('statementBody').innerHTML = statementRows.map(r => `
@@ -1379,7 +1390,8 @@
     const vIncome = appData.vehicleLogs.reduce((s, v) => s + Number(v.income || 0), 0);
     const vExpense = appData.vehicleLogs.reduce((s, v) => s + Number(v.expense || 0), 0);
     const vNetProfit = vIncome - vExpense;
-    const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
+    const cashInHand = appData.treasurerCash === null ? null : Number(appData.treasurerCash);
+    const totalCash = cashInHand === null ? null : Number(appData.bankBalance || 0) + cashInHand;
 
     const validUrl = APP_PUBLIC_URL.trim()
       ? APP_PUBLIC_URL.trim()
@@ -1391,7 +1403,8 @@
       `• আদায়কৃত চাঁদা (২৭ সদস্য): ${fmt(allSubPaid)}`,
       `• চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস ভাড়া বকেয়া: ${fmt(allRentDue)}`,
       `• গাড়ি নিট লাভ: ${fmt(vNetProfit)} (আয় ${fmt(vIncome)}, ব্যয় ${fmt(vExpense)})`,
-      `• বর্তমান হাতে নগদ তহবিল: ${fmt(cashInHand)} (ব্যাংক: ${fmt(appData.bankBalance)})`
+      `• ব্যাংক: ${fmt(appData.bankBalance)} | কোষাধ্যক্ষের হাতে নগদ: ${cashInHand === null ? 'অজানা—এখনো যোগ হয়নি' : fmt(cashInHand)}`,
+      `• ব্যাংক ও ক্যাশ মোট: ${totalCash === null ? 'ক্যাশের অঙ্ক যোগ হয়নি' : fmt(totalCash)}`
     ];
 
     document.getElementById('shareTextBox').value = lines.join('\n');
