@@ -33,7 +33,7 @@ const checks = [
   ['client does not read/write the old live_data_v1 path', !html.includes('live_data_v1')],
   ['client reads private data scoped to the signed-in UID', html.includes('privateData/\${user.uid}')],
   ['client includes a password change flow', html.includes('updatePassword(auth.currentUser')],
-  ['README no longer documents a shared default password', !readme.includes('Member@12345') && readme.includes('আলাদা এলোমেলো অস্থায়ী পাসওয়ার্ড')],
+  ['README no longer documents a shared default password', !readme.includes('Member@12345') && readme.includes('প্রত্যেকবার আলাদা random অস্থায়ী পাসওয়ার্ড')],
   ['README documents dynamic completed-month totals', readme.includes('চলতি মাস শেষ না হওয়া পর্যন্ত') && readme.includes('১০,৪০০') && readme.includes('১০,৯০০')]
 ];
 let failed = false;
