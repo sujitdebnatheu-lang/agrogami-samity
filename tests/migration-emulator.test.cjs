@@ -27,14 +27,13 @@ const app = getApps()[0] || initializeApp({
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-async function createIdToken(uid) {
-  const customToken = await auth.createCustomToken(uid);
+async function signIn(email, password) {
   const response = await fetch(
-    `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${API_KEY}`,
+    `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: customToken, returnSecureToken: true })
+      body: JSON.stringify({ email, password, returnSecureToken: true })
     }
   );
   const body = await response.json();
@@ -58,6 +57,7 @@ async function callFunction(name, idToken, data = {}) {
 test('full Auth + RTDB migration flow works safely in local emulators', async () => {
   const stamp = Date.now();
   const adminEmail = `emulator-admin-${stamp}@example.test`;
+  const adminPassword = 'EmulatorAdmin!123';
   const member01Email = 'member01@agrogami-shromik-samity.firebaseapp.com';
   const existingPassword = 'ExistingMember01!';
 
@@ -89,7 +89,7 @@ test('full Auth + RTDB migration flow works safely in local emulators', async ()
   };
 
   // Create fixed emulator identities. Nothing here connects to production Firebase.
-  await auth.createUser({ uid: ADMIN_UID, email: adminEmail, password: 'EmulatorAdmin!123' });
+  await auth.createUser({ uid: ADMIN_UID, email: adminEmail, password: adminPassword });
   await auth.createUser({
     uid: MEMBER01_UID,
     email: member01Email,
@@ -98,8 +98,8 @@ test('full Auth + RTDB migration flow works safely in local emulators', async ()
   });
   await db.ref(LEGACY_PATH).set(legacy);
 
-  const adminToken = await createIdToken(ADMIN_UID);
-  const memberToken = await createIdToken(MEMBER01_UID);
+  const adminToken = await signIn(adminEmail, adminPassword);
+  const memberToken = await signIn(member01Email, existingPassword);
 
   const denied = await callFunction('provisionMembers', memberToken);
   assert.equal(denied.response.ok, false, 'a normal member must not provision accounts');
