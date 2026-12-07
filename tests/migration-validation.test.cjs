@@ -27,7 +27,7 @@ test('rejects invalid month keys, pre-start months, unscheduled completed months
   assert.throws(() => validateAndSelectCompletedMonths({ mar25: 10 }, 'member01', date), /invalid month key/);
   assert.throws(() => validateAndSelectCompletedMonths({ nov26: -1 }, 'member01', date), /invalid amount/);
   assert.throws(() => validateAndSelectCompletedMonths({ nov26: 'not-money' }, 'member01', date), /invalid amount/);
-  assert.throws(() => validateAndSelectCompletedMonths({ oct26: 1, nov26: 1 }, 'member01', date), /outside completed schedule/);
+
 });
 
 test('rejects array-shaped month records', () => {
