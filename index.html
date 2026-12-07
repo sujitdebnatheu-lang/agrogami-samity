@@ -519,7 +519,7 @@
       <div id="monthlyInputsContainer" class="months-grid"></div>
     </div>
     <div class="form-group">
-      <label>অফিস ভাড়া বকেয়া (৳) — <span id="modalRentInfo" style="font-weight:normal;color:var(--muted)"></span></label>
+      <label>পুরোনো/প্রারম্ভিক অফিস ভাড়া বকেয়া (৳) — <span id="modalRentInfo" style="font-weight:normal;color:var(--muted)"></span></label>
       <input type="number" id="directRentDue" min="0" />
     </div>
     <div class="modal-actions">
@@ -742,8 +742,8 @@
         const id = Number(priv.memberId);
         const m = appData.members.find(x => Number(x.id) === id);
         if (m) { m.months = priv.months || {}; m.rentDue = Number(priv.rentDue || 0); }
-      appData.officePayments = appData.members.flatMap(m => (privateRaw[uidByMemberId[Number(m.id)]]?.officePayments || []).map(p => ({...p, memberId:Number(m.id)})));
       });
+      appData.officePayments = appData.members.flatMap(m => (privateRaw[uidByMemberId[Number(m.id)]]?.officePayments || []).map(p => ({...p, memberId:Number(m.id)})));
     } else {
       const m = appData.members.find(x => Number(x.id) === Number(memberId));
       if (m) { m.months = privateRaw.months || {}; m.rentDue = Number(privateRaw.rentDue || 0); }
@@ -1359,7 +1359,7 @@
     const paid = getMemberPaid(m);
     const subDue = Math.max(0, appData.expectedPerMember - paid);
     document.getElementById('modalSubInfo').textContent = `মোট জমা: ${fmt(paid)} | চাঁদা বকেয়া: ${fmt(subDue)}`;
-    document.getElementById('modalRentInfo').textContent = `বর্তমান অফিস ভাড়া বকেয়া: ${fmt(m.rentDue || 0)}`;
+    document.getElementById('modalRentInfo').textContent = `হিসাব অনুযায়ী বর্তমান বকেয়া: ${fmt(getOfficeDueForMember(m))}`;
 
     const grid = document.getElementById('monthlyInputsContainer');
     grid.innerHTML = MONTHS_CONFIG.map(mc => {
