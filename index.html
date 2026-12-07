@@ -742,10 +742,12 @@
         const id = Number(priv.memberId);
         const m = appData.members.find(x => Number(x.id) === id);
         if (m) { m.months = priv.months || {}; m.rentDue = Number(priv.rentDue || 0); }
+      appData.officePayments = appData.members.flatMap(m => (privateRaw[uidByMemberId[Number(m.id)]]?.officePayments || []).map(p => ({...p, memberId:Number(m.id)})));
       });
     } else {
       const m = appData.members.find(x => Number(x.id) === Number(memberId));
       if (m) { m.months = privateRaw.months || {}; m.rentDue = Number(privateRaw.rentDue || 0); }
+      appData.officePayments = Array.isArray(privateRaw.officePayments) ? privateRaw.officePayments.map(p => ({...p, memberId:Number(memberId)})) : [];
     }
     if (!appData.summary) throw new Error('সমিতির মোট হিসাব পাওয়া যায়নি; নিরাপত্তার জন্য প্রবেশ বন্ধ।');
     secureReady = true;
