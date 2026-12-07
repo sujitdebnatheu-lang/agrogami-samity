@@ -3,6 +3,7 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const rules = JSON.parse(read('database.rules.json'));
 const functions = read('functions/index.js');
+const resetFunction = functions.split('exports.resetMemberPassword')[1]?.split('// One-time, admin-only migration')[0] || '';
 const accounting = read('functions/accounting.js');
 const html = read('index.html');
 const readme = read('README-BN.txt');
@@ -21,6 +22,8 @@ const checks = [
   ['provisioner requires 27 distinct member IDs', functions.includes('oldMembers.length !== 27') && functions.includes('new Set(ids).size !== 27')],
   ['member01 cannot be recreated if missing', functions.includes('আগে থেকে থাকা member01 অ্যাকাউন্টটি পাওয়া যায়নি')],
   ['new accounts get random unique temporary passwords', functions.includes("randomBytes(24).toString('base64url')")],
+  ['member password reset is admin-only and repeatable', !!resetFunction && resetFunction.includes('requireAdmin(request)') && resetFunction.includes('auth.updateUser(uid, { password: temporaryPassword })')],
+  ['reset passwords are not persisted to Realtime Database', !!resetFunction && !resetFunction.includes('.set(') && !resetFunction.includes('.set (')],
   ['member01 UID is pinned', functions.includes('user.uid !== KNOWN_MEMBER01_UID') && functions.includes('uid !== KNOWN_MEMBER01_UID')],
   ['migration verifies mapped Auth emails', functions.includes('authUser.email !== expectedEmail')],
   ['migration backs up legacy data before writing v2', functions.indexOf('await backupRef.set') >= 0 && functions.indexOf('await backupRef.set') < functions.indexOf('await db.ref().update(updates)')],

@@ -96,6 +96,47 @@ exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: fals
   };
 });
 
+// Admin-only, repeatable password reset. Plaintext is returned only in this callable response
+// and is never written to Realtime Database or logs. Retrying issues a fresh password.
+exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
+  requireAdmin(request);
+  const loginId = request.data && request.data.loginId;
+  if (typeof loginId !== 'string' || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
+    throw new HttpsError('invalid-argument', 'সঠিক সদস্য লগইন আইডি দিন।');
+  }
+
+  const auth = getAuth();
+  const db = getDatabase();
+  const uidSnap = await db.ref(`${V2_PATH}/memberUidMap/${loginId}`).get();
+  const uid = uidSnap.val();
+  if (typeof uid !== 'string' || !uid.trim()) {
+    throw new HttpsError('failed-precondition', 'সদস্যের নিরাপদ UID ম্যাপ পাওয়া যায়নি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
+  }
+  if (loginId === 'member01' && uid !== KNOWN_MEMBER01_UID) {
+    throw new HttpsError('failed-precondition', 'member01-এর UID মেলেনি; পাসওয়ার্ড পরিবর্তন বন্ধ।');
+  }
+
+  const expectedEmail = `${loginId}@agrogami-shromik-samity.firebaseapp.com`;
+  let user;
+  try {
+    user = await auth.getUser(uid);
+  } catch (err) {
+    throw new HttpsError('failed-precondition', 'সদস্যের Authentication অ্যাকাউন্ট যাচাই করা যায়নি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
+  }
+  if (user.email !== expectedEmail) {
+    throw new HttpsError('failed-precondition', 'সদস্যের লগইন ইমেইল মেলেনি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
+  }
+
+  const temporaryPassword = randomBytes(24).toString('base64url');
+  await auth.updateUser(uid, { password: temporaryPassword });
+  return {
+    success: true,
+    loginId,
+    temporaryPassword,
+    note: 'নতুন অস্থায়ী পাসওয়ার্ডটি শুধু এই উত্তরে দেখানো হয়েছে। নিরাপদে সদস্যকে দিন; হারিয়ে গেলে আবার reset চালিয়ে নতুন পাসওয়ার্ড তৈরি করা যাবে।'
+  };
+});
+
 // One-time, admin-only migration. Requires all 27 Auth UIDs first.
 // It preserves an untouched copy of the legacy node before writing secure_v2.
 exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
