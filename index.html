@@ -731,6 +731,7 @@
       bankBalance: finance.bankBalance,
       treasurerCash: finance.treasurerCash,
       officeBills: finance.officeBills || [],
+      officeBillPayments: finance.officeBillPayments || [],
       vehicleLogs: finance.vehicleLogs || [],
       members: Object.entries(profiles).map(([id,p]) => ({ id:Number(id), ...p }))
     });
@@ -1106,6 +1107,8 @@
   };
 
 
+  function escapeOfficeText(value) { return String(value).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
   function getOfficeDueForMember(member) {
     const id = Number(member.id);
     const openingDue = Number(member.rentDue || 0);
@@ -1124,13 +1127,13 @@
     if (Array.from(select.options).some(o => o.value === prior)) select.value = prior;
     const billPaySelect=document.getElementById("officeBillPaymentMonth");
     const previousBillMonth=billPaySelect.value;
-    billPaySelect.innerHTML=appData.officeBills.map(b=>'<option value="' + String(b.month).replace(/["&<>]/g,"") + '">' + String(b.month) + '</option>').join("");
+    billPaySelect.innerHTML=appData.officeBills.map(b=>'<option value="' + escapeOfficeText(b.month) + '">' + escapeOfficeText(b.month) + '</option>').join("");
     if(Array.from(billPaySelect.options).some(o=>o.value===previousBillMonth)) billPaySelect.value=previousBillMonth;
     const totalBills = appData.officeBills.reduce((sum,b)=>sum+Number(b.total||0),0);
     const totalBillPaid=appData.officeBillPayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
     const totalCollected = appData.officePayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
     const totalDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
-    const list = appData.officeBills.map(b=>'<div>• '+String(b.month)+': ভাড়া ৳'+Number(b.rent||0).toLocaleString('en-IN')+
+    const list = appData.officeBills.map(b=>'<div>• '+escapeOfficeText(b.month)+': ভাড়া ৳'+Number(b.rent||0).toLocaleString('en-IN')+
       ', বিদ্যুৎ ৳'+Number(b.electricity||0).toLocaleString('en-IN')+', অন্যান্য ৳'+Number(b.other||0).toLocaleString('en-IN')+
       ' — মোট ৳'+Number(b.total||0).toLocaleString('en-IN')+' / '+Number(b.memberCount||0)+' জন</div>').join('');
     document.getElementById('officeLedgerSummary').innerHTML =
