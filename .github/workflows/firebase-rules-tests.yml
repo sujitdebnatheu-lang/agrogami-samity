@@ -22,6 +22,8 @@ jobs:
           node-version: 20
 
       - name: Check application JavaScript syntax
+      - name: Check Cloud Functions JavaScript syntax
+        run: node --check functions/index.js
         run: |
           python3 - <<'PY'
           from pathlib import Path
