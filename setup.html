@@ -42,7 +42,7 @@
   import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 
   const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
-  const ADMIN_EMAIL = 'admin@agrogami-shromik-samity.firebaseapp.com';
+  const ADMIN_EMAILS = ['sujitdebnath.eu@gmail.com', 'admin@agrogami-shromik-samity.firebaseapp.com'];
   const app = initializeApp({
     apiKey: 'AIzaSyCYwdrCWqs8Ww1tGZa_d_Fj2sUsHxagEUg',
     authDomain: 'agrogami-shromik-samity.firebaseapp.com',
@@ -80,7 +80,12 @@
     if (!password) return say('অ্যাডমিন পাসওয়ার্ড লিখুন।');
     const button = document.getElementById('loginButton'); button.disabled = true;
     try {
-      const credential = await signInWithEmailAndPassword(auth, ADMIN_EMAIL, password);
+      let credential = null, lastError = null;
+      for (const email of ADMIN_EMAILS) {
+        try { credential = await signInWithEmailAndPassword(auth, email, password); break; }
+        catch (error) { lastError = error; if (!['auth/invalid-credential','auth/user-not-found','auth/invalid-email'].includes(error.code)) throw error; }
+      }
+      if (!credential) throw lastError || new Error('অ্যাডমিন লগইন করা যায়নি।');
       if (credential.user.uid !== ADMIN_UID) { await signOut(auth); throw new Error('অ্যাডমিন UID মেলেনি।'); }
       document.getElementById('password').value = '';
     } catch (error) { say(friendly(error)); }
