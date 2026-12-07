@@ -37,7 +37,8 @@ async function signIn(email, password) {
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, returnSecureToken: true })
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+      signal: AbortSignal.timeout(30000)
     }
   );
   const body = await response.json();
@@ -52,13 +53,14 @@ async function callFunction(name, idToken, data = {}) {
       'content-type': 'application/json',
       ...(idToken ? { authorization: `Bearer ${idToken}` } : {})
     },
-    body: JSON.stringify({ data })
+    body: JSON.stringify({ data }),
+    signal: AbortSignal.timeout(60000)
   });
   const body = await response.json();
   return { response, body };
 }
 
-test('full Auth + RTDB migration flow works safely in local emulators', async () => {
+test('full Auth + RTDB migration flow works safely in local emulators', { timeout: 180000 }, async () => {
   const stamp = Date.now();
   const adminEmail = `emulator-admin-${stamp}@example.test`;
   const adminPassword = 'EmulatorAdmin!123';
