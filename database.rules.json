@@ -41,6 +41,16 @@
         "migration": {
           ".read": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'",
           ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
+        },
+        "paymentRequests": {
+          ".read": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1')",
+            "$requestId": {
+              ".write": "auth != null && (auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1' || (auth.uid === $uid && !data.exists() && newData.child('status').val() === 'pending' && newData.child('memberId').val() === root.child('agrogami_shromik_samity/secure_v2/userMap').child(auth.uid).child('memberId').val() && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 100000 && newData.child('method').isString() && newData.child('transactionId').isString() && newData.child('transactionId').val().length >= 3 && newData.child('transactionId').val().length <= 80 && newData.child('paymentDate').isString() && newData.child('submittedAt').isNumber()))",
+              ".validate": "newData.hasChildren(['memberId','memberName','amount','method','transactionId','paymentDate','status','submittedAt']) && newData.child('memberId').isNumber() && newData.child('memberName').isString() && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('method').isString() && newData.child('transactionId').isString() && newData.child('paymentDate').isString() && newData.child('status').isString() && newData.child('submittedAt').isNumber()"
+            }
+          }
         }
       }
     }
