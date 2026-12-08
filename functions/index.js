@@ -28,6 +28,16 @@ function number(value) {
   return Number.isFinite(n) ? n : 0;
 }
 
+// Realtime Database may return object keys in a different order than the uploaded JSON.
+// Compare canonical structures so an identical sanitized backup can be staged repeatedly.
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 // Admin-only staging for an uploaded, sanitized offline JSON backup.
 // The function refuses to overwrite any existing legacy source or secure-v2 data.
 exports.stageLegacyBackup = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
@@ -102,7 +112,7 @@ exports.stageLegacyBackup = onCall({ region: 'us-central1', enforceAppCheck: fal
   const v2Ref = db.ref(V2_PATH);
   const [legacySnap, v2Snap] = await Promise.all([legacyRef.get(), v2Ref.get()]);
   if (legacySnap.exists()) {
-    if (JSON.stringify(legacySnap.val()) !== JSON.stringify(backup)) {
+    if (stableJson(legacySnap.val()) !== stableJson(backup)) {
       throw new HttpsError('failed-precondition', 'Firebase-এ আগে থেকেই ভিন্ন পুরোনো হিসাব আছে; সেটি ওভাররাইট করা হয়নি।');
     }
     return { success: true, alreadyStaged: true, memberCount: 27, vehicleLogCount: backup.vehicleLogs.length, removedPasswordFields };
