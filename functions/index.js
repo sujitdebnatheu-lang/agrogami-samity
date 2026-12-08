@@ -101,14 +101,14 @@ exports.stageLegacyBackup = onCall({ region: 'us-central1', enforceAppCheck: fal
   const legacyRef = db.ref(LEGACY_PATH);
   const v2Ref = db.ref(V2_PATH);
   const [legacySnap, v2Snap] = await Promise.all([legacyRef.get(), v2Ref.get()]);
-  if (v2Snap.exists()) {
-    throw new HttpsError('failed-precondition', 'Secure v2-তে আগে থেকেই তথ্য আছে; নতুন ব্যাকআপ বসানো বন্ধ রাখা হয়েছে।');
-  }
   if (legacySnap.exists()) {
     if (JSON.stringify(legacySnap.val()) !== JSON.stringify(backup)) {
       throw new HttpsError('failed-precondition', 'Firebase-এ আগে থেকেই ভিন্ন পুরোনো হিসাব আছে; সেটি ওভাররাইট করা হয়নি।');
     }
     return { success: true, alreadyStaged: true, memberCount: 27, vehicleLogCount: backup.vehicleLogs.length, removedPasswordFields };
+  }
+  if (v2Snap.exists()) {
+    throw new HttpsError('failed-precondition', 'Secure v2-তে আগে থেকেই তথ্য আছে; নতুন ব্যাকআপ বসানো বন্ধ রাখা হয়েছে।');
   }
   await legacyRef.set(backup);
   return {
