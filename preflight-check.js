@@ -23,7 +23,7 @@ const checks = [
   ['privateData parent read is admin-only', secure?.privateData?.['.read'] === adminRule],
   ['member privateData read is own UID or admin', secure?.privateData?.$uid?.['.read']?.includes('auth.uid === $uid') && secure.privateData.$uid['.read'].includes(admin)],
   ['privateData writes are admin-only', secure?.privateData?.$uid?.['.write'] === adminRule],
-  ['shared data and summary require authentication', secure?.shared?.members?.['.read'] === 'auth != null' && secure.shared.finance['.read'] === 'auth != null' && secure.summary?.['.read'] === 'auth != null'],
+  ['shared profiles and summary require authentication; finance is admin-only', secure?.shared?.members?.['.read'] === 'auth != null' && secure.shared.finance['.read'] === adminRule && secure.summary?.['.read'] === 'auth != null'],
   ['member UID map is admin-only', secure?.memberUidMap?.['.read'] === adminRule && secure.memberUidMap['.write'] === adminRule],
   ['admin-only JSON staging validates 27 unique members', !!stageFunction && stageFunction.includes('requireAdmin(request)') && stageFunction.includes('validateLegacyMembers(backup.members)')],
   ['JSON staging removes plaintext member passwords', !!stageFunction && stageFunction.includes("delete member.password")],
