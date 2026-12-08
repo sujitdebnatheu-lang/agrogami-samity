@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>অগ্রগামী সমিতি — বিনামূল্যের নিরাপদ সেটআপ</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:16px;background:#f3f6fa;color:#17212b;font-family:system-ui,"Noto Sans Bengali",sans-serif}main{max-width:680px;margin:20px auto;background:white;border:1px solid #dbe2ea;border-radius:14px;padding:20px}h1{font-size:22px;margin:0 0 8px}p{line-height:1.6}.note{background:#eef6ff;padding:12px;border-radius:9px}.warn{background:#fff5df;padding:12px;border-radius:9px}label{display:block;font-weight:650;margin:12px 0 6px}input{width:100%;padding:11px;border:1px solid #aab7c4;border-radius:8px;font-size:16px}button{width:100%;padding:12px;margin:8px 0;border:0;border-radius:8px;background:#175caa;color:white;font-size:16px;font-weight:650}button:disabled{opacity:.5}button.secondary{background:#475569}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111c28;color:#e5edf5;padding:12px;border-radius:9px;min-height:60px;font-size:13px}[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#f3f6fa;color:#17212b;font-family:system-ui,"Noto Sans Bengali",sans-serif}main{max-width:680px;margin:20px auto;background:white;border:1px solid #dbe2ea;border-radius:14px;padding:20px}h1{font-size:22px;margin:0 0 8px}p{line-height:1.6}.note{background:#eef6ff;padding:12px;border-radius:9px}.warn{background:#fff5df;padding:12px;border-radius:9px}label{display:block;font-weight:650;margin:12px 0 6px}input{width:100%;padding:11px;border:1px solid #aab7c4;border-radius:8px;font-size:16px}button{width:100%;padding:12px;margin:8px 0;border:0;border-radius:8px;background:#175caa;color:white;font-size:16px;font-weight:650}button:disabled{opacity:.5}button.repair-action{background:#087443;border:3px solid #075c36;font-size:17px;min-height:58px;box-shadow:0 2px 6px #0002}button.secondary{background:#475569}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111c28;color:#e5edf5;padding:12px;border-radius:9px;min-height:60px;font-size:13px}[hidden]{display:none!important}
 </style></head><body><main>
 <h1>অগ্রগামী শ্রমিক সমিতি</h1>
 <p class="note"><b>বিনামূল্যের পদ্ধতি:</b> এখানে Cloud Functions বা বিলিং চালু করার প্রয়োজন নেই। Firebase Authentication ও Realtime Database-এর সাধারণ সংযোগ ব্যবহার হবে।</p>
@@ -14,7 +14,10 @@
 <label>ধাপ ১ — পরিষ্কার করা পুরোনো JSON ব্যাকআপ ফাইল</label><input id="backupFile" type="file" accept=".json,application/json">
 <button id="stageBtn">ব্যাকআপ যাচাই করে Firebase-এ রাখুন</button>
 <p class="note">এতে সদস্যের নাম, ২১ মাসের হিসাব, অফিস বকেয়া, গাড়ির হিসাব ও ব্যাংক ব্যালেন্স রাখা হবে। পুরোনো পাসওয়ার্ডের ঘর বাদ যাবে।</p>
-<button id="checkMapBtn" class="secondary">ধাপ ২-এর আগে সদস্য অ্যাকাউন্টের অগ্রগতি যাচাই করুন</button><button id="repairTwoBtn" class="secondary">member13 ও member23-এর UID ম্যাপ নিরাপদে ঠিক করুন</button><button id="provisionBtn">ধাপ ২ — member01 থেকে member27 অ্যাকাউন্ট প্রস্তুত করুন</button><button id="downloadPassBtn" class="secondary">অস্থায়ী পাসওয়ার্ডের তালিকা আবার ডাউনলোড</button>
+<button id="checkMapBtn" class="secondary">ধাপ ২-এর আগে সদস্য অ্যাকাউন্টের অগ্রগতি যাচাই করুন</button>
+<p class="note"><b>বিশেষ মেরামত:</b> যাচাইয়ে শুধু member13 ও member23-এর UID ম্যাপ না থাকলে নিচের সবুজ বাটনটি ব্যবহার করুন।</p>
+<button id="repairTwoBtn" class="repair-action">member13 ও member23-এর UID ম্যাপ নিরাপদে ঠিক করুন</button>
+<button id="provisionBtn">ধাপ ২ — member01 থেকে member27 অ্যাকাউন্ট প্রস্তুত করুন</button><button id="downloadPassBtn" class="secondary">অস্থায়ী পাসওয়ার্ডের তালিকা আবার ডাউনলোড</button>
 <button id="migrationBtn">ধাপ ৩ — ব্যাকআপসহ Secure v2-তে হিসাব স্থানান্তর</button>
 <button id="logoutBtn" class="secondary">লগআউট</button></section>
 <h3>ফলাফল</h3><pre id="out">প্রথমে অ্যাডমিন হিসেবে প্রবেশ করুন।</pre>
