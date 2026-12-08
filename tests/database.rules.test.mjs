@@ -6,7 +6,7 @@ import {
   assertSucceeds,
   assertFails
 } from '@firebase/rules-unit-testing';
-import { ref, get, set } from 'firebase/database';
+import { ref, get, set, update } from 'firebase/database';
 
 const PROJECT_ID = 'agrogami-shromik-samity-emulator';
 const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
@@ -81,4 +81,37 @@ test('unauthenticated users cannot read protected data', async () => {
   await assertFails(get(ref(db, `${ROOT}/shared/members`)));
   await assertFails(get(ref(db, `${ROOT}/summary`)));
   await assertFails(get(ref(db, `${ROOT}/privateData/${MEMBER01_UID}`)));
+});
+
+
+test('a member can create and read only their own chanda payment request', async () => {
+  const db = env.authenticatedContext(MEMBER01_UID).database();
+  const request = {
+    memberId: 1, memberName: 'সদস্য ১', amount: 500, method: 'বিকাশ',
+    transactionId: 'TXN-12345', paymentDate: '2026-12-08',
+    status: 'pending', submittedAt: Date.now()
+  };
+  await assertSucceeds(set(ref(db, `${ROOT}/paymentRequests/${MEMBER01_UID}/request-001`), request));
+  await assertSucceeds(get(ref(db, `${ROOT}/paymentRequests/${MEMBER01_UID}/request-001`)));
+  await assertFails(get(ref(db, `${ROOT}/paymentRequests`)));
+  await assertFails(get(ref(db, `${ROOT}/paymentRequests/${MEMBER02_UID}`)));
+});
+
+test('a member cannot create a request for another member or change an existing request', async () => {
+  const db = env.authenticatedContext(MEMBER01_UID).database();
+  const other = {
+    memberId: 2, memberName: 'সদস্য ২', amount: 500, method: 'বিকাশ',
+    transactionId: 'TXN-OTHER', paymentDate: '2026-12-08',
+    status: 'pending', submittedAt: Date.now()
+  };
+  await assertFails(set(ref(db, `${ROOT}/paymentRequests/${MEMBER02_UID}/forged`), other));
+  await assertFails(set(ref(db, `${ROOT}/paymentRequests/${MEMBER01_UID}/request-001`), {...other, memberId:1}));
+});
+
+test('only the admin can approve or reject a payment request', async () => {
+  const memberDb = env.authenticatedContext(MEMBER01_UID).database();
+  await assertFails(update(ref(memberDb, `${ROOT}/paymentRequests/${MEMBER01_UID}/request-001`), {status:'approved', receiptNo:'FAKE'}));
+  const adminDb = env.authenticatedContext(ADMIN_UID).database();
+  await assertSucceeds(get(ref(adminDb, `${ROOT}/paymentRequests`)));
+  await assertSucceeds(update(ref(adminDb, `${ROOT}/paymentRequests/${MEMBER01_UID}/request-001`), {status:'approved', receiptNo:'AGS-TEST'}));
 });
