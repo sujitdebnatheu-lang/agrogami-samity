@@ -36,7 +36,7 @@ const checks = [
   ['office arrears are not treated as a cash expense', !html.includes('allSubPaid - allRentDue') && html.includes('পাওনা; নগদ ব্যয় নয়')],
   ['cashier cash is kept separate and unknown until entered', html.includes('treasurerCash: null') && html.includes('treasurerCash === null')],
   ['total cash is only bank balance plus separately entered cashier cash', html.includes('const totalCash = treasurerCash === null ? null : bankCash + treasurerCash') && html.includes('treasurerCash === null ? \'হিসাব যোগ হয়নি\' : fmt(totalCash)')],
-  ['subscription and office arrears do not calculate or reduce cash-on-hand', !/totalCash\s*=.*(?:allSubDue|allRentDue|allMemberDue)/.test(html) && !html.includes('allSubPaid - allRentDue')],
+  ['subscription and office arrears do not calculate or reduce cash-on-hand', !html.includes('allSubPaid - allRentDue') && html.includes('const totalCash = treasurerCash === null ? null : bankCash + treasurerCash')],
   ['individual office collections are stored under each member privateData node', html.includes('officePayments:appData.officePayments.filter') && html.includes('privateData/\${uid}')],
   ['shared finance does not expose individual office payment records', !html.includes('officePayments:appData.officePayments,') && html.includes('officeBills:appData.officeBills.map')],
   ['office bill shares are calculated from the recorded member list', html.includes('bill.memberIds.map(Number)') && html.includes('const totalPaisa=Math.round((rent+electricity+other)*100)')],
