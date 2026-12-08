@@ -29,8 +29,12 @@
 
   <section id="actionsPanel" hidden>
     <p id="signedIn" class="muted">অ্যাডমিন যাচাই সম্পন্ন।</p>
-    <button id="provisionButton" type="button">ধাপ ১: ২৭টি সদস্য অ্যাকাউন্ট প্রস্তুত</button>
-    <button id="migrationButton" type="button" class="danger">ধাপ ২: পুরোনো হিসাব ব্যাকআপসহ স্থানান্তর</button>
+    <label for="backupFile">ধাপ ১: পরিষ্কার করা পুরোনো JSON ব্যাকআপ নির্বাচন করুন</label>
+    <input id="backupFile" type="file" accept=".json,application/json">
+    <button id="stageBackupButton" type="button">ব্যাকআপ নিরাপদে Firebase-এ প্রস্তুত করুন</button>
+    <p class="muted">এই ধাপে শুধু ব্যাকআপ রাখা হবে। পাসওয়ার্ডের ঘর বাদ যাবে; সদস্য অ্যাকাউন্ট তৈরি বা Secure v2-তে হিসাব স্থানান্তর হবে না।</p>
+    <button id="provisionButton" type="button">ধাপ ২: ২৭টি সদস্য অ্যাকাউন্ট প্রস্তুত</button>
+    <button id="migrationButton" type="button" class="danger">ধাপ ৩: পুরোনো হিসাব ব্যাকআপসহ Secure v2-তে স্থানান্তর</button>
     <hr>
     <h3>সদস্যের পাসওয়ার্ড রিসেট</h3>
     <label for="resetMemberId">সদস্য লগইন আইডি (যেমন member01)</label>
@@ -98,6 +102,22 @@
     finally { button.disabled = false; }
   });
 
+  document.getElementById('stageBackupButton').addEventListener('click', async () => {
+    if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) return say('অ্যাডমিন সেশন পাওয়া যায়নি।');
+    const fileInput = document.getElementById('backupFile');
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return say('আগে পরিষ্কার করা JSON ব্যাকআপ ফাইলটি নির্বাচন করুন।');
+    if (file.size > 900000) return say('ফাইলটি খুব বড়। ৯০০ কিলোবাইটের ছোট JSON ব্যাকআপ নির্বাচন করুন।');
+    const button = document.getElementById('stageBackupButton'); button.disabled = true;
+    try {
+      const backup = JSON.parse(await file.text());
+      say('ব্যাকআপের সদস্য, মাসিক হিসাব ও গাড়ির রেকর্ড যাচাই হচ্ছে…');
+      const result = await httpsCallable(functions, 'stageLegacyBackup')({ backup });
+      say({ ...result.data, nextStep: 'এবার ধাপ ২: সদস্য অ্যাকাউন্ট প্রস্তুত করুন।' });
+    } catch (error) { say(friendly(error)); }
+    finally { button.disabled = false; }
+  });
+
   provisionButton.addEventListener('click', async () => {
     if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) return say('অ্যাডমিন সেশন পাওয়া যায়নি।');
     if (!confirm('পুরোনো তালিকা যাচাই করে member01–member27 অ্যাকাউন্ট প্রস্তুত করবেন? আগে থাকা অ্যাকাউন্টের পাসওয়ার্ড বদলাবে না।')) return;
@@ -128,7 +148,7 @@
 
   migrationButton.addEventListener('click', async () => {
     if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) return say('অ্যাডমিন সেশন পাওয়া যায়নি।');
-    if (!confirm('শেষবার নিশ্চিত করুন: পুরোনো হিসাবের ব্যাকআপ তৈরি করে ২০ মাসের (৳১০,৪০০) হিসাব Secure v2-তে স্থানান্তর করবেন?')) return;
+    if (!confirm('শেষবার নিশ্চিত করুন: পুরোনো হিসাবের ব্যাকআপ তৈরি করে বাংলাদেশ সময় অনুযায়ী সম্পন্ন মাসের হিসাব Secure v2-তে স্থানান্তর করবেন?')) return;
     migrationButton.disabled = true;
     say('সদস্যদের UID যাচাই, ব্যাকআপ এবং হিসাব স্থানান্তর চলছে…');
     try {
