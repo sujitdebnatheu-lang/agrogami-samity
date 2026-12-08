@@ -82,6 +82,7 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
       name: `পরীক্ষা সদস্য ${id}`,
       role: id === 1 ? 'অ্যাডমিন' : 'সাধারণ সদস্য',
       phone: '',
+      password: `legacy-shared-secret-${id}`,
       months: { apr25: 200, [currentMonthKey]: 500, [nextMonthKey]: 500 },
       rentDue: id === 1 ? 25 : 0
     };
@@ -94,6 +95,11 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
     expectedPerMember: 1
   };
 
+  const safeLegacy = {
+    ...legacy,
+    members: members.map(({ password, ...member }) => member)
+  };
+
   // Create fixed emulator identities. Nothing here connects to production Firebase.
   await auth.createUser({ uid: ADMIN_UID, email: adminEmail, password: adminPassword });
   await auth.createUser({
@@ -102,10 +108,28 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
     password: existingPassword,
     emailVerified: true
   });
-  await db.ref(LEGACY_PATH).set(legacy);
 
   const adminToken = await signIn(adminEmail, adminPassword);
   const memberToken = await signIn(member01Email, existingPassword);
+
+  const stageDenied = await callFunction('stageLegacyBackup', memberToken, { backup: legacy });
+  assert.equal(stageDenied.response.ok, false, 'a normal member must not stage a backup');
+
+  const invalidBackup = {
+    ...legacy,
+    members: legacy.members.map((member, index) => index === 26 ? { ...member, id: 26 } : member)
+  };
+  const invalidStage = await callFunction('stageLegacyBackup', adminToken, { backup: invalidBackup });
+  assert.equal(invalidStage.response.ok, false, 'invalid member IDs must stop backup staging');
+  assert.equal((await db.ref(LEGACY_PATH).get()).exists(), false, 'invalid backup must not be written');
+
+  const stage = await callFunction('stageLegacyBackup', adminToken, { backup: legacy });
+  assert.equal(stage.response.ok, true, JSON.stringify(stage.body));
+  assert.equal(stage.body.result.success, true);
+  assert.equal(stage.body.result.memberCount, 27);
+  assert.equal(stage.body.result.removedPasswordFields, 27);
+  assert.deepEqual((await db.ref(LEGACY_PATH).get()).val(), safeLegacy);
+  assert.equal(JSON.stringify((await db.ref(LEGACY_PATH).get()).val()).includes('legacy-shared-secret'), false);
 
   const denied = await callFunction('provisionMembers', memberToken);
   assert.equal(denied.response.ok, false, 'a normal member must not provision accounts');
@@ -121,6 +145,14 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(new Set(created.map(item => item.temporaryPassword)).size, 26, 'every new account gets a distinct password');
   assert.ok(created.every(item => typeof item.temporaryPassword === 'string' && item.temporaryPassword.length >= 32));
   assert.ok(provisionResult.results.find(item => item.loginId === 'member01').status === 'existing_account_preserved');
+
+  const repeatStage = await callFunction('stageLegacyBackup', adminToken, { backup: legacy });
+  assert.equal(repeatStage.response.ok, true, 'identical backup staging should be safely repeatable');
+  assert.equal(repeatStage.body.result.alreadyStaged, true);
+  const conflictingBackup = { ...legacy, bankBalance: legacy.bankBalance + 1 };
+  const conflictingStage = await callFunction('stageLegacyBackup', adminToken, { backup: conflictingBackup });
+  assert.equal(conflictingStage.response.ok, false, 'a different backup must never overwrite the staged source');
+  assert.deepEqual((await db.ref(LEGACY_PATH).get()).val(), safeLegacy);
 
   const uidMap = (await db.ref(`${V2_PATH}/memberUidMap`).get()).val();
   const userMap = (await db.ref(`${V2_PATH}/userMap`).get()).val();
@@ -185,8 +217,9 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(migration.body.result.legacySourcePreserved, true);
 
   const backup = (await db.ref(`${ROOT}/migration_backups/live_data_v1_before_secure_v2/data`).get()).val();
-  assert.deepEqual(backup, legacy, 'backup must preserve the complete original legacy object');
-  assert.deepEqual((await db.ref(LEGACY_PATH).get()).val(), legacy, 'migration must not delete or rewrite legacy data');
+  assert.deepEqual(backup, safeLegacy, 'migration backup must preserve the staged sanitized source');
+  assert.deepEqual((await db.ref(LEGACY_PATH).get()).val(), safeLegacy, 'migration must not delete or rewrite staged legacy data');
+  assert.equal(JSON.stringify(backup).includes('legacy-shared-secret'), false, 'plaintext legacy passwords must not be backed up');
 
   const sharedMembers = (await db.ref(`${V2_PATH}/shared/members`).get()).val();
   const finance = (await db.ref(`${V2_PATH}/shared/finance`).get()).val();

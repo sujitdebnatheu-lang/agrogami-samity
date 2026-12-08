@@ -48,21 +48,30 @@
 - চলতি/ভবিষ্যৎ মাসের legacy entry secure_v2-এর সম্পন্ন চাঁদার হিসাবে নেওয়া হয় না; সেগুলো অপরিবর্তিত legacy backup-এ থাকে।
 
 স্থানান্তরের নিরাপদ ক্রম
-1. প্রথমে live_data_v1-এর ২৭ সদস্য, প্রতিটি মাসের টাকা, ভাড়া বকেয়া, গাড়ির আয়-ব্যয় ও ব্যাংক ব্যালেন্স আলাদাভাবে মিলিয়ে নিতে হবে।
-2. Firebase Authentication-এ member01–member27-এর প্রকৃত UID ও email মিলিয়ে দেখতে হবে।
+1. অ্যাডমিন setup পৃষ্ঠায় প্রবেশ করে পরিষ্কার করা JSON ব্যাকআপ নির্বাচন করে stageLegacyBackup চালাবেন। এই ধাপ সদস্যের পাসওয়ার্ড ক্ষেত্র বাদ দেয় এবং live_data_v1 আগে থেকে ভিন্ন থাকলে ওভাররাইট করে না।
+2. Firebase Authentication-এ member01–member27-এর প্রকৃত UID ও email যাচাই করতে হবে।
 3. Provisioning-এর আগে অ্যাডমিনকে নিশ্চিত করতে হবে যে callable response নিরাপদে গ্রহণ ও সংরক্ষণ করতে পারবেন।
 4. সব ২৭টি UID mapping সম্পূর্ণ ও সঠিক হওয়ার পরেই migrateLegacyData চালানো যাবে।
-5. Migration backup তৈরি করে এবং backup-এর সঙ্গে live legacy data মিলে কি না যাচাই করে।
+5. Migration backup তৈরি করে এবং backup-এর সঙ্গে staged legacy data মিলে কি না যাচাই করে; staged source মুছে ফেলে না।
 6. Migration-এর পর ২৭ সদস্যের profile, privateData, paid total, due total, rent due এবং vehicle হিসাব পুরোনো হিসাবের সঙ্গে হাতে মিলিয়ে দেখতে হবে।
 7. এই সব যাচাই সফল না হওয়া পর্যন্ত Realtime Database Rules প্রকাশ, Cloud Functions deploy বা নতুন ওয়েব অ্যাপ চালু করা যাবে না।
 
 পরীক্ষা চালানো
 Node.js 20 বা পরবর্তী সংস্করণে:
   node --check functions/index.js
-  node --test tests/accounting.test.cjs
+  node --test tests/accounting.test.cjs tests/office-ledger.test.cjs
   node preflight-check.js
 
 Database Rules Emulator পরীক্ষা GitHub Actions workflow-তে চালানো হয়:
   .github/workflows/firebase-rules-tests.yml
 
 Preflight হলো স্থির কোড পরীক্ষা; এটি Firebase Emulator-এর বিকল্প নয়। Emulator পরীক্ষাও বাস্তব Firebase data migration-এর বিকল্প নয়।
+
+
+অফিস ভাড়া ও বিদ্যুৎ বিলের পৃথক হিসাব
+- মাস শেষে প্রকৃত অফিস ভাড়া, বিদ্যুৎ বিল এবং প্রয়োজনে অন্যান্য অফিস খরচ লিখতে হবে।
+- ঐ মাসে যাদের ওপর খরচ ভাগ প্রযোজ্য, তাদের সংখ্যা দিয়ে প্রকৃত মোট বিল ভাগ হবে। ভাগের পয়সার অবশিষ্টও সংরক্ষিত থাকবে।
+- অফিস খরচের বরাদ্দ মাসভিত্তিক এবং চাঁদা থেকে আলাদা থাকবে। সদস্যের অফিস খরচ বকেয়া = প্রারম্ভিক বকেয়া + মাসভিত্তিক বরাদ্দ - বাস্তবে আদায়।
+- সদস্যের অফিস খরচ বকেয়া পাওনা; এটি নিজে নগদ খরচ নয়। বিল পরিশোধ হলে প্রকৃত ব্যয় একবার, সদস্যের কাছ থেকে আদায় হলে প্রকৃত জমা একবার লিখতে হবে।
+- ব্যাংক ব্যালেন্স এবং কোষাধ্যক্ষের হাতে থাকা নগদ আলাদা। ক্যাশের অঙ্ক না থাকলে অ্যাপ অনুমান করে মোট নগদ দেখাবে না; পরে খাতা দেখে প্রকৃত অঙ্ক বসানো যাবে।
+- office-ledger.js ও তার পরীক্ষা হলো হিসাবের ভিত্তি; মাসিক বিল/আদায় প্রবেশের পূর্ণ UI এবং migration validation সম্পন্ন না হওয়া পর্যন্ত এটি Firebase-এ ব্যবহার বা Deploy করা যাবে না।

@@ -28,6 +28,109 @@ function number(value) {
   return Number.isFinite(n) ? n : 0;
 }
 
+// Realtime Database may return object keys in a different order than the uploaded JSON.
+// Compare canonical structures so an identical sanitized backup can be staged repeatedly.
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+// Admin-only staging for an uploaded, sanitized offline JSON backup.
+// The function refuses to overwrite any existing legacy source or secure-v2 data.
+exports.stageLegacyBackup = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
+  requireAdmin(request);
+  const source = request.data && request.data.backup;
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    throw new HttpsError('invalid-argument', 'সঠিক JSON ব্যাকআপ ফাইল নির্বাচন করুন।');
+  }
+  let backup;
+  try { backup = JSON.parse(JSON.stringify(source)); }
+  catch (_) { throw new HttpsError('invalid-argument', 'JSON ব্যাকআপ পড়া যায়নি।'); }
+
+  if (!Array.isArray(backup.members)) {
+    throw new HttpsError('failed-precondition', 'ব্যাকআপে সদস্য তালিকা পাওয়া যায়নি।');
+  }
+  try { validateLegacyMembers(backup.members); }
+  catch (_) { throw new HttpsError('failed-precondition', 'ব্যাকআপে ১–২৭ পর্যন্ত ২৭টি আলাদা সদস্য নম্বর থাকতে হবে।'); }
+
+  let removedPasswordFields = 0;
+  for (const member of backup.members) {
+    if (!member || typeof member !== 'object' || Array.isArray(member)) {
+      throw new HttpsError('failed-precondition', 'সদস্যের রেকর্ডের গঠন সঠিক নয়।');
+    }
+    if (Object.prototype.hasOwnProperty.call(member, 'password')) {
+      delete member.password;
+      removedPasswordFields += 1;
+    }
+    const rentDue = Number(member.rentDue ?? 0);
+    if (!Number.isFinite(rentDue) || rentDue < 0) {
+      throw new HttpsError('failed-precondition', `সদস্য ${member.id}-এর পুরোনো অফিস বকেয়ার অঙ্ক সঠিক নয়।`);
+    }
+    if (member.months != null && (typeof member.months !== 'object' || Array.isArray(member.months))) {
+      throw new HttpsError('failed-precondition', `সদস্য ${member.id}-এর মাসভিত্তিক হিসাবের গঠন সঠিক নয়।`);
+    }
+    for (const [key, value] of Object.entries(member.months || {})) {
+      const index = monthIndexFromKey(key);
+      const amount = Number(value);
+      if (index === null || index < FIRST_MONTH_INDEX || !Number.isFinite(amount) || amount < 0) {
+        throw new HttpsError('failed-precondition', `সদস্য ${member.id}-এর ${key} মাসের তথ্য সঠিক নয়।`);
+      }
+    }
+  }
+
+  for (const field of ['vehicleCost', 'bankBalance']) {
+    const value = Number(backup[field]);
+    if (!Number.isFinite(value) || value < 0) {
+      throw new HttpsError('failed-precondition', `ব্যাকআপের ${field} অঙ্ক সঠিক নয়।`);
+    }
+    backup[field] = value;
+  }
+  if (!Array.isArray(backup.vehicleLogs)) {
+    throw new HttpsError('failed-precondition', 'গাড়ির আয়-ব্যয়ের তালিকা সঠিক নয়।');
+  }
+  for (const [index, log] of backup.vehicleLogs.entries()) {
+    if (!log || typeof log !== 'object' || Array.isArray(log)) {
+      throw new HttpsError('failed-precondition', `গাড়ির রেকর্ড ${index + 1} সঠিক নয়।`);
+    }
+    for (const field of ['income', 'expense']) {
+      const value = Number(log[field] ?? 0);
+      if (!Number.isFinite(value) || value < 0) {
+        throw new HttpsError('failed-precondition', `গাড়ির রেকর্ড ${index + 1}-এর ${field} অঙ্ক সঠিক নয়।`);
+      }
+      log[field] = value;
+    }
+    if (log.entries != null && (!Number.isInteger(Number(log.entries)) || Number(log.entries) < 0)) {
+      throw new HttpsError('failed-precondition', `গাড়ির রেকর্ড ${index + 1}-এর এন্ট্রি সংখ্যা সঠিক নয়।`);
+    }
+  }
+
+  const db = getDatabase();
+  const legacyRef = db.ref(LEGACY_PATH);
+  const v2Ref = db.ref(V2_PATH);
+  const [legacySnap, v2Snap] = await Promise.all([legacyRef.get(), v2Ref.get()]);
+  if (legacySnap.exists()) {
+    if (stableJson(legacySnap.val()) !== stableJson(backup)) {
+      throw new HttpsError('failed-precondition', 'Firebase-এ আগে থেকেই ভিন্ন পুরোনো হিসাব আছে; সেটি ওভাররাইট করা হয়নি।');
+    }
+    return { success: true, alreadyStaged: true, memberCount: 27, vehicleLogCount: backup.vehicleLogs.length, removedPasswordFields };
+  }
+  if (v2Snap.exists()) {
+    throw new HttpsError('failed-precondition', 'Secure v2-তে আগে থেকেই তথ্য আছে; নতুন ব্যাকআপ বসানো বন্ধ রাখা হয়েছে।');
+  }
+  await legacyRef.set(backup);
+  return {
+    success: true,
+    alreadyStaged: false,
+    memberCount: 27,
+    vehicleLogCount: backup.vehicleLogs.length,
+    removedPasswordFields,
+    note: 'ব্যাকআপটি পুরোনো ডেটা নোডে রাখা হয়েছে; কোনো সদস্য অ্যাকাউন্ট বা Secure v2 হিসাব এখনো তৈরি হয়নি।'
+  };
+});
+
 // Creates missing accounts only. Existing users' passwords are NEVER changed.
 exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
   requireAdmin(request);

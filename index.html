@@ -339,12 +339,17 @@
       <div class="card">
         <h3 style="margin-top:0;color:var(--primary)">🏦 নগদ তহবিল বিভাজন (ব্যাংক ও কোষাধ্যক্ষ)</h3>
         <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px">
-          মোট হাতে থাকা নগদ তহবিল থেকে ব্যাংক অ্যাকাউন্টের জমা বাদ দিলে কোষাধ্যক্ষের কাছে থাকা নগদ টাকা স্বয়ংক্রিয়ভাবে হিসাব হয়।
+          ব্যাংক ও কোষাধ্যক্ষের হাতে থাকা নগদ আলাদা করে প্রকৃত হিসাব অনুযায়ী লিখুন। অজানা অঙ্ক অ্যাপ অনুমান করবে না।
         </p>
         <div class="input-row">
           <label for="bankInput"><strong>ব্যাংক অ্যাকাউন্টে জমা (৳):</strong></label>
           <input type="number" id="bankInput" />
           <button class="btn-primary admin-only hidden" onclick="updateBankBalance()">আপডেট করুন</button>
+        </div>
+        <div class="input-row">
+          <label for="treasurerCashInput"><strong>কোষাধ্যক্ষের হাতে প্রকৃত নগদ (৳):</strong></label>
+          <input type="number" id="treasurerCashInput" min="0" />
+          <button class="btn-primary admin-only hidden" onclick="updateTreasurerCash()">ক্যাশ আপডেট</button>
         </div>
         <div style="margin-top:14px;padding:12px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px">
@@ -360,6 +365,31 @@
             <strong id="dashTreasurerCash" style="color:var(--primary);font-size:1.1rem">৳0</strong>
           </div>
         </div>
+      </div>
+
+      <div class="card admin-only hidden" id="officeLedgerCard">
+        <h3 style="margin-top:0;color:var(--primary)">🏢 অফিস ভাড়া ও বিদ্যুৎ বিলের পৃথক হিসাব</h3>
+        <p style="font-size:0.88rem;color:var(--muted)">মাস শেষে প্রকৃত বিল লিখুন। অ্যাপ সদস্যসংখ্যা দিয়ে ভাগ করবে। এটি চাঁদার হিসাব থেকে আলাদা।</p>
+        <div class="input-row"><label for="officeBillMonth">মাস/বছর:</label><input id="officeBillMonth" type="text" placeholder="যেমন: জানুয়ারি ২০২৭" /></div>
+        <div class="input-row"><label for="officeRentInput">অফিস ভাড়া (৳):</label><input id="officeRentInput" type="number" min="0" step="0.01" value="0" /></div>
+        <div class="input-row"><label for="officeElectricityInput">বিদ্যুৎ বিল (৳):</label><input id="officeElectricityInput" type="number" min="0" step="0.01" value="0" /></div>
+        <div class="input-row"><label for="officeOtherInput">অন্যান্য অফিস খরচ (৳):</label><input id="officeOtherInput" type="number" min="0" step="0.01" value="0" /></div>
+        <button class="btn-primary" onclick="addOfficeBill()">মাসের বিল যোগ করুন</button>
+        <hr style="margin:16px 0;border:0;border-top:1px solid var(--border)" />
+        <h4>সদস্যের কাছ থেকে অফিস খরচ আদায়</h4>
+        <div class="input-row"><label for="officePaymentMember">সদস্য:</label><select id="officePaymentMember"></select></div>
+        <div class="input-row"><label for="officePaymentAmount">আদায়ের টাকা (৳):</label><input id="officePaymentAmount" type="number" min="0.01" step="0.01" /></div>
+        <div class="input-row"><label for="officePaymentDate">আদায়ের তারিখ:</label><input id="officePaymentDate" type="date" /></div>
+        <button class="btn-primary" onclick="addOfficePayment()">অফিস খরচ আদায় জমা করুন</button>
+        <hr style="margin:16px 0;border:0;border-top:1px solid var(--border)" />
+        <h4>বাস্তবে অফিস বিল পরিশোধের রেকর্ড</h4>
+        <div class="input-row"><label for="officeBillPaymentMonth">কোন মাসের বিল:</label><select id="officeBillPaymentMonth"></select></div>
+        <div class="input-row"><label for="officeBillPaymentAmount">পরিশোধিত টাকা (৳):</label><input id="officeBillPaymentAmount" type="number" min="0.01" step="0.01" /></div>
+        <div class="input-row"><label for="officeBillPaymentDate">পরিশোধের তারিখ:</label><input id="officeBillPaymentDate" type="date" /></div>
+        <div class="input-row"><label for="officeBillPaymentSource">কোন হিসাব থেকে:</label><select id="officeBillPaymentSource"><option value="cash">কোষাধ্যক্ষের নগদ</option><option value="bank">ব্যাংক</option></select></div>
+        <button class="btn-primary" onclick="addOfficeBillPayment()">বিল পরিশোধ রেকর্ড করুন</button>
+        <p style="font-size:0.82rem;color:var(--muted)">এই রেকর্ড হিসাবের জন্য। ব্যাংক ও ক্যাশের বর্তমান স্থিতি আলাদা ঘরে প্রকৃত অঙ্ক অনুযায়ী আপডেট করবেন; এখানে রেকর্ড করলে স্থিতি নিজে থেকে বদলাবে না।</p>
+        <div id="officeLedgerSummary" style="margin-top:14px;font-size:0.9rem;line-height:1.7"></div>
       </div>
 
       <div class="card">
@@ -497,7 +527,7 @@
       <div id="monthlyInputsContainer" class="months-grid"></div>
     </div>
     <div class="form-group">
-      <label>অফিস ভাড়া বকেয়া (৳) — <span id="modalRentInfo" style="font-weight:normal;color:var(--muted)"></span></label>
+      <label>পুরোনো/প্রারম্ভিক অফিস ভাড়া বকেয়া (৳) — <span id="modalRentInfo" style="font-weight:normal;color:var(--muted)"></span></label>
       <input type="number" id="directRentDue" min="0" />
     </div>
     <div class="modal-actions">
@@ -614,6 +644,10 @@
     expectedPerMember: EXPECTED_PER_MEMBER,
     vehicleCost: 0,
     bankBalance: 0,
+    treasurerCash: null,
+    officeBills: [],
+    officePayments: [],
+    officeBillPayments: [],
     members: [],
     vehicleLogs: [],
     summary: null
@@ -631,6 +665,10 @@
       expectedPerMember: EXPECTED_PER_MEMBER,
       vehicleCost: Number(raw.vehicleCost ?? base.vehicleCost),
       bankBalance: Number(raw.bankBalance ?? base.bankBalance),
+      treasurerCash: raw.treasurerCash == null ? null : Number(raw.treasurerCash),
+      officeBills: Array.isArray(raw.officeBills) ? raw.officeBills : [],
+      officePayments: Array.isArray(raw.officePayments) ? raw.officePayments : [],
+      officeBillPayments: Array.isArray(raw.officeBillPayments) ? raw.officeBillPayments : [],
       members,
       vehicleLogs: Array.isArray(raw.vehicleLogs) ? raw.vehicleLogs : base.vehicleLogs,
       summary: raw.summary || null
@@ -692,6 +730,9 @@
       expectedPerMember: EXPECTED_PER_MEMBER,
       vehicleCost: finance.vehicleCost,
       bankBalance: finance.bankBalance,
+      treasurerCash: finance.treasurerCash,
+      officeBills: finance.officeBills || [],
+      officeBillPayments: finance.officeBillPayments || [],
       vehicleLogs: finance.vehicleLogs || [],
       members: Object.entries(profiles).map(([id,p]) => ({ id:Number(id), ...p }))
     });
@@ -713,9 +754,11 @@
         const m = appData.members.find(x => Number(x.id) === id);
         if (m) { m.months = priv.months || {}; m.rentDue = Number(priv.rentDue || 0); }
       });
+      appData.officePayments = appData.members.flatMap(m => (privateRaw[uidByMemberId[Number(m.id)]]?.officePayments || []).map(p => ({...p, memberId:Number(m.id)})));
     } else {
       const m = appData.members.find(x => Number(x.id) === Number(memberId));
       if (m) { m.months = privateRaw.months || {}; m.rentDue = Number(privateRaw.rentDue || 0); }
+      appData.officePayments = Array.isArray(privateRaw.officePayments) ? privateRaw.officePayments.map(p => ({...p, memberId:Number(memberId)})) : [];
     }
     if (!appData.summary) throw new Error('সমিতির মোট হিসাব পাওয়া যায়নি; নিরাপত্তার জন্য প্রবেশ বন্ধ।');
     secureReady = true;
@@ -742,18 +785,21 @@
     watch('shared/finance', val => {
       const f = val || {}; appData.expectedPerMember=EXPECTED_PER_MEMBER;
       appData.vehicleCost=Number(f.vehicleCost||0); appData.bankBalance=Number(f.bankBalance||0);
-      appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[]; renderAll();
+      appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[];
+      appData.treasurerCash=f.treasurerCash==null?null:Number(f.treasurerCash);
+      appData.officeBills=Array.isArray(f.officeBills)?f.officeBills:[];
+      appData.officeBillPayments=Array.isArray(f.officeBillPayments)?f.officeBillPayments:[]; renderAll();
     });
     watch('summary', val => { if (val) appData.summary=val; renderAll(); });
     if (role === 'admin') {
       watch('privateData', val => {
         const all=val||{}; appData.members.forEach(m=>{ const uid=uidByMemberId[Number(m.id)]; const p=uid?all[uid]:null;
-          m.months=p?.months||{}; m.rentDue=Number(p?.rentDue||0); }); renderAll();
+          m.months=p?.months||{}; m.rentDue=Number(p?.rentDue||0); }); appData.officePayments=appData.members.flatMap(m=>(all[uidByMemberId[Number(m.id)]]?.officePayments||[]).map(p=>({...p,memberId:Number(m.id)}))); renderAll();
       });
     } else {
       watch(`privateData/${user.uid}`, val => {
         const m=appData.members.find(x=>Number(x.id)===Number(memberId));
-        if(m){m.months=val?.months||{};m.rentDue=Number(val?.rentDue||0);} renderAll();
+        if(m){m.months=val?.months||{};m.rentDue=Number(val?.rentDue||0);appData.officePayments=Array.isArray(val?.officePayments)?val.officePayments.map(p=>({...p,memberId:Number(memberId)})):[];} renderAll();
       });
     }
   }
@@ -763,7 +809,8 @@
     const members = {};
     appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
     const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
-      bankBalance:appData.bankBalance, vehicleLogs:appData.vehicleLogs };
+      bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
+      officeBills:appData.officeBills.map(b=>({month:b.month,rent:b.rent,electricity:b.electricity,other:b.other,total:b.total,memberCount:b.memberCount,memberIds:b.memberIds})), officeBillPayments:appData.officeBillPayments, vehicleLogs:appData.vehicleLogs };
     const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
     if (missingUid) return alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
     const summary = buildAggregateSummary();
@@ -772,7 +819,7 @@
       const uid=uidByMemberId[Number(m.id)];
       if (!uid) throw new Error(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি।`);
       updates[`${ROOT_PATH}/privateData/${uid}`] = { memberId:Number(m.id), loginId:`member${String(m.id).padStart(2,'0')}`,
-        months:m.months||{}, rentDue:Number(m.rentDue||0) };
+        months:m.months||{}, rentDue:Number(m.rentDue||0), officePayments:appData.officePayments.filter(p=>Number(p.memberId)===Number(m.id)) };
     });
     try { await update(ref(db), updates); appData.summary=summary; renderAll(); alert('সকল পরিবর্তন নিরাপদভাবে সংরক্ষিত হয়েছে।'); return true; }
     catch(e) { console.error(e); alert('সংরক্ষণ হয়নি: '+(e.message||'Firebase error')); return false; }
@@ -780,11 +827,13 @@
 
   function buildAggregateSummary() {
     let totalPaid=0,totalSubscriptionDue=0,totalRentDue=0;
-    appData.members.forEach(m=>{const paid=getMemberPaid(m);totalPaid+=paid;totalSubscriptionDue+=Math.max(0,appData.expectedPerMember-paid);totalRentDue+=Number(m.rentDue||0);});
+    appData.members.forEach(m=>{const paid=getMemberPaid(m);totalPaid+=paid;totalSubscriptionDue+=Math.max(0,appData.expectedPerMember-paid);totalRentDue+=getOfficeDueForMember(m);});
     const totalVehicleIncome=appData.vehicleLogs.reduce((s,v)=>s+Number(v.income||0),0);
     const totalVehicleExpense=appData.vehicleLogs.reduce((s,v)=>s+Number(v.expense||0),0);
+    const totalOfficeCollected=appData.officePayments.reduce((s,p)=>s+Number(p.amount||0),0);
+    const totalOfficeBillPaid=appData.officeBillPayments.reduce((s,p)=>s+Number(p.amount||0),0);
     return {memberCount:appData.members.length,totalPaid,totalSubscriptionDue,totalRentDue,totalDue:totalSubscriptionDue+totalRentDue,
-      totalVehicleIncome,totalVehicleExpense,totalVehicleNet:totalVehicleIncome-totalVehicleExpense,expectedPerMember:appData.expectedPerMember};
+      totalVehicleIncome,totalVehicleExpense,totalVehicleNet:totalVehicleIncome-totalVehicleExpense,totalOfficeCollected,totalOfficeBillPaid,expectedPerMember:appData.expectedPerMember};
   }
 
   function getMemberPaid(member) {
@@ -913,6 +962,7 @@
     });
 
     renderDashboard();
+    renderOfficeLedger();
     renderMembers();
     renderVehicle();
   }
@@ -962,20 +1012,22 @@
     const allSubPaid = Number(aggregate.totalPaid||0);
     const allExpected = Number(aggregate.memberCount||appData.members.length) * appData.expectedPerMember;
     const allSubDue = Math.max(0, allExpected - allSubPaid);
-    const allRentDue = Number(aggregate.totalRentDue||0);
+    const allRentDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
+    const officeCollected = Number(aggregate.totalOfficeCollected || 0);
+    const officeBillPaid = Number(aggregate.totalOfficeBillPaid || 0);
     const allMemberDue = allSubDue + allRentDue;
 
-    const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
     const bankCash = Number(appData.bankBalance || 0);
-    const treasurerCash = cashInHand - bankCash;
-    const totalAssets = cashInHand + appData.vehicleCost;
+    const treasurerCash = appData.treasurerCash;
+    const totalCash = treasurerCash === null ? null : bankCash + treasurerCash;
+    const totalAssets = totalCash === null ? null : totalCash + appData.vehicleCost;
     const recoveryPct = ((vNetProfit / appData.vehicleCost) * 100).toFixed(1);
 
     if (isMember) {
       const me = appData.members.find(m => Number(m.id) === Number(session.memberId));
       const myPaid = getMemberPaid(me);
       const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
-      const myRentDue = Number(me?.rentDue || 0);
+      const myRentDue = me ? getOfficeDueForMember(me) : 0;
       myBanner.classList.remove('hidden');
       myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(myRentDue)} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
     } else {
@@ -1000,32 +1052,36 @@
       </div>
       <div class="card">
         <div class="kpi-label">বর্তমান হাতে নগদ তহবিল</div>
-        <div class="kpi-value text-success">${fmt(cashInHand)}</div>
-        <div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${fmt(treasurerCash)}</div>
+        <div class="kpi-value text-success">${treasurerCash === null ? 'হিসাব যোগ হয়নি' : fmt(totalCash)}</div>
+        <div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${treasurerCash === null ? 'অজানা' : fmt(treasurerCash)}</div>
       </div>
     `;
 
     document.getElementById('bankInput').value = bankCash;
     document.getElementById('bankInput').disabled = session.role !== 'admin';
-    document.getElementById('dashTotalCash').textContent = fmt(cashInHand);
+    document.getElementById('treasurerCashInput').value = treasurerCash === null ? '' : treasurerCash;
+    document.getElementById('treasurerCashInput').disabled = session.role !== 'admin';
+    document.getElementById('dashTotalCash').textContent = totalCash === null ? 'হিসাব যোগ হয়নি' : fmt(totalCash);
     document.getElementById('dashBankCash').textContent = fmt(bankCash);
-    document.getElementById('dashTreasurerCash').textContent = fmt(treasurerCash);
+    document.getElementById('dashTreasurerCash').textContent = treasurerCash === null ? 'অজানা' : fmt(treasurerCash);
 
     document.getElementById('assetSummary').innerHTML = `
       <div>• <strong>সমিতি:</strong> অগ্রগামী শ্রমিক সমিতি (Osmani Nagar, Sylhet)</div>
-      <div>• <strong>নগদ স্থিতি (Cash in Hand):</strong> ${fmt(cashInHand)}</div>
+      <div>• <strong>ব্যাংক:</strong> ${fmt(bankCash)} | <strong>কোষাধ্যক্ষের নগদ:</strong> ${treasurerCash === null ? 'অজানা' : fmt(treasurerCash)}</div>
       <div>• <strong>স্থায়ী সম্পদ (পিক-আপ গাড়ি ক্রয়মূল্য):</strong> ${fmt(appData.vehicleCost)}</div>
-      <div>• <strong>সমিতির সর্বমোট নীট সম্পদ:</strong> <span style="color:var(--primary);font-weight:700">${fmt(totalAssets)}</span></div>
-      <div>• <strong>সকল বকেয়া (${fmt(allMemberDue)}) আদায় হলে মোট সম্পদ:</strong> <span class="text-success" style="font-weight:700">${fmt(totalAssets + allMemberDue)}</span></div>
+      <div>• <strong>নগদ ও ব্যাংকসহ মোট স্থিতি:</strong> <span style="color:var(--primary);font-weight:700">${totalAssets === null ? 'ক্যাশের অঙ্ক যোগ হয়নি' : fmt(totalAssets)}</span></div>
+      <div>• <strong>সদস্যদের মোট বকেয়া (পাওনা):</strong> <span class="text-success" style="font-weight:700">${fmt(allMemberDue)}</span></div>
       <div>• <strong>গাড়ির মূলধন পুনরুদ্ধার হার:</strong> ${recoveryPct}% (বাকি: ${fmt(Math.max(0, appData.vehicleCost - vNetProfit))})</div>
     `;
 
     const statementRows = [
       { title: "১. সদস্য চাঁদা তহবিল (আদায়কৃত চাঁদা)", inc: fmt(allSubPaid), exp: "৳0", net: fmt(allSubPaid), netClass: "text-success", due: fmt(allSubDue), dueClass: "text-danger", highlight: false },
-      { title: "২. বাদ: সদস্যদের বকেয়া অফিস ভাড়া পরিশোধ", inc: "৳0", exp: fmt(allRentDue), net: `-${fmt(allRentDue)}`, netClass: "text-danger", due: fmt(allRentDue), dueClass: "text-warning", highlight: false },
-      { title: "৩. বাদ: গাড়ি ক্রয় বাবদ মূলধন ব্যয়", inc: "৳0", exp: fmt(appData.vehicleCost), net: `-${fmt(appData.vehicleCost)}`, netClass: "text-danger", due: "৳0", dueClass: "", highlight: false },
-      { title: "৪. যোগ: গাড়ি পরিচালনা নিট লাভ", inc: fmt(vIncome), exp: fmt(vExpense), net: fmt(vNetProfit), netClass: "text-success", due: "৳0", dueClass: "", highlight: false },
-      { title: "💵 সমিতির বর্তমান হাতে নগদ তহবিল (Cash in Hand)", inc: fmt(allSubPaid + vIncome), exp: fmt(allRentDue + appData.vehicleCost + vExpense), net: fmt(cashInHand), netClass: "text-success", due: fmt(allMemberDue), dueClass: "text-danger", highlight: true }
+      { title: "২. সদস্যদের কাছ থেকে অফিস খরচ আদায় (তহবিলে জমা)", inc: fmt(officeCollected), exp: "৳0", net: fmt(officeCollected), netClass: "text-success", due: "৳0", dueClass: "", highlight: false },
+      { title: "৩. বাস্তবে পরিশোধিত অফিস ভাড়া/বিদ্যুৎ বিল", inc: "৳0", exp: fmt(officeBillPaid), net: `-${fmt(officeBillPaid)}`, netClass: "text-danger", due: "৳0", dueClass: "", highlight: false },
+      { title: "৪. সদস্যদের অফিস খরচ বকেয়া (পাওনা; নগদ ব্যয় নয়)", inc: "৳0", exp: "৳0", net: "পাওনা", netClass: "text-warning", due: fmt(allRentDue), dueClass: "text-warning", highlight: false },
+      { title: "৫. বাদ: গাড়ি ক্রয় বাবদ মূলধন ব্যয়", inc: "৳0", exp: fmt(appData.vehicleCost), net: `-${fmt(appData.vehicleCost)}`, netClass: "text-danger", due: "৳0", dueClass: "", highlight: false },
+      { title: "৬. যোগ: গাড়ি পরিচালনা নিট লাভ", inc: fmt(vIncome), exp: fmt(vExpense), net: fmt(vNetProfit), netClass: "text-success", due: "৳0", dueClass: "", highlight: false },
+      { title: "💵 ব্যাংক ও ক্যাশের প্রকৃত স্থিতি", inc: "আলাদা হিসাব", exp: "আলাদা হিসাব", net: totalCash === null ? "ক্যাশের অঙ্ক বাকি" : fmt(totalCash), netClass: "text-success", due: fmt(allMemberDue), dueClass: "text-danger", highlight: true }
     ];
 
     document.getElementById('statementBody').innerHTML = statementRows.map(r => `
@@ -1054,6 +1110,107 @@
   window.updateBankBalance = function() {
     if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ব্যাংক ব্যালেন্স আপডেট করতে পারেন।');
     appData.bankBalance = Number(document.getElementById('bankInput').value || 0);
+    saveData();
+  };
+
+
+  function escapeOfficeText(value) { return String(value).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+  function getOfficeDueForMember(member) {
+    const id = Number(member.id);
+    const openingDue = Number(member.rentDue || 0);
+    const allocated = appData.officeBills.reduce((sum, bill) => { const ids=Array.isArray(bill.memberIds)?bill.memberIds.map(Number):appData.members.map(x=>Number(x.id)); const index=ids.indexOf(id); if(index<0||!ids.length)return sum; const paisa=Math.round(Number(bill.total||0)*100); const base=Math.floor(paisa/ids.length), rem=paisa%ids.length; return sum+(base+(index<rem?1:0))/100; }, 0);
+    const collected = appData.officePayments.filter(p => Number(p.memberId) === id).reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    return Math.max(0, Math.round((openingDue + allocated - collected) * 100) / 100);
+  }
+
+  function renderOfficeLedger() {
+    const card = document.getElementById('officeLedgerCard');
+    if (!card) return;
+    if (session.role !== 'admin') { card.classList.add('hidden'); return; }
+    const select = document.getElementById('officePaymentMember');
+    if (!select) return;
+    const prior = select.value;
+    select.innerHTML = appData.members.map(m => '<option value="' + Number(m.id) + '">' +
+      String(m.name).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) +
+      ' — ' + getOfficeDueForMember(m).toLocaleString('en-IN') + ' টাকা বকেয়া</option>').join('');
+    if (Array.from(select.options).some(o => o.value === prior)) select.value = prior;
+    const billPaySelect=document.getElementById("officeBillPaymentMonth");
+    const previousBillMonth=billPaySelect.value;
+    billPaySelect.innerHTML=appData.officeBills.map(b=>'<option value="' + escapeOfficeText(b.month) + '">' + escapeOfficeText(b.month) + '</option>').join("");
+    if(Array.from(billPaySelect.options).some(o=>o.value===previousBillMonth)) billPaySelect.value=previousBillMonth;
+    const totalBills = appData.officeBills.reduce((sum,b)=>sum+Number(b.total||0),0);
+    const totalBillPaid=appData.officeBillPayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+    const totalCollected = appData.officePayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+    const totalDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
+    const list = appData.officeBills.map(b=>'<div>• '+escapeOfficeText(b.month)+': ভাড়া ৳'+Number(b.rent||0).toLocaleString('en-IN')+
+      ', বিদ্যুৎ ৳'+Number(b.electricity||0).toLocaleString('en-IN')+', অন্যান্য ৳'+Number(b.other||0).toLocaleString('en-IN')+
+      ' — মোট ৳'+Number(b.total||0).toLocaleString('en-IN')+' / '+Number(b.memberCount||0)+' জন; পরিশোধ ৳'+appData.officeBillPayments.filter(p=>p.month===b.month).reduce((sum,p)=>sum+Number(p.amount||0),0).toLocaleString('en-IN')+'</div>').join('');
+    document.getElementById('officeLedgerSummary').innerHTML =
+      '<strong>মোট অফিস বিল:</strong> ৳'+totalBills.toLocaleString('en-IN')+
+      '<br/><strong>বাস্তবে অফিস বিল পরিশোধ:</strong> ৳'+totalBillPaid.toLocaleString('en-IN')+
+      '<br/><strong>এখনো বিল পরিশোধ বাকি:</strong> ৳'+Math.max(0,totalBills-totalBillPaid).toLocaleString('en-IN')+
+      '<br/><strong>সদস্যদের কাছ থেকে আদায়:</strong> ৳'+totalCollected.toLocaleString('en-IN')+
+      '<br/><strong>সদস্যদের অফিস খরচ বকেয়া:</strong> ৳'+totalDue.toLocaleString('en-IN')+
+      '<hr/>'+(list || 'এখনো কোনো মাসের বিল যোগ হয়নি।');
+  }
+
+  window.addOfficeBill = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('অ্যাডমিন লগইন ও নিরাপদ সংযোগ প্রয়োজন।');
+    const month = document.getElementById('officeBillMonth').value.trim();
+    const rent = Number(document.getElementById('officeRentInput').value || 0);
+    const electricity = Number(document.getElementById('officeElectricityInput').value || 0);
+    const other = Number(document.getElementById('officeOtherInput').value || 0);
+    if (!month) return alert('মাস ও বছর লিখুন।');
+    if (!appData.members.length) return alert('সদস্য তালিকা পাওয়া যায়নি।');
+    if (![rent,electricity,other].every(v=>Number.isFinite(v)&&v>=0) || rent+electricity+other<=0) return alert('বিলের সঠিক অঙ্ক লিখুন।');
+    if (appData.officeBills.some(b=>String(b.month).trim().toLowerCase()===month.toLowerCase())) return alert('এই মাসের বিল আগে যোগ করা হয়েছে।');
+    const ids=appData.members.map(m=>Number(m.id));
+    const totalPaisa=Math.round((rent+electricity+other)*100);
+    const base=Math.floor(totalPaisa/ids.length), remainder=totalPaisa%ids.length;
+    const memberShares={};
+    ids.forEach((id,i)=>memberShares[String(id)]=(base+(i<remainder?1:0))/100);
+    appData.officeBills.push({month,rent,electricity,other,total:totalPaisa/100,memberCount:ids.length,memberIds:ids,memberShares,createdAt:new Date().toISOString()});
+    if (await saveData()) {
+      document.getElementById('officeBillMonth').value='';
+      document.getElementById('officeRentInput').value='0';
+      document.getElementById('officeElectricityInput').value='0';
+      document.getElementById('officeOtherInput').value='0';
+    }
+  };
+
+  window.addOfficePayment = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('অ্যাডমিন লগইন ও নিরাপদ সংযোগ প্রয়োজন।');
+    const memberId=Number(document.getElementById('officePaymentMember').value);
+    const amount=Number(document.getElementById('officePaymentAmount').value);
+    const date=document.getElementById('officePaymentDate').value;
+    const member=appData.members.find(m=>Number(m.id)===memberId);
+    if (!member || !Number.isFinite(amount) || amount<=0 || !date) return alert('সদস্য, আদায়ের টাকা ও তারিখ সঠিকভাবে দিন।');
+    if (amount>getOfficeDueForMember(member)) return alert('আদায়ের টাকা সদস্যের বর্তমান অফিস খরচ বকেয়ার চেয়ে বেশি হতে পারবে না।');
+    appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
+    if (await saveData()) document.getElementById('officePaymentAmount').value='';
+  };
+
+
+  window.addOfficeBillPayment = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('অ্যাডমিন লগইন ও নিরাপদ সংযোগ প্রয়োজন।');
+    const month=document.getElementById('officeBillPaymentMonth').value;
+    const amount=Number(document.getElementById('officeBillPaymentAmount').value);
+    const date=document.getElementById('officeBillPaymentDate').value;
+    const source=document.getElementById('officeBillPaymentSource').value;
+    const bill=appData.officeBills.find(b=>String(b.month)===month);
+    if(!bill||!Number.isFinite(amount)||amount<=0||!date) return alert('মাস, পরিশোধিত টাকা ও তারিখ সঠিকভাবে দিন।');
+    const paid=appData.officeBillPayments.filter(p=>p.month===month).reduce((sum,p)=>sum+Number(p.amount||0),0);
+    if(amount>Number(bill.total||0)-paid+0.001) return alert('এই মাসের বাকি বিলের চেয়ে বেশি টাকা দেখানো যাবে না।');
+    appData.officeBillPayments.push({month,amount:Math.round(amount*100)/100,date,source,createdAt:new Date().toISOString()});
+    if(await saveData()) document.getElementById('officeBillPaymentAmount').value='';
+  };
+
+  window.updateTreasurerCash = function() {
+    if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ক্যাশ আপডেট করতে পারেন।');
+    const value = document.getElementById('treasurerCashInput').value;
+    if (value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0) return alert('কোষাধ্যক্ষের হাতে থাকা প্রকৃত নগদ অঙ্ক লিখুন।');
+    appData.treasurerCash = Number(value);
     saveData();
   };
 
@@ -1099,7 +1256,7 @@
       const paid = getMemberPaid(m);
       const subDue = Math.max(0, appData.expectedPerMember - paid);
       const privateVisible = isAdmin || (isMember && Number(m.id)===Number(session.memberId));
-      const totalDue = privateVisible ? subDue + Number(m.rentDue || 0) : null;
+      const totalDue = privateVisible ? subDue + getOfficeDueForMember(m) : null;
       if (privateVisible && filter === 'due' && totalDue <= 0) return false;
       if (privateVisible && filter === 'clear' && totalDue > 0) return false;
       if (q && !(
@@ -1114,7 +1271,7 @@
     if (isAdmin) {
       const totalPaid = appData.members.reduce((s, m) => s + getMemberPaid(m), 0);
       const totalSubDue = appData.members.reduce((s, m) => s + Math.max(0, appData.expectedPerMember - getMemberPaid(m)), 0);
-      const totalRent = appData.members.reduce((s, m) => s + Number(m.rentDue || 0), 0);
+      const totalRent = appData.members.reduce((s, m) => s + getOfficeDueForMember(m), 0);
       document.getElementById('memberTotalsBadge').textContent =
         `মোট জমা: ${fmt(totalPaid)} | চাঁদা বকেয়া: ${fmt(totalSubDue)} | অফিস ভাড়া বকেয়া: ${fmt(totalRent)}`;
     } else if (isMember) {
@@ -1122,7 +1279,7 @@
       const myPaid = getMemberPaid(me);
       const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
       document.getElementById('memberTotalsBadge').textContent =
-        `আপনার চাঁদা জমা: ${fmt(myPaid)} | আপনার চাঁদা বকেয়া: ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া: ${fmt(me?.rentDue || 0)}`;
+        `আপনার চাঁদা জমা: ${fmt(myPaid)} | আপনার চাঁদা বকেয়া: ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া: ${fmt(me ? getOfficeDueForMember(me) : 0)}`;
     } else {
       document.getElementById('memberTotalsBadge').textContent = `মোট নিবন্ধিত সদস্য: ${appData.members.length} জন`;
     }
@@ -1142,7 +1299,7 @@
 
       const paid = getMemberPaid(m);
       const subDue = Math.max(0, appData.expectedPerMember - paid);
-      const rentDue = Number(m.rentDue || 0);
+      const rentDue = getOfficeDueForMember(m);
       const totalDue = subDue + rentDue;
 
       let rowHtml = `<tr class="${isSelf ? 'my-row' : ''}">`;
@@ -1190,7 +1347,7 @@
 
       const paid = getMemberPaid(m);
       const subDue = Math.max(0, appData.expectedPerMember - paid);
-      const rentDue = Number(m.rentDue || 0);
+      const rentDue = getOfficeDueForMember(m);
       const totalDue = allowedSub ? subDue + rentDue : null;
 
       const monthsChips = (allowedSub && isExpanded)
@@ -1247,7 +1404,7 @@
     const paid = getMemberPaid(m);
     const subDue = Math.max(0, appData.expectedPerMember - paid);
     document.getElementById('modalSubInfo').textContent = `মোট জমা: ${fmt(paid)} | চাঁদা বকেয়া: ${fmt(subDue)}`;
-    document.getElementById('modalRentInfo').textContent = `বর্তমান অফিস ভাড়া বকেয়া: ${fmt(m.rentDue || 0)}`;
+    document.getElementById('modalRentInfo').textContent = `হিসাব অনুযায়ী বর্তমান বকেয়া: ${fmt(getOfficeDueForMember(m))}`;
 
     const grid = document.getElementById('monthlyInputsContainer');
     grid.innerHTML = MONTHS_CONFIG.map(mc => {
@@ -1375,11 +1532,12 @@
     const aggregate = appData.summary || {};
     const allSubPaid = Number(aggregate.totalPaid || 0);
     const allSubDue = Number(aggregate.totalSubscriptionDue || 0);
-    const allRentDue = Number(aggregate.totalRentDue || 0);
+    const allRentDue = appData.members.reduce((sum,m)=>sum+getOfficeDueForMember(m),0);
     const vIncome = appData.vehicleLogs.reduce((s, v) => s + Number(v.income || 0), 0);
     const vExpense = appData.vehicleLogs.reduce((s, v) => s + Number(v.expense || 0), 0);
     const vNetProfit = vIncome - vExpense;
-    const cashInHand = allSubPaid - allRentDue - appData.vehicleCost + vNetProfit;
+    const cashInHand = appData.treasurerCash === null ? null : Number(appData.treasurerCash);
+    const totalCash = cashInHand === null ? null : Number(appData.bankBalance || 0) + cashInHand;
 
     const validUrl = APP_PUBLIC_URL.trim()
       ? APP_PUBLIC_URL.trim()
@@ -1389,9 +1547,11 @@
       `অগ্রগামী শ্রমিক সমিতি (Osmani Nagar, Sylhet)`,
       validUrl ? `লিংক: ${validUrl}` : `লিংক: (অনলাইনে হোস্ট করলে লিংক যুক্ত হবে)`,
       `• আদায়কৃত চাঁদা (২৭ সদস্য): ${fmt(allSubPaid)}`,
-      `• চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস ভাড়া বকেয়া: ${fmt(allRentDue)}`,
+      `• চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস খরচ বকেয়া: ${fmt(allRentDue)}`,
+      `• অফিস খরচ আদায়: ${fmt(aggregate.totalOfficeCollected||0)} | অফিস বিল পরিশোধ: ${fmt(aggregate.totalOfficeBillPaid||0)}`,
       `• গাড়ি নিট লাভ: ${fmt(vNetProfit)} (আয় ${fmt(vIncome)}, ব্যয় ${fmt(vExpense)})`,
-      `• বর্তমান হাতে নগদ তহবিল: ${fmt(cashInHand)} (ব্যাংক: ${fmt(appData.bankBalance)})`
+      `• ব্যাংক: ${fmt(appData.bankBalance)} | কোষাধ্যক্ষের হাতে নগদ: ${cashInHand === null ? 'অজানা—এখনো যোগ হয়নি' : fmt(cashInHand)}`,
+      `• ব্যাংক ও ক্যাশ মোট: ${totalCash === null ? 'ক্যাশের অঙ্ক যোগ হয়নি' : fmt(totalCash)}`
     ];
 
     document.getElementById('shareTextBox').value = lines.join('\n');

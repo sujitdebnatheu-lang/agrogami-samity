@@ -3,8 +3,10 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const rules = JSON.parse(read('database.rules.json'));
 const functions = read('functions/index.js');
+const stageFunction = functions.split('exports.stageLegacyBackup')[1]?.split('// Creates missing accounts only')[0] || '';
 const resetFunction = functions.split('exports.resetMemberPassword')[1]?.split('// One-time, admin-only migration')[0] || '';
 const accounting = read('functions/accounting.js');
+const officeLedger = read('functions/office-ledger.js');
 const html = read('index.html');
 const readme = read('README-BN.txt');
 const secure = rules.rules?.agrogami_shromik_samity?.secure_v2;
@@ -19,6 +21,10 @@ const checks = [
   ['privateData writes are admin-only', secure?.privateData?.$uid?.['.write'] === adminRule],
   ['shared data and summary require authentication', secure?.shared?.members?.['.read'] === 'auth != null' && secure.shared.finance['.read'] === 'auth != null' && secure.summary?.['.read'] === 'auth != null'],
   ['member UID map is admin-only', secure?.memberUidMap?.['.read'] === adminRule && secure.memberUidMap['.write'] === adminRule],
+  ['admin-only JSON staging validates 27 unique members', !!stageFunction && stageFunction.includes('requireAdmin(request)') && stageFunction.includes('validateLegacyMembers(backup.members)')],
+  ['JSON staging removes plaintext member passwords', !!stageFunction && stageFunction.includes("delete member.password")],
+  ['JSON staging refuses to overwrite different legacy data', !!stageFunction && stageFunction.includes('Firebase-এ আগে থেকেই ভিন্ন পুরোনো হিসাব আছে')],
+  ['setup page exposes the authenticated JSON staging step', read('setup.html').includes("httpsCallable(functions, 'stageLegacyBackup')") && read('setup.html').includes('backupFile')],
   ['provisioner requires 27 distinct member IDs', functions.includes('oldMembers.length !== 27') && functions.includes('new Set(ids).size !== 27')],
   ['member01 cannot be recreated if missing', functions.includes('আগে থেকে থাকা member01 অ্যাকাউন্টটি পাওয়া যায়নি')],
   ['new accounts get random unique temporary passwords', functions.includes("randomBytes(24).toString('base64url')")],
@@ -30,6 +36,18 @@ const checks = [
   ['migration does not delete legacy data', !/legacyRef\.remove\s*\(/.test(functions)],
   ['migration calculates dues from completed months', functions.includes('buildCompletedMonths()') && functions.includes('completedMonthKeys')],
   ['accounting helper uses Bangladesh time', accounting.includes("timeZone: 'Asia/Dhaka'") && accounting.includes('function buildCompletedMonths')],
+  ['office bill ledger allocates actual monthly bills by member count', officeLedger.includes('function allocateOfficeBill') && officeLedger.includes('memberShares')],
+  ['office arrears calculation subtracts only actual office collections', officeLedger.includes('function calculateOfficeRentDue') && officeLedger.includes('collected')],
+  ['office arrears are not treated as a cash expense', !html.includes('allSubPaid - allRentDue') && html.includes('পাওনা; নগদ ব্যয় নয়')],
+  ['cashier cash is kept separate and unknown until entered', html.includes('treasurerCash: null') && html.includes('treasurerCash === null')],
+  ['total cash is only bank balance plus separately entered cashier cash', html.includes('const totalCash = treasurerCash === null ? null : bankCash + treasurerCash') && html.includes('treasurerCash === null ? \'হিসাব যোগ হয়নি\' : fmt(totalCash)')],
+  ['subscription and office arrears do not calculate or reduce cash-on-hand', !html.includes('allSubPaid - allRentDue') && html.includes('const totalCash = treasurerCash === null ? null : bankCash + treasurerCash')],
+  ['individual office collections are stored under each member privateData node', html.includes('officePayments:appData.officePayments.filter') && html.includes('privateData/\${uid}')],
+  ['shared finance does not expose individual office payment records', !html.includes('officePayments:appData.officePayments,') && html.includes('officeBills:appData.officeBills.map')],
+  ['office bill shares are calculated from the recorded member list', html.includes('bill.memberIds.map(Number)') && html.includes('const totalPaisa=Math.round((rent+electricity+other)*100)')],
+  ['office arrears include member-specific private collections', html.includes('const collected = appData.officePayments.filter(p => Number(p.memberId) === id)')],
+  ['office ledger UI is rendered only for admins', html.includes("if (session.role !== 'admin') { card.classList.add('hidden'); return; }")],
+  ['actual office bill payments are separately recorded with date and source', html.includes('window.addOfficeBillPayment') && html.includes('officeBillPaymentSource') && html.includes('officeBillPayments')],
   ['app builds its month list dynamically', html.includes('let MONTHS_CONFIG = buildCompletedMonths()') && html.includes("timeZone: 'Asia/Dhaka'")],
   ['client uses Firebase Authentication', html.includes('signInWithEmailAndPassword')],
   ['client has no embedded member/private account data', !!defaultData && !/months\s*:|rentDue|password|member0[1-9]/.test(defaultData[1])],
