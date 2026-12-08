@@ -580,7 +580,26 @@
     </div>
     <div class="form-group">
       <label>মোট ব্যয় (৳)</label>
-      <input type="number" id="vExpense" value="0" />
+      <input type="number" id="vExpense" min="0" step="0.01" value="0" />
+    </div>
+    <hr style="margin:14px 0;border:0;border-top:1px solid var(--border)" />
+    <h4 style="margin:0 0 8px;color:var(--primary)">ব্যাংক ও ক্যাশে টাকা ভাগ করুন</h4>
+    <p class="help-text">আয়ের ব্যাংক + ক্যাশের যোগফল মোট আয়ের সমান এবং খরচের ব্যাংক + ক্যাশের যোগফল মোট খরচের সমান হতে হবে। এতে ব্যাংক ও ক্যাশের স্থিতি নিজে থেকে আপডেট হবে।</p>
+    <div class="form-group">
+      <label>আয়ের কত টাকা ব্যাংকে জমা হয়েছে (৳)</label>
+      <input type="number" id="vIncomeBank" min="0" step="0.01" value="0" />
+    </div>
+    <div class="form-group">
+      <label>আয়ের কত টাকা ক্যাশে রাখা হয়েছে (৳)</label>
+      <input type="number" id="vIncomeCash" min="0" step="0.01" value="0" />
+    </div>
+    <div class="form-group">
+      <label>খরচের কত টাকা ব্যাংক থেকে দেওয়া হয়েছে (৳)</label>
+      <input type="number" id="vExpenseBank" min="0" step="0.01" value="0" />
+    </div>
+    <div class="form-group">
+      <label>খরচের কত টাকা ক্যাশ থেকে দেওয়া হয়েছে (৳)</label>
+      <input type="number" id="vExpenseCash" min="0" step="0.01" value="0" />
     </div>
     <div class="modal-actions">
       <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('vehicleModal')">বাতিল</button>
@@ -1645,26 +1664,85 @@
     document.getElementById('vMonth').value = '';
     document.getElementById('vDesc').value = '';
     document.getElementById('vEntries').value = '30';
-    document.getElementById('vIncome').value = '0';
-    document.getElementById('vExpense').value = '0';
+    ['vIncome','vExpense','vIncomeBank','vIncomeCash','vExpenseBank','vExpenseCash'].forEach(id => {
+      document.getElementById(id).value = '0';
+    });
     document.getElementById('vehicleModal').classList.add('open');
   };
 
-  window.saveVehicleEntry = function() {
-    if (session.role !== 'admin') return;
+  window.saveVehicleEntry = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('নিরাপদ অ্যাডমিন সংযোগ প্রয়োজন।');
     const month = document.getElementById('vMonth').value.trim();
     if (!month) return alert('মাস / সময়কাল লিখুন।');
+    if (appData.vehicleLogs.some(v => String(v.month || '').trim().toLocaleLowerCase() === month.toLocaleLowerCase())) {
+      return alert('এই মাসের গাড়ির হিসাব আগে যোগ করা হয়েছে। একই মাস দ্বিতীয়বার যোগ করা যাবে না।');
+    }
 
-    appData.vehicleLogs.push({
+    const readAmount = id => Number(document.getElementById(id).value || 0);
+    const amounts = {
+      income: readAmount('vIncome'),
+      expense: readAmount('vExpense'),
+      incomeBank: readAmount('vIncomeBank'),
+      incomeCash: readAmount('vIncomeCash'),
+      expenseBank: readAmount('vExpenseBank'),
+      expenseCash: readAmount('vExpenseCash')
+    };
+    if (Object.values(amounts).some(value => !Number.isFinite(value) || value < 0)) {
+      return alert('সব টাকার অঙ্ক শূন্য বা তার বেশি সঠিক সংখ্যা হতে হবে।');
+    }
+    const cents = value => Math.round(value * 100);
+    if (cents(amounts.incomeBank) + cents(amounts.incomeCash) !== cents(amounts.income)) {
+      return alert('আয়ের ব্যাংক জমা ও ক্যাশের যোগফল মোট আয়ের সমান হতে হবে।');
+    }
+    if (cents(amounts.expenseBank) + cents(amounts.expenseCash) !== cents(amounts.expense)) {
+      return alert('খরচের ব্যাংক ও ক্যাশ থেকে দেওয়া টাকার যোগফল মোট খরচের সমান হতে হবে।');
+    }
+    if ((amounts.incomeCash > 0 || amounts.expenseCash > 0) && appData.treasurerCash === null) {
+      return alert('কোষাধ্যক্ষের প্রারম্ভিক ক্যাশ এখনো দেওয়া হয়নি। আগে ড্যাশবোর্ডে প্রকৃত ক্যাশ আপডেট করুন; তারপর গাড়ির হিসাব যোগ করুন।');
+    }
+
+    const previousBank = Number(appData.bankBalance || 0);
+    const previousCash = appData.treasurerCash;
+    const log = {
       month,
       desc: document.getElementById('vDesc').value.trim() || 'পিক-আপ ইনকাম ও খরচ',
       entries: Number(document.getElementById('vEntries').value || 0),
-      income: Number(document.getElementById('vIncome').value || 0),
-      expense: Number(document.getElementById('vExpense').value || 0)
-    });
+      income: amounts.income,
+      expense: amounts.expense,
+      incomeBank: amounts.incomeBank,
+      incomeCash: amounts.incomeCash,
+      expenseBank: amounts.expenseBank,
+      expenseCash: amounts.expenseCash,
+      cashFlowRecorded: true
+    };
 
+    appData.vehicleLogs.push(log);
+    appData.bankBalance = Math.round((previousBank + amounts.incomeBank - amounts.expenseBank) * 100) / 100;
+    if (previousCash !== null) {
+      appData.treasurerCash = Math.round((Number(previousCash) + amounts.incomeCash - amounts.expenseCash) * 100) / 100;
+      if (appData.treasurerCash < 0) {
+        appData.vehicleLogs.pop();
+        appData.bankBalance = previousBank;
+        appData.treasurerCash = previousCash;
+        return alert('এই খরচের পরে কোষাধ্যক্ষের ক্যাশ ঋণাত্মক হবে। ক্যাশের অঙ্ক যাচাই করুন।');
+      }
+    }
+    if (appData.bankBalance < 0) {
+      appData.vehicleLogs.pop();
+      appData.bankBalance = previousBank;
+      appData.treasurerCash = previousCash;
+      return alert('এই খরচের পরে ব্যাংক ব্যালেন্স ঋণাত্মক হবে। ব্যাংকের অঙ্ক যাচাই করুন।');
+    }
+
+    const saved = await saveData();
+    if (!saved) {
+      appData.vehicleLogs.pop();
+      appData.bankBalance = previousBank;
+      appData.treasurerCash = previousCash;
+      renderAll();
+      return;
+    }
     window.closeModal('vehicleModal');
-    saveData();
   };
 
   window.openShareModal = function() {
