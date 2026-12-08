@@ -305,7 +305,7 @@ exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: fal
   const backupSnap = await backupRef.get();
   if (backupSnap.exists()) {
     const saved = backupSnap.val();
-    if (!saved || JSON.stringify(saved.data) !== JSON.stringify(legacy)) {
+    if (!saved || stableJson(saved.data) !== stableJson(legacy)) {
       throw new HttpsError('failed-precondition', 'আগের ব্যাকআপের সঙ্গে বর্তমান হিসাব মেলেনি; কোনো তথ্য লেখা হয়নি।');
     }
   }
