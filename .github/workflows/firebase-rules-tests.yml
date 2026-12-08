@@ -70,4 +70,4 @@ jobs:
       - name: Run database rules tests
         run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "node --test tests/database.rules.test.mjs"
       - name: Run full Auth and migration integration tests in emulators
-        run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only auth,database,functions "node --test tests/migration-emulator.test.cjs"
+        run: npx firebase emulators:exec --config firebase.test.json --project agrogami-shromik-samity-emulator --only auth,database,functions "node --test tests/migration-emulator.test.cjs"
