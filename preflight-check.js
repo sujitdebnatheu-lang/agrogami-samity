@@ -3,6 +3,7 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const rules = JSON.parse(read('database.rules.json'));
 const functions = read('functions/index.js');
+const stageFunction = functions.split('exports.stageLegacyBackup')[1]?.split('// Creates missing accounts only')[0] || '';
 const resetFunction = functions.split('exports.resetMemberPassword')[1]?.split('// One-time, admin-only migration')[0] || '';
 const accounting = read('functions/accounting.js');
 const officeLedger = read('functions/office-ledger.js');
@@ -20,6 +21,10 @@ const checks = [
   ['privateData writes are admin-only', secure?.privateData?.$uid?.['.write'] === adminRule],
   ['shared data and summary require authentication', secure?.shared?.members?.['.read'] === 'auth != null' && secure.shared.finance['.read'] === 'auth != null' && secure.summary?.['.read'] === 'auth != null'],
   ['member UID map is admin-only', secure?.memberUidMap?.['.read'] === adminRule && secure.memberUidMap['.write'] === adminRule],
+  ['admin-only JSON staging validates 27 unique members', !!stageFunction && stageFunction.includes('requireAdmin(request)') && stageFunction.includes('validateLegacyMembers(backup.members)')],
+  ['JSON staging removes plaintext member passwords', !!stageFunction && stageFunction.includes("delete member.password")],
+  ['JSON staging refuses to overwrite different legacy data', !!stageFunction && stageFunction.includes('Firebase-এ আগে থেকেই ভিন্ন পুরোনো হিসাব আছে')],
+  ['setup page exposes the authenticated JSON staging step', read('setup.html').includes("httpsCallable(functions, 'stageLegacyBackup')") && read('setup.html').includes('backupFile')],
   ['provisioner requires 27 distinct member IDs', functions.includes('oldMembers.length !== 27') && functions.includes('new Set(ids).size !== 27')],
   ['member01 cannot be recreated if missing', functions.includes('আগে থেকে থাকা member01 অ্যাকাউন্টটি পাওয়া যায়নি')],
   ['new accounts get random unique temporary passwords', functions.includes("randomBytes(24).toString('base64url')")],
