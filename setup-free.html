@@ -57,7 +57,23 @@ $('stageBtn').onclick=async()=>{const b=$('stageBtn');b.disabled=true;try{mustAd
 function safeText(value,fallback=''){return String(value??fallback).replace(/[&<>\"'`]/g,'').replace(/[\u0000-\u001f\u007f]/g,'').slice(0,300);}
 function downloadPasswords(rows){if(!rows.length)throw Error('এই ব্রাউজার সেশনে নতুন পাসওয়ার্ড নেই।');const csv='Login ID,Temporary Password\n'+rows.map(x=>x.loginId+','+x.password).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='agrogami-member-temporary-passwords.csv';a.click();}
 function randomPassword(){const bytes=new Uint8Array(24);crypto.getRandomValues(bytes);return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');}
-$('provisionBtn').onclick=async()=>{const b=$('provisionBtn');b.disabled=true;try{mustAdmin();if(!confirm('২৭টি লগইন আইডি যাচাই করে প্রয়োজনীয় নতুন সদস্য অ্যাকাউন্ট তৈরি করবেন? আগে থাকা অ্যাকাউন্টের পাসওয়ার্ড বদলাবে না।'))return;const snap=await get(ref(db,LEGACY+'/members'));if(!snap.exists())throw Error('আগে ধাপ ১ সম্পন্ন করুন।');const members=snap.val();if(!Array.isArray(members)||members.length!==27)throw Error('পুরোনো সদস্য তালিকা সঠিক নয়।');const mapSnap=await get(ref(db,V2+'/memberUidMap')),known=mapSnap.val()||{},results=[],newPasswords=[];
+$('provisionBtn').onclick=async()=>{const b=$('provisionBtn');b.disabled=true;try{mustAdmin();if(!confirm('২৭টি লগইন আইডি যাচাই করে প্রয়োজনীয় নতুন সদস্য অ্যাকাউন্ট তৈরি করবেন? আগে থাকা অ্যাকাউন্টের পাসওয়ার্ড বদলাবে না।'))return;const snap=await get(ref(db,LEGACY+'/members'));if(!snap.exists())throw Error('আগে ধাপ ১ সম্পন্ন করুন।');const members=snap.val();if(!Array.isArray(members)||members.length!==27)throw Error('পুরোনো সদস্য তালিকা সঠিক নয়।');const mapSnap=await get(ref(db,V2+'/memberUidMap')),storedMap=mapSnap.val()||{},existingUidMap={
+member01:'l6FoNN6fSuc2cPhXwi6rO9dSNSk2',
+member02:'OCGhARK4RUQPdavkdHapYZqNd673',
+member03:'6BKGlZvCkNQBUFAlI5n6utDo6ha2',
+member04:'u6QpHlftRGQkiaPaafg75WB43xG3',
+member05:'s7lrmUzrKzcROKqiNwpYhurEp7F2',
+member06:'TwmW5z6QMdWGiJ4QMtvNTbpZhmr1',
+member07:'sNaASKMbz7dnleKcHDQ7FgHiZtB2',
+member08:'Hz4jlODCJxTBHOlvRF2I6YFymhg2',
+member09:'ShjNjWsR3eRdskaxTcBkJLIyHTO2',
+member10:'N58PUxp3ryUGLYq1G1zUfgmV1a63',
+member11:'fXCVvoK9xqXKue3QzKnZ0yTbtq93',
+member12:'CvMfho3XhogBTLMnHR6bAu8PH7b2',
+member13:'W5uSQwhCynY1oxXv2t6keMxlHwG2'
+};
+for(const [id,uid] of Object.entries(existingUidMap)){if(storedMap[id]&&storedMap[id]!==uid)throw Error(id+'-এর Firebase UID আগের রেকর্ডের সঙ্গে মেলেনি; নিরাপত্তার জন্য থামানো হয়েছে।');}
+const known={...existingUidMap,...storedMap},results=[],newPasswords=[];
 for(let n=1;n<=27;n++){mustAdmin();const loginId='member'+String(n).padStart(2,'0'),email=loginId+'@agrogami-shromik-samity.firebaseapp.com',member=members.find(m=>Number(m.id)===n);if(!member)throw Error(loginId+'-এর পুরোনো সদস্য রেকর্ড নেই।');if(known[loginId]){if(n===1&&known[loginId]!==MEMBER01_UID)throw Error('member01 UID মেলেনি।');const mapRef=ref(db,V2+'/userMap/'+known[loginId]),mapSnap=await get(mapRef),oldMap=mapSnap.val();if(oldMap&&(Number(oldMap.memberId)!==n||oldMap.loginId!==loginId))throw Error(loginId+'-এর আগের userMap অন্য সদস্যকে নির্দেশ করছে; পরিবর্তন বন্ধ।');if(!oldMap)await set(mapRef,{memberId:n,loginId,displayName:safeText(member.name,'সদস্য '+n),createdByProvisioner:false});const saved=sessionStorage.getItem('agrogami_temp_'+loginId);if(saved)newPasswords.push({loginId,password:saved});results.push({loginId,status:'আগের UID ম্যাপ যাচাই/সংরক্ষণ হয়েছে'});continue;}if(n===1){const patch={};patch[V2+'/userMap/'+MEMBER01_UID]={memberId:1,loginId:'member01',displayName:String(member.name||'সদস্য ১'),createdByProvisioner:false};patch[V2+'/memberUidMap/member01']=MEMBER01_UID;await update(ref(db),patch);known.member01=MEMBER01_UID;results.push({loginId,status:'আগে থেকে থাকা member01 UID যুক্ত করা হয়েছে'});continue;}
 if(n===1)throw Error('আগে থেকে থাকা member01-এর UID ম্যাপ নেই। নিরাপত্তার জন্য থামানো হয়েছে।');
 const key='agrogami_temp_'+loginId;let pass=sessionStorage.getItem(key)||randomPassword();sessionStorage.setItem(key,pass);let cred;
