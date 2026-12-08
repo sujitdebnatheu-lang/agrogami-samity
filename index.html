@@ -903,6 +903,7 @@
     });
     if(!lock.committed)return alert('এই অনুরোধটি ইতিমধ্যে নিষ্পত্তি হয়েছে।');
     if(uidByMemberId[memberId]!==uid){await update(requestRef,{status:'pending'});return alert('সদস্যের নিরাপদ UID মেলেনি; অনুমোদন করা হয়নি।');}
+    const oldMonths = {...(member.months || {})};
     let remaining=amount;
     for(const month of MONTHS_CONFIG){
       if(remaining<=0)break;
@@ -910,13 +911,20 @@
       if(add>0)member.months[month.key]=paid+add;
       remaining-=add;
     }
-    if(remaining>0){await update(requestRef,{status:'pending'});return alert('হিসাবের সঙ্গে অঙ্ক মেলেনি; কোনো অনুমোদন করা হয়নি।');}
+    if(remaining>0){member.months=oldMonths;await update(requestRef,{status:'pending'});return alert('হিসাবের সঙ্গে অঙ্ক মেলেনি; কোনো অনুমোদন করা হয়নি।');}
     try{
-      const saved=await saveData();if(!saved)throw new Error('ledger save failed');
-      const receiptNo='AGS-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+String(memberId).padStart(2,'0')+'-'+requestId.slice(-5).toUpperCase();
-      await update(requestRef,{status:'approved',receiptNo,approvedAt:Date.now(),approvedAmount:amount});
+      const receiptNo='AGS-'+new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/-/g,'')+'-'+String(memberId).padStart(2,'0')+'-'+requestId.slice(-5).toUpperCase();
+      const approvedRecord={...current,status:'approved',receiptNo,approvedAt:Date.now(),approvedAmount:amount};
+      const summary=buildAggregateSummary();
+      await update(ref(db),{
+        [ROOT_PATH+'/privateData/'+uid+'/months']:member.months,
+        [ROOT_PATH+'/summary']:summary,
+        [ROOT_PATH+'/paymentRequests/'+uid+'/'+requestId]:approvedRecord
+      });
+      appData.summary=summary;
       alert('চাঁদা অনুমোদিত হয়েছে। সদস্য এখন রশিদ সংরক্ষণ করতে পারবেন।');
     }catch(error){
+      member.months=oldMonths;
       try{await update(requestRef,{status:'pending'});}catch(_){}
       alert('হিসাব সংরক্ষণ সম্পূর্ণ হয়নি। অনুরোধটি অপেক্ষমাণ রাখা হয়েছে; অ্যাডমিন হিসাব যাচাই করুন।');
     }
