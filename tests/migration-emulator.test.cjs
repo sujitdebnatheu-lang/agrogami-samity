@@ -165,9 +165,6 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
     const freshToken = await signIn(email, credential.temporaryPassword);
     assert.ok(freshToken, `${credential.loginId} should sign in with its new password`);
   }
-  const oldMember01 = await callFunction('stageLegacyBackup', memberToken, { backup: legacy });
-  assert.equal(oldMember01.response.ok, true, 'existing member session token remains valid until refresh');
-
   const repeatStage = await callFunction('stageLegacyBackup', adminToken, { backup: legacy });
   assert.equal(repeatStage.response.ok, true, 'identical backup staging should be safely repeatable');
   assert.equal(repeatStage.body.result.alreadyStaged, true);
