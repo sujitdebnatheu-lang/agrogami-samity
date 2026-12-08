@@ -1187,7 +1187,7 @@
       const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
       const myRentDue = me ? getOfficeDueForMember(me) : 0;
       myBanner.classList.remove('hidden');
-      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(myRentDue)} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
+      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(getOfficeDueForMember(myMember))} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
     } else {
       myBanner.classList.add('hidden');
     }
