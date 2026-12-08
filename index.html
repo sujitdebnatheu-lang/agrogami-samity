@@ -321,6 +321,7 @@
 <nav class="tabs">
   <button class="active" onclick="switchTab('dashboard', this)">📊 সারসংক্ষেপ (Dashboard)</button>
   <button onclick="switchTab('members', this)">👥 চাঁদা ও বকেয়া (২৭ সদস্য)</button>
+  <button onclick="switchTab('payments', this)">💳 চাঁদা জমা ও রশিদ</button>
   <button onclick="switchTab('vehicle', this)">🚚 গাড়ির আয়-ব্যয়</button>
 </nav>
 
@@ -416,6 +417,26 @@
 
     <!-- মোবাইল স্টেটমেন্ট কার্ড -->
     <div class="mobile-cards-list" id="mobileStatementCards"></div>
+  </section>
+
+  <!-- MEMBER PAYMENTS -->
+  <section id="payments" class="section">
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--primary)">💳 চাঁদা জমার অনুরোধ</h3>
+      <p style="color:var(--muted)">বিকাশ/নগদ/ব্যাংকে টাকা দেওয়ার পর তথ্য জমা দিন। অ্যাডমিন যাচাই করে অনুমোদন করলে তবেই চাঁদার হিসাবে যোগ হবে। এটি সরাসরি অনলাইন পেমেন্ট নয়।</p>
+      <div id="paymentMemberForm" class="hidden">
+        <div class="input-row"><label for="paymentAmount">জমার পরিমাণ (৳)</label><input id="paymentAmount" type="number" min="1" step="1" placeholder="যেমন ৫০০" /></div>
+        <div class="input-row"><label for="paymentMethod">যেভাবে টাকা দিয়েছেন</label><select id="paymentMethod"><option value="বিকাশ">বিকাশ</option><option value="নগদ">নগদ</option><option value="ব্যাংক">ব্যাংক</option><option value="নগদ হাতে">সমিতির প্রতিনিধির কাছে নগদ</option></select></div>
+        <div class="input-row"><label for="paymentTxn">লেনদেন নম্বর / জমার প্রমাণের বিবরণ</label><input id="paymentTxn" type="text" maxlength="80" placeholder="লেনদেন আইডি লিখুন" /></div>
+        <div class="input-row"><label for="paymentDate">টাকা দেওয়ার তারিখ</label><input id="paymentDate" type="date" /></div>
+        <button class="btn-primary" id="paymentSubmitBtn" onclick="submitChandaRequest()">জমার অনুরোধ পাঠান</button>
+      </div>
+      <div id="paymentGuestNotice" class="privacy-banner">চাঁদা জমার অনুরোধ করতে সদস্য হিসেবে লগইন করুন।</div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0;color:var(--primary)">📋 জমার অনুরোধ ও রশিদ</h3>
+      <div id="paymentRequestsList"><p style="color:var(--muted)">নিরাপদ সংযোগ হলে অনুরোধগুলো এখানে দেখা যাবে।</p></div>
+    </div>
   </section>
 
   <!-- MEMBERS -->
@@ -586,7 +607,7 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getDatabase, ref, set, update, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  import { getDatabase, ref, set, update, get, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
   const APP_PUBLIC_URL = ""; // অনলাইনে পাবলিশ করার পর লিংকটি এখানে বসান, যেমন: "https://example.github.io/samity/"
@@ -677,6 +698,7 @@
 
   let appData = normalizeData(null);
   let session = { role: 'guest', memberId: null, uid: null };
+  let paymentRequests = {};
   let expandedMobileMembers = new Set();
   const fbApp = initializeApp(FIREBASE_CONFIG);
   const db = getDatabase(fbApp);
@@ -792,17 +814,123 @@
     });
     watch('summary', val => { if (val) appData.summary=val; renderAll(); });
     if (role === 'admin') {
+      watch('paymentRequests', val => { paymentRequests = val || {}; renderPaymentRequests(); });
       watch('privateData', val => {
         const all=val||{}; appData.members.forEach(m=>{ const uid=uidByMemberId[Number(m.id)]; const p=uid?all[uid]:null;
           m.months=p?.months||{}; m.rentDue=Number(p?.rentDue||0); }); appData.officePayments=appData.members.flatMap(m=>(all[uidByMemberId[Number(m.id)]]?.officePayments||[]).map(p=>({...p,memberId:Number(m.id)}))); renderAll();
       });
     } else {
+      watch(`paymentRequests/${user.uid}`, val => { paymentRequests = { [user.uid]: val || {} }; renderPaymentRequests(); });
       watch(`privateData/${user.uid}`, val => {
         const m=appData.members.find(x=>Number(x.id)===Number(memberId));
         if(m){m.months=val?.months||{};m.rentDue=Number(val?.rentDue||0);appData.officePayments=Array.isArray(val?.officePayments)?val.officePayments.map(p=>({...p,memberId:Number(memberId)})):[];} renderAll();
       });
     }
   }
+
+
+  function escapePaymentText(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  }
+  function paymentStatusLabel(status) {
+    return status === 'approved' ? 'অনুমোদিত' : status === 'rejected' ? 'বাতিল' : status === 'processing' ? 'যাচাই চলছে' : 'অপেক্ষমাণ';
+  }
+  function renderPaymentRequests() {
+    const target = document.getElementById('paymentRequestsList');
+    if (!target) return;
+    const rows = [];
+    Object.entries(paymentRequests || {}).forEach(([uid, records]) => Object.entries(records || {}).forEach(([requestId, item]) => {
+      if (!item || typeof item !== 'object') return;
+      const memberId = Number(item.memberId || userMapByUid[uid]?.memberId || 0);
+      const member = appData.members.find(m => Number(m.id) === memberId);
+      rows.push({uid,requestId,item,memberId,memberName:member?.name || item.memberName || ('সদস্য '+memberId)});
+    }));
+    rows.sort((a,b) => Number(b.item.submittedAt||0)-Number(a.item.submittedAt||0));
+    if (!rows.length) { target.innerHTML='<p style="color:var(--muted)">এখনো কোনো জমার অনুরোধ নেই।</p>'; return; }
+    target.innerHTML = rows.map(row => {
+      const p=row.item;
+      const adminActions = session.role==='admin' && p.status==='pending'
+        ? '<button class="btn-primary" onclick="reviewChandaRequest(\''+row.uid+'\',\''+row.requestId+'\',true)">অনুমোদন ও রশিদ</button> <button class="btn-light" onclick="reviewChandaRequest(\''+row.uid+'\',\''+row.requestId+'\',false)">বাতিল</button>' : '';
+      const receipt = p.status==='approved'
+        ? '<button class="btn-accent" onclick="printChandaReceipt(\''+row.uid+'\',\''+row.requestId+'\')">রশিদ সংরক্ষণ / প্রিন্ট</button>' : '';
+      return '<div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin:10px 0;background:#fff">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>'+escapePaymentText(row.memberName)+' (সদস্য '+row.memberId+')</strong><span class="badge">'+paymentStatusLabel(p.status)+'</span></div>'
+        +'<p style="margin:8px 0">পরিমাণ: <strong>'+fmt(p.amount)+'</strong> | মাধ্যম: '+escapePaymentText(p.method)+' | তারিখ: '+escapePaymentText(p.paymentDate)+'</p>'
+        +(p.transactionId?'<div>লেনদেন নম্বর: '+escapePaymentText(p.transactionId)+'</div>':'')
+        +(p.receiptNo?'<div>রশিদ নম্বর: <strong>'+escapePaymentText(p.receiptNo)+'</strong></div>':'')
+        +(p.rejectionReason?'<div style="color:var(--danger)">কারণ: '+escapePaymentText(p.rejectionReason)+'</div>':'')
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+adminActions+receipt+'</div></div>';
+    }).join('');
+  }
+  window.submitChandaRequest = async function() {
+    if(session.role!=='member'||!secureReady||!session.uid)return alert('সদস্য হিসেবে নিরাপদে লগইন করুন।');
+    const amount=Number(document.getElementById('paymentAmount').value);
+    const method=document.getElementById('paymentMethod').value;
+    const transactionId=document.getElementById('paymentTxn').value.trim();
+    const paymentDate=document.getElementById('paymentDate').value;
+    const member=appData.members.find(m=>Number(m.id)===Number(session.memberId));
+    const due=Math.max(0,appData.expectedPerMember-getMemberPaid(member));
+    if(!Number.isFinite(amount)||amount<=0||amount>due)return alert('টাকার পরিমাণ সঠিক দিন। এটি আপনার বর্তমান চাঁদা বকেয়ার বেশি হতে পারবে না।');
+    if(!transactionId||transactionId.length<3||!paymentDate)return alert('লেনদেন নম্বর/জমার বিবরণ এবং তারিখ দিন।');
+    const btn=document.getElementById('paymentSubmitBtn');btn.disabled=true;
+    try{
+      const newRef=push(ref(db,'/'+ROOT_PATH+'/paymentRequests/'+session.uid));
+      await set(newRef,{memberId:Number(session.memberId),memberName:member?.name||'',amount,method,transactionId,paymentDate,status:'pending',submittedAt:Date.now()});
+      document.getElementById('paymentAmount').value='';document.getElementById('paymentTxn').value='';
+      alert('আপনার জমার অনুরোধ অ্যাডমিনের কাছে পাঠানো হয়েছে। অনুমোদনের পর রশিদ পাবেন।');
+    }catch(error){alert('অনুরোধ জমা হয়নি। আবার চেষ্টা করুন।');}
+    finally{btn.disabled=false;}
+  };
+  window.reviewChandaRequest = async function(uid,requestId,approve) {
+    if(session.role!=='admin'||!secureReady)return alert('শুধু অ্যাডমিন এই কাজ করতে পারবেন।');
+    const requestRef=ref(db,'/'+ROOT_PATH+'/paymentRequests/'+uid+'/'+requestId);
+    if(!approve){
+      const reason=prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক):')||'';
+      try{await update(requestRef,{status:'rejected',rejectionReason:reason,reviewedAt:Date.now()});}
+      catch(_){alert('অনুরোধ বাতিল করা যায়নি।');}
+      return;
+    }
+    const current=(paymentRequests[uid]||{})[requestId];
+    if(!current||current.status!=='pending')return alert('এই অনুরোধটি আর অপেক্ষমাণ নেই।');
+    const memberId=Number(current.memberId),member=appData.members.find(m=>Number(m.id)===memberId);
+    if(!member)return alert('সদস্যের হিসাব পাওয়া যায়নি।');
+    const amount=Number(current.amount),due=Math.max(0,appData.expectedPerMember-getMemberPaid(member));
+    if(!Number.isFinite(amount)||amount<=0||amount>due)return alert('বর্তমান বকেয়ার সঙ্গে জমার অঙ্ক মিলছে না। আগে হিসাব যাচাই করুন।');
+    if(!confirm(member.name+'-এর '+fmt(amount)+' চাঁদা অনুমোদন করবেন?'))return;
+    const lock=await runTransaction(requestRef,value=>{
+      if(!value||value.status!=='pending')return;
+      return {...value,status:'processing',reviewedAt:Date.now()};
+    });
+    if(!lock.committed)return alert('এই অনুরোধটি ইতিমধ্যে নিষ্পত্তি হয়েছে।');
+    if(uidByMemberId[memberId]!==uid){await update(requestRef,{status:'pending'});return alert('সদস্যের নিরাপদ UID মেলেনি; অনুমোদন করা হয়নি।');}
+    let remaining=amount;
+    for(const month of MONTHS_CONFIG){
+      if(remaining<=0)break;
+      const paid=Number(member.months?.[month.key]||0),partDue=Math.max(0,month.rate-paid),add=Math.min(partDue,remaining);
+      if(add>0)member.months[month.key]=paid+add;
+      remaining-=add;
+    }
+    if(remaining>0){await update(requestRef,{status:'pending'});return alert('হিসাবের সঙ্গে অঙ্ক মেলেনি; কোনো অনুমোদন করা হয়নি।');}
+    try{
+      const saved=await saveData();if(!saved)throw new Error('ledger save failed');
+      const receiptNo='AGS-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+String(memberId).padStart(2,'0')+'-'+requestId.slice(-5).toUpperCase();
+      await update(requestRef,{status:'approved',receiptNo,approvedAt:Date.now(),approvedAmount:amount});
+      alert('চাঁদা অনুমোদিত হয়েছে। সদস্য এখন রশিদ সংরক্ষণ করতে পারবেন।');
+    }catch(error){
+      try{await update(requestRef,{status:'pending'});}catch(_){}
+      alert('হিসাব সংরক্ষণ সম্পূর্ণ হয়নি। অনুরোধটি অপেক্ষমাণ রাখা হয়েছে; অ্যাডমিন হিসাব যাচাই করুন।');
+    }
+  };
+  window.printChandaReceipt = function(uid,requestId) {
+    const p=(paymentRequests[uid]||{})[requestId];
+    if(!p||p.status!=='approved')return alert('অনুমোদিত রশিদ পাওয়া যায়নি।');
+    const member=appData.members.find(m=>Number(m.id)===Number(p.memberId));
+    if(session.role==='member'&&uid!==session.uid)return alert('শুধু নিজের রশিদ দেখা যাবে।');
+    if(session.role!=='admin'&&session.role!=='member')return;
+    const html='<!doctype html><html lang="bn"><meta charset="utf-8"><title>চাঁদার রশিদ</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#172033}.receipt{max-width:620px;margin:auto;border:2px solid #1e3a5f;border-radius:12px;padding:24px}h2{text-align:center;margin:0 0 6px}.muted{text-align:center;color:#555}.line{display:flex;justify-content:space-between;border-bottom:1px dashed #bbb;padding:10px 0;gap:12px}.amount{text-align:center;font-size:24px;font-weight:bold;margin:20px 0;color:#087443}.foot{margin-top:24px;text-align:center;color:#555;font-size:13px}@media print{button{display:none}}</style><div class="receipt"><h2>অগ্রগামী শ্রমিক সমিতি</h2><div class="muted">চাঁদা জমার রশিদ</div><div class="line"><span>রশিদ নম্বর</span><strong>'+escapePaymentText(p.receiptNo)+'</strong></div><div class="line"><span>সদস্যের নাম</span><strong>'+escapePaymentText(member?.name||p.memberName)+'</strong></div><div class="line"><span>সদস্য আইডি</span><strong>'+escapePaymentText(p.memberId)+'</strong></div><div class="line"><span>জমার তারিখ</span><strong>'+escapePaymentText(p.paymentDate)+'</strong></div><div class="line"><span>জমার মাধ্যম</span><strong>'+escapePaymentText(p.method)+'</strong></div><div class="line"><span>লেনদেন নম্বর</span><strong>'+escapePaymentText(p.transactionId)+'</strong></div><div class="amount">'+fmt(p.amount)+'</div><div class="muted">অ্যাডমিন কর্তৃক যাচাইকৃত ও অনুমোদিত</div><div class="foot">Print থেকে Save as PDF নির্বাচন করে রশিদ সংরক্ষণ করুন।</div><p style="text-align:center"><button onclick="window.print()">রশিদ সংরক্ষণ / প্রিন্ট</button></p></div></html>';
+    const win=window.open('','_blank');if(!win)return alert('রশিদ খুলতে ব্রাউজারের পপ-আপ অনুমতি দিন।');
+    win.document.write(html);win.document.close();
+  };
 
   async function saveData() {
     if (session.role !== 'admin' || !secureReady) { alert('ডেটা সংরক্ষণের জন্য অ্যাডমিন লগইন ও Firebase সংযোগ প্রয়োজন।'); return false; }
@@ -961,10 +1089,15 @@
       el.classList.toggle('hidden', !isAdmin);
     });
 
+    const paymentForm = document.getElementById('paymentMemberForm');
+    const guestNotice = document.getElementById('paymentGuestNotice');
+    paymentForm.classList.toggle('hidden', !isMember);
+    guestNotice.classList.toggle('hidden', isMember || isAdmin);
     renderDashboard();
     renderOfficeLedger();
     renderMembers();
     renderVehicle();
+    renderPaymentRequests();
   }
 
   function renderSubscriptionStructure() {
