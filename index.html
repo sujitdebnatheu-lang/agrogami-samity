@@ -322,7 +322,7 @@
   <button class="active" onclick="switchTab('dashboard', this)">📊 সারসংক্ষেপ (Dashboard)</button>
   <button onclick="switchTab('members', this)">👥 চাঁদা ও বকেয়া (২৭ সদস্য)</button>
   <button onclick="switchTab('payments', this)">💳 চাঁদা জমা ও রশিদ</button>
-  <button onclick="switchTab('vehicle', this)">🚚 গাড়ির আয়-ব্যয়</button>
+  <button class="admin-only hidden" onclick="switchTab('vehicle', this)">🚚 গাড়ির আয়-ব্যয়</button>
 </nav>
 
 <main>
@@ -337,7 +337,7 @@
     </div>
 
     <div class="split-box">
-      <div class="card">
+      <div class="card admin-only hidden">
         <h3 style="margin-top:0;color:var(--primary)">🏦 নগদ তহবিল বিভাজন (ব্যাংক ও কোষাধ্যক্ষ)</h3>
         <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px">
           ব্যাংক ও কোষাধ্যক্ষের হাতে থাকা নগদ আলাদা করে প্রকৃত হিসাব অনুযায়ী লিখুন। অজানা অঙ্ক অ্যাপ অনুমান করবে না।
@@ -393,14 +393,14 @@
         <div id="officeLedgerSummary" style="margin-top:14px;font-size:0.9rem;line-height:1.7"></div>
       </div>
 
-      <div class="card">
+      <div class="card admin-only hidden">
         <h3 style="margin-top:0;color:var(--primary)">🏛️ সমিতির সর্বমোট সম্পদ ও বকেয়া স্থিতি</h3>
         <div id="assetSummary" style="font-size:0.92rem;line-height:1.8"></div>
       </div>
     </div>
 
     <!-- ডেস্কটপ স্টেটমেন্ট টেবিল -->
-    <div class="table-wrap desktop-only-view">
+    <div class="table-wrap desktop-only-view admin-only hidden">
       <table>
         <thead>
           <tr>
@@ -416,7 +416,7 @@
     </div>
 
     <!-- মোবাইল স্টেটমেন্ট কার্ড -->
-    <div class="mobile-cards-list" id="mobileStatementCards"></div>
+    <div class="mobile-cards-list admin-only hidden" id="mobileStatementCards"></div>
   </section>
 
   <!-- MEMBER PAYMENTS -->
@@ -470,7 +470,7 @@
   </section>
 
   <!-- VEHICLE -->
-  <section id="vehicle" class="section">
+  <section id="vehicle" class="section admin-only hidden">
     <div class="toolbar">
       <div>
         <strong style="color:var(--primary)">গাড়ির নং: ঢাকা মেট্রো-ন- ১৪-৮৭৩৮</strong> | চালক: <strong>01838582242</strong> | ক্রয়মূল্য: <strong>৳১,৬০,০০০</strong>
@@ -740,15 +740,15 @@
     const base = `/${ROOT_PATH}`;
     const [membersSnap, financeSnap, summarySnap, userMapSnap, uidMapSnap] = await Promise.all([
       get(ref(db, `${base}/shared/members`)),
-      get(ref(db, `${base}/shared/finance`)),
+      role === 'admin' ? get(ref(db, `${base}/shared/finance`)) : Promise.resolve(null),
       get(ref(db, `${base}/summary`)),
       get(ref(db, `${base}/userMap${role === 'admin' ? '' : '/' + user.uid}`)),
       role === 'admin' ? get(ref(db, `${base}/memberUidMap`)) : Promise.resolve(null)
     ]);
     const profiles = membersSnap.val() || {};
-    const finance = financeSnap.val() || {};
+    const finance = financeSnap?.val() || {};
     const mapped = userMapSnap.val() || {};
-    if (Object.keys(profiles).length !== 27 || !financeSnap.exists() || !summarySnap.exists()) {
+    if (Object.keys(profiles).length !== 27 || (role === 'admin' && !financeSnap?.exists()) || !summarySnap.exists()) {
       throw new Error('নিরাপদ ডেটা স্থানান্তর এখনো সম্পন্ন হয়নি। পুরোনো হিসাব অক্ষত আছে; অ্যাডমিনকে আগে নিরাপদ স্থানান্তর সম্পন্ন করতে হবে।');
     }
     if (role === 'member' && Number(mapped.memberId) !== Number(memberId)) {
@@ -821,7 +821,7 @@
         return { ...old, id:Number(id), ...p, months:old.months||{}, rentDue:old.rentDue };
       }); renderAll();
     });
-    watch('shared/finance', val => {
+    if (role === 'admin') watch('shared/finance', val => {
       const f = val || {}; appData.expectedPerMember=EXPECTED_PER_MEMBER;
       appData.vehicleCost=Number(f.vehicleCost||0); appData.bankBalance=Number(f.bankBalance||0);
       appData.vehicleLogs=Array.isArray(f.vehicleLogs)?f.vehicleLogs:[];
@@ -1187,32 +1187,22 @@
       const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
       const myRentDue = me ? getOfficeDueForMember(me) : 0;
       myBanner.classList.remove('hidden');
-      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(myRentDue)} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
+      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(getOfficeDueForMember(myMember))} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
     } else {
       myBanner.classList.add('hidden');
     }
 
-    document.getElementById('kpiGrid').innerHTML = `
-      <div class="card">
-        <div class="kpi-label">আদায়কৃত চাঁদা (২৭ সদস্য)</div>
-        <div class="kpi-value text-success">${fmt(allSubPaid)}</div>
-        <div class="kpi-sub">মোট প্রাপ্য: ${fmt(allExpected)}</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">সর্বমোট বকেয়া</div>
-        <div class="kpi-value text-danger">${fmt(allMemberDue)}</div>
-        <div class="kpi-sub">চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস ভাড়া: ${fmt(allRentDue)}</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">গাড়ি পরিচালনা নিট লাভ</div>
-        <div class="kpi-value">${fmt(vNetProfit)}</div>
-        <div class="kpi-sub">আয়: ${fmt(vIncome)} | ব্যয়: ${fmt(vExpense)}</div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">বর্তমান হাতে নগদ তহবিল</div>
-        <div class="kpi-value text-success">${treasurerCash === null ? 'হিসাব যোগ হয়নি' : fmt(totalCash)}</div>
-        <div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${treasurerCash === null ? 'অজানা' : fmt(treasurerCash)}</div>
-      </div>
+    const myMember = isMember ? appData.members.find(m => Number(m.id) === Number(session.memberId)) : null;
+    const myPaidForKpi = myMember ? getMemberPaid(myMember) : 0;
+    const mySubDueForKpi = Math.max(0, appData.expectedPerMember - myPaidForKpi);
+    document.getElementById('kpiGrid').innerHTML = isMember ? `
+      <div class="card"><div class="kpi-label">আপনার জমাকৃত চাঁদা</div><div class="kpi-value text-success">${fmt(myPaidForKpi)}</div><div class="kpi-sub">মোট প্রাপ্য: ${fmt(appData.expectedPerMember)}</div></div>
+      <div class="card"><div class="kpi-label">আপনার চাঁদা বকেয়া</div><div class="kpi-value text-danger">${fmt(mySubDueForKpi)}</div><div class="kpi-sub">আপনার অফিস ভাড়া বকেয়া: ${fmt(myRentDue)}</div></div>
+    ` : `
+      <div class="card"><div class="kpi-label">আদায়কৃত চাঁদা (২৭ সদস্য)</div><div class="kpi-value text-success">${fmt(allSubPaid)}</div><div class="kpi-sub">মোট প্রাপ্য: ${fmt(allExpected)}</div></div>
+      <div class="card"><div class="kpi-label">সর্বমোট বকেয়া</div><div class="kpi-value text-danger">${fmt(allMemberDue)}</div><div class="kpi-sub">চাঁদা বকেয়া: ${fmt(allSubDue)} | অফিস ভাড়া: ${fmt(allRentDue)}</div></div>
+      <div class="card"><div class="kpi-label">গাড়ি পরিচালনা নিট লাভ</div><div class="kpi-value">${fmt(vNetProfit)}</div><div class="kpi-sub">আয়: ${fmt(vIncome)} | ব্যয়: ${fmt(vExpense)}</div></div>
+      <div class="card"><div class="kpi-label">বর্তমান হাতে নগদ তহবিল</div><div class="kpi-value text-success">${treasurerCash === null ? 'হিসাব যোগ হয়নি' : fmt(totalCash)}</div><div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${treasurerCash === null ? 'অজানা' : fmt(treasurerCash)}</div></div>
     `;
 
     document.getElementById('bankInput').value = bankCash;

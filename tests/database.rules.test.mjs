@@ -35,10 +35,10 @@ before(async () => {
 
 after(async () => { if (env) await env.cleanup(); });
 
-test('authenticated members can read shared member profiles, finance and aggregate summary', async () => {
+test('members can read shared profiles and aggregate summary but not finance', async () => {
   const db = env.authenticatedContext(MEMBER01_UID).database();
   await assertSucceeds(get(ref(db, `${ROOT}/shared/members`)));
-  await assertSucceeds(get(ref(db, `${ROOT}/shared/finance`)));
+  await assertFails(get(ref(db, `${ROOT}/shared/finance`)));
   await assertSucceeds(get(ref(db, `${ROOT}/summary`)));
 });
 
@@ -71,6 +71,7 @@ test('members cannot write shared data, summary, or private data', async () => {
 test('admin can read all private data and write protected records', async () => {
   const db = env.authenticatedContext(ADMIN_UID).database();
   await assertSucceeds(get(ref(db, `${ROOT}/privateData`)));
+  await assertSucceeds(get(ref(db, `${ROOT}/shared/finance`)));
   await assertSucceeds(get(ref(db, `${ROOT}/userMap`)));
   await assertSucceeds(set(ref(db, `${ROOT}/shared/finance/expectedPerMember`), 10400));
   await assertSucceeds(set(ref(db, `${ROOT}/privateData/${MEMBER02_UID}/rentDue`), 100));

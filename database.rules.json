@@ -16,7 +16,7 @@
             ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
           },
           "finance": {
-            ".read": "auth != null",
+            ".read": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'",
             ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
           }
         },
