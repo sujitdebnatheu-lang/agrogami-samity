@@ -48,11 +48,11 @@
 - চলতি/ভবিষ্যৎ মাসের legacy entry secure_v2-এর সম্পন্ন চাঁদার হিসাবে নেওয়া হয় না; সেগুলো অপরিবর্তিত legacy backup-এ থাকে।
 
 স্থানান্তরের নিরাপদ ক্রম
-1. প্রথমে live_data_v1-এর ২৭ সদস্য, প্রতিটি মাসের টাকা, ভাড়া বকেয়া, গাড়ির আয়-ব্যয় ও ব্যাংক ব্যালেন্স আলাদাভাবে মিলিয়ে নিতে হবে।
-2. Firebase Authentication-এ member01–member27-এর প্রকৃত UID ও email মিলিয়ে দেখতে হবে।
+1. অ্যাডমিন setup পৃষ্ঠায় প্রবেশ করে পরিষ্কার করা JSON ব্যাকআপ নির্বাচন করে stageLegacyBackup চালাবেন। এই ধাপ সদস্যের পাসওয়ার্ড ক্ষেত্র বাদ দেয় এবং live_data_v1 আগে থেকে ভিন্ন থাকলে ওভাররাইট করে না।
+2. Firebase Authentication-এ member01–member27-এর প্রকৃত UID ও email যাচাই করতে হবে।
 3. Provisioning-এর আগে অ্যাডমিনকে নিশ্চিত করতে হবে যে callable response নিরাপদে গ্রহণ ও সংরক্ষণ করতে পারবেন।
 4. সব ২৭টি UID mapping সম্পূর্ণ ও সঠিক হওয়ার পরেই migrateLegacyData চালানো যাবে।
-5. Migration backup তৈরি করে এবং backup-এর সঙ্গে live legacy data মিলে কি না যাচাই করে।
+5. Migration backup তৈরি করে এবং backup-এর সঙ্গে staged legacy data মিলে কি না যাচাই করে; staged source মুছে ফেলে না।
 6. Migration-এর পর ২৭ সদস্যের profile, privateData, paid total, due total, rent due এবং vehicle হিসাব পুরোনো হিসাবের সঙ্গে হাতে মিলিয়ে দেখতে হবে।
 7. এই সব যাচাই সফল না হওয়া পর্যন্ত Realtime Database Rules প্রকাশ, Cloud Functions deploy বা নতুন ওয়েব অ্যাপ চালু করা যাবে না।
 
