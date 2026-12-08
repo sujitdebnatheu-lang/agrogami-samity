@@ -240,6 +240,55 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
   };
 });
 
+// Admin-only bulk reset. Validate every account before changing any password.
+// Plaintext passwords are returned only to the authenticated admin and are never stored/logged.
+exports.resetAllMemberPasswords = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
+  requireAdmin(request);
+  const auth = getAuth();
+  const db = getDatabase();
+  const mapSnap = await db.ref(`${V2_PATH}/memberUidMap`).get();
+  const uidMap = mapSnap.val() || {};
+  const accounts = [];
+
+  // Preflight all 27 mappings and Authentication accounts before changing anything.
+  for (let n = 1; n <= 27; n++) {
+    const loginId = `member${String(n).padStart(2, '0')}`;
+    const uid = uidMap[loginId];
+    if (typeof uid !== 'string' || !uid.trim()) {
+      throw new HttpsError('failed-precondition', `${loginId}-এর UID ম্যাপ পাওয়া যায়নি; কোনো পাসওয়ার্ড বদলানো হয়নি।`);
+    }
+    if (loginId === 'member01' && uid !== KNOWN_MEMBER01_UID) {
+      throw new HttpsError('failed-precondition', 'member01-এর UID মেলেনি; কোনো পাসওয়ার্ড বদলানো হয়নি।');
+    }
+    let user;
+    try { user = await auth.getUser(uid); }
+    catch (_) { throw new HttpsError('failed-precondition', `${loginId}-এর Authentication অ্যাকাউন্ট যাচাই হয়নি; কোনো পাসওয়ার্ড বদলানো হয়নি।`); }
+    const expectedEmail = `${loginId}@agrogami-shromik-samity.firebaseapp.com`;
+    if (user.email !== expectedEmail || user.disabled) {
+      throw new HttpsError('failed-precondition', `${loginId}-এর অ্যাকাউন্ট তথ্য/অবস্থা সঠিক নয়; কোনো পাসওয়ার্ড বদলানো হয়নি।`);
+    }
+    accounts.push({ loginId, uid, temporaryPassword: randomBytes(24).toString('base64url') });
+  }
+
+  const updated = [];
+  const failed = [];
+  for (const account of accounts) {
+    try {
+      await auth.updateUser(account.uid, { password: account.temporaryPassword });
+      updated.push({ loginId: account.loginId, temporaryPassword: account.temporaryPassword });
+    } catch (_) {
+      failed.push(account.loginId);
+    }
+  }
+  return {
+    success: updated.length === 27,
+    updatedCount: updated.length,
+    failed,
+    credentials: updated,
+    note: 'পাসওয়ার্ডগুলো ডেটাবেস বা লগে রাখা হয়নি; শুধু এই অ্যাডমিন উত্তরে ফেরত দেওয়া হয়েছে। CSV ডাউনলোড করে নিরাপদে রাখুন।'
+  };
+});
+
 // One-time, admin-only migration. Requires all 27 Auth UIDs first.
 // It preserves an untouched copy of the legacy node before writing secure_v2.
 exports.migrateLegacyData = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {

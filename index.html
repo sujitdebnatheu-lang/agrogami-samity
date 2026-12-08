@@ -313,6 +313,7 @@
     <button class="btn-light" onclick="document.getElementById('importFile').click()">রিস্টোর</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
     <button class="btn-light admin-only hidden" onclick="resetDefaultData()">ডিফল্ট ডাটা</button>
+    <button class="btn-light admin-only hidden" id="resetAllMemberPasswordsBtn" onclick="resetAllMemberPasswords()">২৭ সদস্যের নতুন পাসওয়ার্ড ও CSV</button>
     <button class="btn-light hidden" id="changePasswordBtn" onclick="changeMyPassword()">পাসওয়ার্ড পরিবর্তন</button>
     <button class="btn-light hidden" id="logoutBtn" onclick="logoutUser()">লগআউট</button>
   </div>
@@ -628,6 +629,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getDatabase, ref, set, update, get, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 
   const APP_PUBLIC_URL = ""; // অনলাইনে পাবলিশ করার পর লিংকটি এখানে বসান, যেমন: "https://example.github.io/samity/"
 
@@ -722,6 +724,7 @@
   const fbApp = initializeApp(FIREBASE_CONFIG);
   const db = getDatabase(fbApp);
   const auth = getAuth(fbApp);
+  const functions = getFunctions(fbApp, "us-central1");
   let unsubscribeFns = [];
   let uidByMemberId = {};
   let userMapByUid = {};
@@ -1065,6 +1068,48 @@
       renderAll();
     } catch(e) { manualAuthFlow = false; console.error(e); try { await signOut(auth); } catch(_) {} session={role:'guest',memberId:null,uid:null}; secureReady=false; appData=normalizeData(null); renderAll(); alert(e.message==='Firebase: Error (auth/invalid-credential).'?'লগইন আইডি বা পাসওয়ার্ড সঠিক নয়।':(e.message||'লগইন করা যায়নি।')); }
   };
+  window.resetAllMemberPasswords = async function() {
+    if (session.role !== 'admin' || !auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+      return alert('শুধু অনুমোদিত অ্যাডমিন এই কাজ করতে পারবেন।');
+    }
+    const confirmed = confirm('সতর্কতা: ২৭ জনের বর্তমান সব পাসওয়ার্ড বদলে নতুন আলাদা পাসওয়ার্ড তৈরি হবে। পুরোনো পাসওয়ার্ড আর কাজ করবে না। নতুন পাসওয়ার্ডের CSV ডাউনলোড করে নিরাপদে রাখতে হবে। চালাবেন?');
+    if (!confirmed) return;
+    const button = document.getElementById('resetAllMemberPasswordsBtn');
+    button.disabled = true;
+    button.textContent = 'পাসওয়ার্ড তৈরি হচ্ছে…';
+    try {
+      const resetAll = httpsCallable(functions, 'resetAllMemberPasswords');
+      const response = await resetAll({});
+      const data = response.data || {};
+      const credentials = Array.isArray(data.credentials) ? data.credentials : [];
+      if (credentials.length) {
+        const csv = '\uFEFFLogin ID,Temporary Password\n' +
+          credentials.map(row => row.loginId + ',' + row.temporaryPassword).join('\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'agrogami-all-27-member-passwords.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      if (data.success && credentials.length === 27) {
+        alert('সফল! ২৭ জনের নতুন পাসওয়ার্ডের CSV ডাউনলোড হয়েছে। ফাইলটি নিরাপদে রাখুন এবং প্রত্যেক সদস্যকে শুধু তাঁর নিজের পাসওয়ার্ড দিন।');
+      } else {
+        alert('সতর্কতা: ' + (data.updatedCount || credentials.length) + 'টি পাসওয়ার্ড বদলেছে; ' +
+          ((data.failed || []).join(', ') || 'কিছু অ্যাকাউন্ট সম্পন্ন হয়নি') +
+          '। পরিবর্তিত অ্যাকাউন্টগুলোর পাসওয়ার্ড CSV-তে ডাউনলোড হয়েছে। CSV নিরাপদে না পাওয়া পর্যন্ত কাউকে লগইন করতে বলবেন না।');
+      }
+    } catch (error) {
+      console.error(error);
+      alert('পাসওয়ার্ড পরিবর্তন করা যায়নি। কোনো পরিবর্তন হয়েছে কি না নিশ্চিত না হয়ে আবার চেষ্টা করবেন না। Firebase Functions deploy/সংযোগ যাচাই করতে হবে।');
+    } finally {
+      button.disabled = false;
+      button.textContent = '২৭ সদস্যের নতুন পাসওয়ার্ড ও CSV';
+    }
+  };
+
   window.changeMyPassword = async function() {
     if (!auth.currentUser) return alert('আগে লগইন করুন।');
     const next = prompt('নতুন পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর):');

@@ -146,6 +146,25 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.ok(created.every(item => typeof item.temporaryPassword === 'string' && item.temporaryPassword.length >= 32));
   assert.ok(provisionResult.results.find(item => item.loginId === 'member01').status === 'existing_account_preserved');
 
+  // Bulk password reset is admin-only and preserves all 27 existing UIDs.
+  const bulkDenied = await callFunction('resetAllMemberPasswords', memberToken);
+  assert.equal(bulkDenied.response.ok, false, 'a normal member must not reset all passwords');
+  const beforeUidMap = (await db.ref(`${V2_PATH}/memberUidMap`).get()).val();
+  const bulkReset = await callFunction('resetAllMemberPasswords', adminToken);
+  assert.equal(bulkReset.response.ok, true, JSON.stringify(bulkReset.body));
+  const bulkResult = bulkReset.body.result;
+  assert.equal(bulkResult.success, true);
+  assert.equal(bulkResult.updatedCount, 27);
+  assert.equal(bulkResult.credentials.length, 27);
+  assert.equal(new Set(bulkResult.credentials.map(item => item.temporaryPassword)).size, 27);
+  assert.deepEqual((await db.ref(`${V2_PATH}/memberUidMap`).get()).val(), beforeUidMap);
+  assert.equal(JSON.stringify((await db.ref(V2_PATH).get()).val()).includes('temporaryPassword'), false,
+    'plaintext passwords must not be stored in Realtime Database');
+  for (const credential of bulkResult.credentials) {
+    const email = `${credential.loginId}@agrogami-shromik-samity.firebaseapp.com`;
+    const freshToken = await signIn(email, credential.temporaryPassword);
+    assert.ok(freshToken, `${credential.loginId} should sign in with its new password`);
+  }
   const repeatStage = await callFunction('stageLegacyBackup', adminToken, { backup: legacy });
   assert.equal(repeatStage.response.ok, true, 'identical backup staging should be safely repeatable');
   assert.equal(repeatStage.body.result.alreadyStaged, true);
@@ -199,7 +218,7 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(storedMappings.includes(firstTemporaryPassword), false);
   assert.equal(storedMappings.includes(secondTemporaryPassword), false, 'plaintext passwords must never be stored in RTDB');
 
-  // Provisioning must not reset the already-existing member01 password.
+  // Bulk reset must rotate member01 too; the old password must stop working.
   const oldPasswordLogin = await fetch(
     `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
     {
@@ -208,7 +227,10 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
       body: JSON.stringify({ email: member01Email, password: existingPassword, returnSecureToken: true })
     }
   );
-  assert.equal(oldPasswordLogin.ok, true, 'member01 existing password must remain valid');
+  assert.equal(oldPasswordLogin.ok, false, 'member01 old password must stop working after bulk reset');
+  const member01Credential = bulkResult.credentials.find(item => item.loginId === 'member01');
+  assert.ok(member01Credential);
+  assert.ok((await signIn(member01Email, member01Credential.temporaryPassword)).length > 0);
 
   const migration = await callFunction('migrateLegacyData', adminToken);
   assert.equal(migration.response.ok, true, JSON.stringify(migration.body));
