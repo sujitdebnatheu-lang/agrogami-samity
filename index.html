@@ -786,12 +786,10 @@
     secureReady = true;
     document.getElementById('syncStatus').textContent = '🟢 নিরাপদ লাইভ ডেটা সংযুক্ত';
     if (role === 'admin') {
+      // Derive the summary locally on login. Never write accounting data merely
+      // because the admin opened the dashboard; explicit admin actions own writes.
       appData.expectedPerMember = EXPECTED_PER_MEMBER;
       appData.summary = buildAggregateSummary();
-      update(ref(db), {
-        [`${ROOT_PATH}/shared/finance/expectedPerMember`]: EXPECTED_PER_MEMBER,
-        [`${ROOT_PATH}/summary`]: appData.summary
-      }).catch(error => console.warn('হালনাগাদ মাসিক সারাংশ Firebase-এ লেখা যায়নি:', error));
     }
     renderAll();
 
