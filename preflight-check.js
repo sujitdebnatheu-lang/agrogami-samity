@@ -15,7 +15,7 @@ const adminRule = "auth != null && auth.uid === '" + admin + "'";
 const defaultData = html.match(/const DEFAULT_DATA = \{([\s\S]*?)\n  \};/);
 const checks = [
   ['RTDB rules JSON parses', !!rules.rules],
-  ['legacy live_data_v1 has no client-facing rules', !rules.rules.agrogami_shromik_samity?.live_data_v1],
+  ['legacy staging and migration backups are admin-only', rules.rules.agrogami_shromik_samity?.live_data_v1?.['.read'] === adminRule && rules.rules.agrogami_shromik_samity.live_data_v1['.write'] === adminRule && rules.rules.agrogami_shromik_samity?.migration_backups?.['.read'] === adminRule && rules.rules.agrogami_shromik_samity.migration_backups['.write'] === adminRule],
   ['privateData parent read is admin-only', secure?.privateData?.['.read'] === adminRule],
   ['member privateData read is own UID or admin', secure?.privateData?.$uid?.['.read']?.includes('auth.uid === $uid') && secure.privateData.$uid['.read'].includes(admin)],
   ['privateData writes are admin-only', secure?.privateData?.$uid?.['.write'] === adminRule],
@@ -25,6 +25,7 @@ const checks = [
   ['JSON staging removes plaintext member passwords', !!stageFunction && stageFunction.includes("delete member.password")],
   ['JSON staging refuses to overwrite different legacy data', !!stageFunction && stageFunction.includes('Firebase-এ আগে থেকেই ভিন্ন পুরোনো হিসাব আছে')],
   ['setup page exposes the authenticated JSON staging step', read('setup.html').includes("httpsCallable(functions, 'stageLegacyBackup')") && read('setup.html').includes('backupFile')],
+  ['Spark setup uses browser Firebase SDK without Cloud Functions', read('setup-free.html').includes('createUserWithEmailAndPassword') && read('setup-free.html').includes('migration_backups/live_data_v1_before_secure_v2') && !read('setup-free.html').includes('httpsCallable')],
   ['provisioner requires 27 distinct member IDs', functions.includes('oldMembers.length !== 27') && functions.includes('new Set(ids).size !== 27')],
   ['member01 cannot be recreated if missing', functions.includes('আগে থেকে থাকা member01 অ্যাকাউন্টটি পাওয়া যায়নি')],
   ['new accounts get random unique temporary passwords', functions.includes("randomBytes(24).toString('base64url')")],
