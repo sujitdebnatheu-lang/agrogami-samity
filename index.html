@@ -320,12 +320,30 @@
 
 <nav class="tabs">
   <button class="active" onclick="switchTab('dashboard', this)">📊 সারসংক্ষেপ (Dashboard)</button>
+  <button class="admin-only hidden" onclick="switchTab('fundPosition', this)">💰 সমিতির পূর্ণ আর্থিক অবস্থান</button>
   <button onclick="switchTab('members', this)">👥 চাঁদা ও বকেয়া (২৭ সদস্য)</button>
   <button onclick="switchTab('payments', this)">💳 চাঁদা জমা ও রশিদ</button>
   <button class="admin-only hidden" onclick="switchTab('vehicle', this)">🚚 গাড়ির আয়-ব্যয়</button>
 </nav>
 
 <main>
+  <!-- ADMIN-ONLY FUND POSITION DASHBOARD: kept separate from the existing dashboard -->
+  <section id="fundPosition" class="section admin-only hidden">
+    <div class="card" style="margin-bottom:16px">
+      <h2 style="margin:0 0 8px;color:var(--primary)">💰 সমিতির পূর্ণ আর্থিক অবস্থান</h2>
+      <p style="margin:0;color:var(--muted);font-size:0.9rem">শুরু থেকে আদায়কৃত চাঁদা, গাড়ির স্থায়ী সম্পদ ও গাড়ির আয়-ব্যয় মিলিয়ে বর্তমান তহবিলের হিসাব। এই অংশটি শুধু অ্যাডমিন দেখতে পারবেন।</p>
+    </div>
+    <div id="fundPositionDashboard" class="grid-4"></div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0;color:var(--primary)">হিসাবের ধাপ</h3>
+      <div id="fundPositionCalculation" style="line-height:1.9"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0;color:var(--primary)">কোষাধ্যক্ষের ক্যাশ মিল</h3>
+      <div id="fundPositionCashCheck" style="line-height:1.9"></div>
+    </div>
+  </section>
+
   <!-- DASHBOARD -->
   <section id="dashboard" class="section active">
     <div id="myDashboardBanner" class="privacy-banner hidden"></div>
@@ -1119,6 +1137,7 @@
     paymentForm.classList.toggle('hidden', !isMember);
     guestNotice.classList.toggle('hidden', isMember || isAdmin);
     renderDashboard();
+    renderFundPositionDashboard();
     renderOfficeLedger();
     renderMembers();
     renderVehicle();
@@ -1155,6 +1174,71 @@
         <strong style="font-size:1.05rem;color:var(--success)">৳${total.toLocaleString('en-IN')}</strong>
         (২৭ জনে ৳${(total * 27).toLocaleString('en-IN')})
       </div>`;
+  }
+
+  function renderFundPositionDashboard() {
+    const target = document.getElementById('fundPositionDashboard');
+    const calculation = document.getElementById('fundPositionCalculation');
+    const cashCheck = document.getElementById('fundPositionCashCheck');
+    if (!target || !calculation || !cashCheck || session.role !== 'admin') return;
+
+    const aggregate = appData.summary || buildAggregateSummary();
+    const totalChanda = Number(aggregate.totalPaid || 0);
+    const vehicleCost = Number(appData.vehicleCost || 0);
+    const vehicleIncome = appData.vehicleLogs.reduce((sum, item) => sum + Number(item.income || 0), 0);
+    const vehicleExpense = appData.vehicleLogs.reduce((sum, item) => sum + Number(item.expense || 0), 0);
+    const vehicleNet = vehicleIncome - vehicleExpense;
+    const chandaAfterAsset = totalChanda - vehicleCost;
+    const totalFund = chandaAfterAsset + vehicleNet;
+    const bank = Number(appData.bankBalance || 0);
+    const expectedCash = totalFund - bank;
+    const actualCash = appData.treasurerCash;
+    const difference = actualCash === null ? null : Number(actualCash) - expectedCash;
+
+    const metric = (label, value, note, color='var(--text)') => `
+      <div class="card">
+        <div class="kpi-label">${label}</div>
+        <div class="kpi-value" style="color:${color}">${fmt(value)}</div>
+        <div class="kpi-sub">${note}</div>
+      </div>`;
+    target.innerHTML = [
+      metric('শুরু থেকে মোট চাঁদা আদায়', totalChanda, '২৭ সদস্যের জমাকৃত চাঁদা', 'var(--success)'),
+      metric('গাড়ি কেনায় স্থায়ী সম্পদ', vehicleCost, 'চাঁদা তহবিল থেকে বাদ', 'var(--primary)'),
+      metric('গাড়ির মোট আয়', vehicleIncome, 'গাড়ির সব রেকর্ডকৃত আয়', 'var(--success)'),
+      metric('গাড়ির মোট পরিচালন ব্যয়', vehicleExpense, 'গাড়ির সব রেকর্ডকৃত ব্যয়', 'var(--danger)'),
+      metric('চাঁদার অবশিষ্ট অংশ', chandaAfterAsset, 'মোট চাঁদা − গাড়ি কেনা'),
+      metric('গাড়ির নিট আয়', vehicleNet, 'গাড়ির আয় − পরিচালন ব্যয়', vehicleNet >= 0 ? 'var(--success)' : 'var(--danger)'),
+      metric('বর্তমান মোট তহবিল', totalFund, 'চাঁদার অবশিষ্ট + গাড়ির নিট আয়', 'var(--primary)'),
+      metric('ব্যাংকে বর্তমানে জমা', bank, 'বর্তমান ব্যাংক ব্যালেন্স', 'var(--success)')
+    ].join('');
+
+    calculation.innerHTML = `
+      <div>১. শুরু থেকে মোট আদায়কৃত চাঁদা: <strong>${fmt(totalChanda)}</strong></div>
+      <div>২. বাদ: গাড়ি কেনার স্থায়ী সম্পদ: <strong>${fmt(vehicleCost)}</strong></div>
+      <div>৩. চাঁদার অবশিষ্ট: <strong>${fmt(chandaAfterAsset)}</strong></div>
+      <div>৪. যোগ: গাড়ির মোট আয়: <strong>${fmt(vehicleIncome)}</strong></div>
+      <div>৫. বাদ: গাড়ির পরিচালন ব্যয়: <strong>${fmt(vehicleExpense)}</strong></div>
+      <div>৬. গাড়ির নিট আয়: <strong>${fmt(vehicleNet)}</strong></div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:10px 0" />
+      <div style="font-size:1.05rem">বর্তমান মোট তহবিল: <strong>${fmt(totalFund)}</strong></div>
+      <div>বাদ: ব্যাংকে জমা: <strong>${fmt(bank)}</strong></div>
+      <div style="font-size:1.1rem;color:var(--primary)">কোষাধ্যক্ষের কাছে হিসাবমতে থাকার কথা: <strong>${fmt(expectedCash)}</strong></div>
+      <p class="help-text">সূত্র: চাঁদা আদায় − গাড়ি কেনা + গাড়ির আয় − গাড়ির পরিচালন ব্যয় − ব্যাংক ব্যালেন্স। গাড়ি কেনার মূল্য স্থায়ী সম্পদ; গাড়ির পরিচালন ব্যয়ের সঙ্গে দ্বিগুণ গণনা করা হয়নি।</p>
+    `;
+
+    if (actualCash === null) {
+      cashCheck.innerHTML = `<div>হিসাবমতে কোষাধ্যক্ষের কাছে থাকার কথা: <strong>${fmt(expectedCash)}</strong></div>
+        <div>বাস্তবে কোষাধ্যক্ষের হাতে কত আছে: <strong class="text-warning">এখনো প্রকৃত ক্যাশ যোগ করা হয়নি</strong></div>
+        <p class="help-text">আগের ড্যাশবোর্ডের “কোষাধ্যক্ষের হাতে প্রকৃত নগদ” ঘরে বাস্তব অঙ্ক যোগ করলে এখানে হিসাবের সঙ্গে পার্থক্য দেখাবে।</p>`;
+    } else {
+      const absDiff = Math.abs(difference);
+      const label = absDiff < 0.005 ? 'হিসাব মিলেছে' : difference > 0 ? 'হিসাবের চেয়ে বেশি নগদ আছে' : 'হিসাব অনুযায়ী নগদ ঘাটতি';
+      const color = absDiff < 0.005 ? 'var(--success)' : 'var(--danger)';
+      cashCheck.innerHTML = `<div>হিসাবমতে কোষাধ্যক্ষের কাছে থাকার কথা: <strong>${fmt(expectedCash)}</strong></div>
+        <div>বাস্তবে কোষাধ্যক্ষের হাতে আছে: <strong>${fmt(actualCash)}</strong></div>
+        <div style="font-size:1.08rem;color:${color}">${label}: <strong>${fmt(absDiff)}</strong></div>
+        <p class="help-text">বাস্তব ক্যাশ আগের ড্যাশবোর্ডের ক্যাশ আপডেট ঘর থেকে নেওয়া হয়েছে। অন্য কোনো আয়, খরচ বা উত্তোলন এই সূত্রের বাইরে থাকলে সেই লেনদেন যোগ করে হিসাব মিলিয়ে নিতে হবে।</p>`;
+    }
   }
 
   function renderDashboard() {
