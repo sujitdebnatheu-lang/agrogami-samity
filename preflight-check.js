@@ -68,3 +68,5 @@ for (const [name, ok] of checks) {
   if (!ok) failed = true;
 }
 if (failed) process.exit(1);
+
+// Finance access is administrator-only; member clients do not read this node.
