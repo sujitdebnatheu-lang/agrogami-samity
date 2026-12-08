@@ -44,6 +44,18 @@ jobs:
           Path("/tmp/agrogami-index.mjs").write_text(scripts[0], encoding="utf-8")
           PY
           node --check /tmp/agrogami-index.mjs
+      - name: Check browser-only setup JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("setup-free.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script type="module">([\s\S]*?)</script>', html)
+          if len(scripts) != 1:
+              raise SystemExit("Expected exactly one module script in setup-free.html")
+          Path("/tmp/agrogami-setup-free.mjs").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/agrogami-setup-free.mjs
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
@@ -58,4 +70,4 @@ jobs:
       - name: Run database rules tests
         run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "node --test tests/database.rules.test.mjs"
       - name: Run full Auth and migration integration tests in emulators
-        run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only auth,database,functions "node --test tests/migration-emulator.test.cjs"
+        run: npx firebase emulators:exec --config firebase.test.json --project agrogami-shromik-samity-emulator --only auth,database,functions "node --test tests/migration-emulator.test.cjs"

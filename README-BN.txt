@@ -3,7 +3,10 @@
 প্রকল্পের মূল ফাইল
 - index.html: Firebase Authentication-ভিত্তিক ওয়েব অ্যাপ।
 - database.rules.json: UID-ভিত্তিক Realtime Database নিরাপত্তা নিয়ম।
-- functions/: সদস্য অ্যাকাউন্ট প্রস্তুত ও পুরোনো হিসাব স্থানান্তরের Cloud Functions।
+- setup-free.html: Spark plan-এ Cloud Functions ছাড়াই ব্রাউজার থেকে নিরাপদ সেটআপ ও স্থানান্তর।
+- functions/: কেবল Emulator integration test ও রেফারেন্সের জন্য; বাস্তবে deploy করা হবে না।
+- firebase.json: শুধু Realtime Database rules; production config-এ Cloud Functions নেই।
+- firebase.test.json: CI/Emulator-এর জন্য আলাদা Functions test config।
 - functions/accounting.js: বাংলাদেশ সময় অনুযায়ী সম্পন্ন মাস ও চাঁদার হিসাব।
 - tests/: হিসাব, Database Rules এবং Auth/ডেটা স্থানান্তরের Emulator integration পরীক্ষা।
 - preflight-check.js: নিরাপত্তা ও স্থানান্তর-পূর্ব স্থির কোড যাচাই।
@@ -12,6 +15,7 @@
 - GitHub Actions-এ JavaScript syntax, হিসাবের সীমা, preflight এবং Firebase Realtime Database Rules Emulator পরীক্ষা চালানো হয়।
 - Emulator পরীক্ষা সফল হলেও এটি বাস্তব Firebase-এর ২৭টি সদস্য, Auth UID, পুরোনো হিসাব বা লাইভ ব্যাকআপ যাচাই করে না।
 - বাস্তব Firebase-এর তথ্য এখনো এই কোড-পর্যালোচনা থেকে যাচাই করা হয়নি।
+- ব্যবহারকারীর বিনামূল্যের পরিকল্পনা বজায় রাখতে Cloud Functions deploy করা হবে না; Spark browser setup ব্যবহার হবে।
 - Firebase Rules, Cloud Functions বা Hosting-এ কোনো Deploy করার আগে বাস্তব ডেটা ও ব্যাকআপ আলাদাভাবে যাচাই করতে হবে।
 - পুরোনো live_data_v1 কখনো মুছবেন না। Migration function সেটি অপরিবর্তিত রেখে আলাদা backup তৈরি করে।
 - ব্যবহারকারীর স্পষ্ট অনুমতি ছাড়া Firebase billing plan পরিবর্তন বা কোনো live deployment করা যাবে না।
@@ -41,20 +45,21 @@
 - এপ্রিল–অক্টোবর ২০২৫: প্রতি মাস ২০০ টাকা।
 - নভেম্বর ২০২৫–মার্চ ২০২৬: প্রতি মাস ১,০০০ টাকা।
 - এপ্রিল ২০২৬ থেকে: প্রতি মাস ৫০০ টাকা।
-- ২০২৬ সালের ৭ ডিসেম্বর পর্যন্ত নভেম্বর ২০২৬-সহ ২০টি সম্পন্ন মাস; সদস্যপ্রতি প্রত্যাশিত চাঁদা ১০,৪০০ টাকা।
+- ২০২৬ সালের ৮ ডিসেম্বর পর্যন্ত নভেম্বর ২০২৬-সহ ২০টি সম্পন্ন মাস; সদস্যপ্রতি প্রত্যাশিত চাঁদা ১০,৪০০ টাকা।
 - বাংলাদেশ সময় ১ জানুয়ারি ২০২৭ থেকে ডিসেম্বর ২০২৬-সহ ২১টি সম্পন্ন মাস; সদস্যপ্রতি প্রত্যাশিত চাঁদা ১০,৯০০ টাকা।
 - পরবর্তী মাসগুলোও একই নিয়মে স্বয়ংক্রিয়ভাবে যোগ হবে।
 - Migration পুরোনো metadata-র fixed expectedPerMember মান ব্যবহার করে না; সম্পন্ন মাসের তালিকা থেকে হিসাব করে।
 - চলতি/ভবিষ্যৎ মাসের legacy entry secure_v2-এর সম্পন্ন চাঁদার হিসাবে নেওয়া হয় না; সেগুলো অপরিবর্তিত legacy backup-এ থাকে।
 
 স্থানান্তরের নিরাপদ ক্রম
-1. অ্যাডমিন setup পৃষ্ঠায় প্রবেশ করে পরিষ্কার করা JSON ব্যাকআপ নির্বাচন করে stageLegacyBackup চালাবেন। এই ধাপ সদস্যের পাসওয়ার্ড ক্ষেত্র বাদ দেয় এবং live_data_v1 আগে থেকে ভিন্ন থাকলে ওভাররাইট করে না।
-2. Firebase Authentication-এ member01–member27-এর প্রকৃত UID ও email যাচাই করতে হবে।
-3. Provisioning-এর আগে অ্যাডমিনকে নিশ্চিত করতে হবে যে callable response নিরাপদে গ্রহণ ও সংরক্ষণ করতে পারবেন।
-4. সব ২৭টি UID mapping সম্পূর্ণ ও সঠিক হওয়ার পরেই migrateLegacyData চালানো যাবে।
-5. Migration backup তৈরি করে এবং backup-এর সঙ্গে staged legacy data মিলে কি না যাচাই করে; staged source মুছে ফেলে না।
-6. Migration-এর পর ২৭ সদস্যের profile, privateData, paid total, due total, rent due এবং vehicle হিসাব পুরোনো হিসাবের সঙ্গে হাতে মিলিয়ে দেখতে হবে।
-7. এই সব যাচাই সফল না হওয়া পর্যন্ত Realtime Database Rules প্রকাশ, Cloud Functions deploy বা নতুন ওয়েব অ্যাপ চালু করা যাবে না।
+1. প্রথমে Firebase Console > Realtime Database > Rules-এ repository-র database.rules.json-এর সম্পূর্ণ নিয়ম বসিয়ে Publish করতে হবে। এতে পুরোনো live_data_v1 ও migration_backups কেবল অ্যাডমিন UID পড়তে/লিখতে পারবেন।
+2. GitHub Pages-এর setup-free.html খুলে অ্যাডমিন হিসেবে প্রবেশ করুন।
+3. পরিষ্কার করা JSON ব্যাকআপ নির্বাচন করে ধাপ ১ চালান। পাসওয়ার্ড ক্ষেত্র বাদ যাবে; আগে থেকে ভিন্ন backup থাকলে ওভাররাইট হবে না।
+4. ধাপ ২ চালালে member01-এর পরিচিত UID যুক্ত হবে এবং member02–member27-এর জন্য আলাদা random অস্থায়ী পাসওয়ার্ডে নতুন Auth account তৈরি হবে। আগে থেকে থাকা UID mapping অপরিবর্তিত থাকবে।
+5. CSV পাসওয়ার্ড তালিকা ডাউনলোড করে নিরাপদে রাখুন। কোনো সদস্যের পাসওয়ার্ড হারাবেন না।
+6. সব ২৭টি UID mapping সম্পূর্ণ হওয়ার পরেই ধাপ ৩ চালান। এটি প্রথমে পূর্ণ backup তৈরি করে; তারপর এক atomic Realtime Database update-এ secure_v2 লিখে। পুরোনো live_data_v1 মুছে না।
+7. Migration-এর পর ২৭ সদস্যের profile, privateData, paid total, due total, rent due এবং vehicle হিসাব পুরোনো backup-এর সঙ্গে হাতে মিলিয়ে দেখতে হবে।
+8. Cloud Functions deploy করবেন না এবং Firebase billing plan পরিবর্তন করবেন না। GitHub Pages-এ setup-free.html প্রকাশ ও Realtime Database rules প্রকাশ আলাদা কাজ।
 
 পরীক্ষা চালানো
 Node.js 20 বা পরবর্তী সংস্করণে:

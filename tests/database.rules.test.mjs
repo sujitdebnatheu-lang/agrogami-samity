@@ -115,3 +115,24 @@ test('only the admin can approve or reject a payment request', async () => {
   await assertSucceeds(get(ref(adminDb, `${ROOT}/paymentRequests`)));
   await assertSucceeds(update(ref(adminDb, `${ROOT}/paymentRequests/${MEMBER01_UID}/request-001`), {status:'approved', receiptNo:'AGS-TEST'}));
 });
+
+test('only the admin can read and write the legacy staging node and migration backups', async () => {
+  const adminDb = env.authenticatedContext(ADMIN_UID).database();
+  const memberDb = env.authenticatedContext(MEMBER01_UID).database();
+  const legacyPath = 'agrogami_shromik_samity/live_data_v1';
+  const backupPath = 'agrogami_shromik_samity/migration_backups/live_data_v1_before_secure_v2';
+  await assertSucceeds(set(ref(adminDb, legacyPath), { members: [] }));
+  await assertSucceeds(get(ref(adminDb, legacyPath)));
+  await assertFails(get(ref(memberDb, legacyPath)));
+  await assertFails(set(ref(memberDb, legacyPath), { members: [] }));
+  await assertSucceeds(set(ref(adminDb, backupPath), { backedUpAt: 'test', data: { members: [] } }));
+  await assertSucceeds(get(ref(adminDb, backupPath)));
+  await assertFails(get(ref(memberDb, backupPath)));
+  await assertFails(set(ref(memberDb, backupPath), { data: {} }));
+});
+
+test('unauthenticated users cannot access legacy staging or migration backups', async () => {
+  const db = env.unauthenticatedContext().database();
+  await assertFails(get(ref(db, 'agrogami_shromik_samity/live_data_v1')));
+  await assertFails(get(ref(db, 'agrogami_shromik_samity/migration_backups')));
+});
