@@ -9,12 +9,16 @@ const accounting = read('functions/accounting.js');
 const officeLedger = read('functions/office-ledger.js');
 const html = read('index.html');
 const readme = read('README-BN.txt');
+const firebaseConfig = JSON.parse(read('firebase.json'));
+const firebaseTestConfig = JSON.parse(read('firebase.test.json'));
 const secure = rules.rules?.agrogami_shromik_samity?.secure_v2;
 const admin = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
 const adminRule = "auth != null && auth.uid === '" + admin + "'";
 const defaultData = html.match(/const DEFAULT_DATA = \{([\s\S]*?)\n  \};/);
 const checks = [
   ['RTDB rules JSON parses', !!rules.rules],
+  ['production Firebase config does not deploy Cloud Functions', !firebaseConfig.functions],
+  ['Cloud Functions are isolated to the emulator-only config', firebaseTestConfig.functions?.[0]?.source === 'functions' && firebaseTestConfig.emulators?.functions?.port === 5001],
   ['legacy staging and migration backups are admin-only', rules.rules.agrogami_shromik_samity?.live_data_v1?.['.read'] === adminRule && rules.rules.agrogami_shromik_samity.live_data_v1['.write'] === adminRule && rules.rules.agrogami_shromik_samity?.migration_backups?.['.read'] === adminRule && rules.rules.agrogami_shromik_samity.migration_backups['.write'] === adminRule],
   ['privateData parent read is admin-only', secure?.privateData?.['.read'] === adminRule],
   ['member privateData read is own UID or admin', secure?.privateData?.$uid?.['.read']?.includes('auth.uid === $uid') && secure.privateData.$uid['.read'].includes(admin)],
