@@ -1213,13 +1213,30 @@
     document.getElementById('dashBankCash').textContent = fmt(bankCash);
     document.getElementById('dashTreasurerCash').textContent = treasurerCash === null ? 'অজানা' : fmt(treasurerCash);
 
+    const totalChandaAndVehicleIncome = allSubPaid + vIncome;
+    const totalRecordedCollections = totalChandaAndVehicleIncome + officeCollected;
     document.getElementById('assetSummary').innerHTML = `
-      <div>• <strong>সমিতি:</strong> অগ্রগামী শ্রমিক সমিতি (Osmani Nagar, Sylhet)</div>
-      <div>• <strong>ব্যাংক:</strong> ${fmt(bankCash)} | <strong>কোষাধ্যক্ষের নগদ:</strong> ${treasurerCash === null ? 'অজানা' : fmt(treasurerCash)}</div>
-      <div>• <strong>স্থায়ী সম্পদ (পিক-আপ গাড়ি ক্রয়মূল্য):</strong> ${fmt(appData.vehicleCost)}</div>
-      <div>• <strong>নগদ ও ব্যাংকসহ মোট স্থিতি:</strong> <span style="color:var(--primary);font-weight:700">${totalAssets === null ? 'ক্যাশের অঙ্ক যোগ হয়নি' : fmt(totalAssets)}</span></div>
-      <div>• <strong>সদস্যদের মোট বকেয়া (পাওনা):</strong> <span class="text-success" style="font-weight:700">${fmt(allMemberDue)}</span></div>
-      <div>• <strong>গাড়ির মূলধন পুনরুদ্ধার হার:</strong> ${recoveryPct}% (বাকি: ${fmt(Math.max(0, appData.vehicleCost - vNetProfit))})</div>
+      <div style="padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;margin-bottom:12px">
+        <div style="font-weight:700;color:var(--primary)">সর্বমোট চাঁদা ও গাড়ির আয় আদায়</div>
+        <div style="font-size:1.35rem;font-weight:800;color:var(--success);margin-top:4px">${fmt(totalChandaAndVehicleIncome)}</div>
+        <div style="font-size:0.82rem;color:var(--muted)">চাঁদা ${fmt(allSubPaid)} + গাড়ির আয় ${fmt(vIncome)}; অফিস খরচের আলাদা আদায় ${fmt(officeCollected)}</div>
+      </div>
+      <div style="font-weight:700;margin:8px 0 5px;color:var(--primary)">টাকা বর্তমানে কোথায় আছে</div>
+      <div>• <strong>ব্যাংকে:</strong> ${fmt(bankCash)}</div>
+      <div>• <strong>কোষাধ্যক্ষের কাছে নগদ:</strong> ${treasurerCash === null ? 'অজানা—প্রকৃত অঙ্ক যোগ করতে হবে' : fmt(treasurerCash)}</div>
+      <div>• <strong>ব্যাংক ও কোষাধ্যক্ষের মোট নগদ:</strong> <strong>${totalCash === null ? 'কোষাধ্যক্ষের অঙ্ক না থাকায় হিসাব অসম্পূর্ণ' : fmt(totalCash)}</strong></div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:10px 0" />
+      <div style="font-weight:700;margin:8px 0 5px;color:var(--primary)">সম্পদ, আয়-ব্যয় ও বকেয়া</div>
+      <div>• <strong>গাড়ি কেনার মূল্য (স্থায়ী সম্পদ):</strong> ${fmt(appData.vehicleCost)}</div>
+      <div>• <strong>গাড়ির মোট আয়:</strong> ${fmt(vIncome)} | <strong>গাড়ির মোট পরিচালন ব্যয়:</strong> ${fmt(vExpense)}</div>
+      <div>• <strong>গাড়ির নিট পরিচালন লাভ:</strong> ${fmt(vNetProfit)}</div>
+      <div>• <strong>সদস্যদের চাঁদা বকেয়া:</strong> ${fmt(allSubDue)}</div>
+      <div>• <strong>অফিস ভাড়া/খরচ বকেয়া:</strong> ${fmt(allRentDue)}</div>
+      <div>• <strong>সর্বমোট সদস্য বকেয়া:</strong> <span class="text-danger" style="font-weight:700">${fmt(allMemberDue)}</span></div>
+      <div>• <strong>অফিস খরচ আদায়:</strong> ${fmt(officeCollected)} | <strong>অফিস বিল পরিশোধ:</strong> ${fmt(officeBillPaid)}</div>
+      <div>• <strong>সব খাতের রেকর্ডকৃত মোট আদায়:</strong> ${fmt(totalRecordedCollections)}</div>
+      <div>• <strong>গাড়ির ক্রয়মূল্য পুনরুদ্ধার সূচক:</strong> ${recoveryPct}% (হিসাবি অবশিষ্ট: ${fmt(Math.max(0, appData.vehicleCost - vNetProfit))})</div>
+      <p style="font-size:0.78rem;color:var(--muted);margin:10px 0 0">নোট: মোট আদায় আর বর্তমানে হাতে থাকা টাকা এক নয়। ব্যয়, জমা/উত্তোলন ও অন্যান্য লেনদেনের কারণে ব্যাংক-ক্যাশের প্রকৃত স্থিতি আলাদাভাবে দেখানো হয়েছে। গাড়ি কেনার মূল্য সম্পদ হিসেবে দেখানো; পরিচালন ব্যয়ের সঙ্গে যোগ করা হয়নি।</p>
     `;
 
     const statementRows = [
