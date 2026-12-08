@@ -1182,14 +1182,23 @@
     const cashCheck = document.getElementById('fundPositionCashCheck');
     if (!target || !calculation || !cashCheck || session.role !== 'admin') return;
 
-    const aggregate = appData.summary || buildAggregateSummary();
-    const totalChanda = Number(aggregate.totalPaid || 0);
+    // Use existing records. Outstanding office dues are receivables, not cash outflows.
+    const aggregate = buildAggregateSummary();
+    const memberCount = Number(aggregate.memberCount || appData.members.length);
+    const totalCollectibleChanda = memberCount * Number(appData.expectedPerMember || 0);
+    const subscriptionCollected = Number(aggregate.totalPaid || 0);
+    const subscriptionArrears = Math.max(0, totalCollectibleChanda - subscriptionCollected);
+    const officeArrears = appData.members.reduce((sum, member) => sum + getOfficeDueForMember(member), 0);
+    const totalArrears = subscriptionArrears + officeArrears;
+    const officeCollected = appData.officePayments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const totalCollectedFund = subscriptionCollected + officeCollected;
     const vehicleCost = Number(appData.vehicleCost || 0);
+    const officeBillsPaid = appData.officeBillPayments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
     const vehicleIncome = appData.vehicleLogs.reduce((sum, item) => sum + Number(item.income || 0), 0);
     const vehicleExpense = appData.vehicleLogs.reduce((sum, item) => sum + Number(item.expense || 0), 0);
     const vehicleNet = vehicleIncome - vehicleExpense;
-    const chandaAfterAsset = totalChanda - vehicleCost;
-    const totalFund = chandaAfterAsset + vehicleNet;
+    const remainingAfterAsset = totalCollectedFund - vehicleCost;
+    const totalFund = remainingAfterAsset - officeBillsPaid + vehicleNet;
     const bank = Number(appData.bankBalance || 0);
     const expectedCash = totalFund - bank;
     const actualCash = appData.treasurerCash;
@@ -1202,42 +1211,45 @@
         <div class="kpi-sub">${note}</div>
       </div>`;
     target.innerHTML = [
-      metric('শুরু থেকে মোট চাঁদা আদায়', totalChanda, '২৭ সদস্যের জমাকৃত চাঁদা', 'var(--success)'),
-      metric('গাড়ি কেনায় স্থায়ী সম্পদ', vehicleCost, 'চাঁদা তহবিল থেকে বাদ', 'var(--primary)'),
-      metric('গাড়ির মোট আয়', vehicleIncome, 'গাড়ির সব রেকর্ডকৃত আয়', 'var(--success)'),
-      metric('গাড়ির মোট পরিচালন ব্যয়', vehicleExpense, 'গাড়ির সব রেকর্ডকৃত ব্যয়', 'var(--danger)'),
-      metric('চাঁদার অবশিষ্ট অংশ', chandaAfterAsset, 'মোট চাঁদা − গাড়ি কেনা'),
-      metric('গাড়ির নিট আয়', vehicleNet, 'গাড়ির আয় − পরিচালন ব্যয়', vehicleNet >= 0 ? 'var(--success)' : 'var(--danger)'),
-      metric('বর্তমান মোট তহবিল', totalFund, 'চাঁদার অবশিষ্ট + গাড়ির নিট আয়', 'var(--primary)'),
+      metric('মোট চাঁদা প্রাপ্য', totalCollectibleChanda, `${memberCount} সদস্যের নির্ধারিত চাঁদা`),
+      metric('মোট বকেয়া', totalArrears, `চাঁদা ${fmt(subscriptionArrears)} + অফিস ${fmt(officeArrears)}`, 'var(--danger)'),
+      metric('মোট আদায়কৃত অর্থ', totalCollectedFund, `চাঁদা ${fmt(subscriptionCollected)} + অফিস খরচ আদায় ${fmt(officeCollected)}`, 'var(--success)'),
+      metric('গাড়ি কেনার স্থায়ী সম্পদ', vehicleCost, 'এককালীন ক্রয়মূল্য', 'var(--primary)'),
+      metric('পরিশোধিত অফিস খরচ', officeBillsPaid, 'শুধু বাস্তবে পরিশোধিত বিল', 'var(--danger)'),
+      metric('গাড়ির মোট আয়', vehicleIncome, 'রেকর্ডকৃত গাড়ির আয়', 'var(--success)'),
+      metric('গাড়ির মেরামত/পরিচালন ব্যয়', vehicleExpense, 'গাড়ির রেকর্ডকৃত ব্যয়', 'var(--danger)'),
+      metric('বর্তমান মোট তহবিল', totalFund, 'স্থায়ী সম্পদ, অফিস বিল ও গাড়ির হিসাব সমন্বয়ের পর', 'var(--primary)'),
       metric('ব্যাংকে বর্তমানে জমা', bank, 'বর্তমান ব্যাংক ব্যালেন্স', 'var(--success)')
     ].join('');
 
     calculation.innerHTML = `
-      <div>১. শুরু থেকে মোট আদায়কৃত চাঁদা: <strong>${fmt(totalChanda)}</strong></div>
-      <div>২. বাদ: গাড়ি কেনার স্থায়ী সম্পদ: <strong>${fmt(vehicleCost)}</strong></div>
-      <div>৩. চাঁদার অবশিষ্ট: <strong>${fmt(chandaAfterAsset)}</strong></div>
-      <div>৪. যোগ: গাড়ির মোট আয়: <strong>${fmt(vehicleIncome)}</strong></div>
-      <div>৫. বাদ: গাড়ির পরিচালন ব্যয়: <strong>${fmt(vehicleExpense)}</strong></div>
-      <div>৬. গাড়ির নিট আয়: <strong>${fmt(vehicleNet)}</strong></div>
+      <div>১. মোট চাঁদা প্রাপ্য: <strong>${fmt(totalCollectibleChanda)}</strong></div>
+      <div>২. বাদ: বকেয়া চাঁদা ও অফিস পাওনা: <strong>${fmt(totalArrears)}</strong></div>
+      <div>৩. আদায়কৃত চাঁদা: <strong>${fmt(subscriptionCollected)}</strong></div>
+      <div>৪. যোগ: সদস্যদের কাছ থেকে আদায়কৃত অফিস খরচ: <strong>${fmt(officeCollected)}</strong></div>
+      <div>৫. মোট আদায়কৃত তহবিল: <strong>${fmt(totalCollectedFund)}</strong></div>
+      <div>৬. বাদ: গাড়ি কেনার স্থায়ী সম্পদ: <strong>${fmt(vehicleCost)}</strong></div>
+      <div>৭. বাদ: বাস্তবে পরিশোধিত অফিস বিল: <strong>${fmt(officeBillsPaid)}</strong></div>
+      <div>৮. যোগ: গাড়ির আয়: <strong>${fmt(vehicleIncome)}</strong></div>
+      <div>৯. বাদ: গাড়ির মেরামত/পরিচালন ব্যয়: <strong>${fmt(vehicleExpense)}</strong></div>
       <hr style="border:0;border-top:1px solid var(--border);margin:10px 0" />
       <div style="font-size:1.05rem">বর্তমান মোট তহবিল: <strong>${fmt(totalFund)}</strong></div>
       <div>বাদ: ব্যাংকে জমা: <strong>${fmt(bank)}</strong></div>
       <div style="font-size:1.1rem;color:var(--primary)">কোষাধ্যক্ষের কাছে হিসাবমতে থাকার কথা: <strong>${fmt(expectedCash)}</strong></div>
-      <p class="help-text">সূত্র: চাঁদা আদায় − গাড়ি কেনা + গাড়ির আয় − গাড়ির পরিচালন ব্যয় − ব্যাংক ব্যালেন্স। গাড়ি কেনার মূল্য স্থায়ী সম্পদ; গাড়ির পরিচালন ব্যয়ের সঙ্গে দ্বিগুণ গণনা করা হয়নি।</p>
+      <p class="help-text">অফিসের বকেয়া পাওনা শুধু বকেয়া হিসেবে দেখানো হয়—নগদ থেকে আবার বাদ দেওয়া হয় না। অফিস বিল কেবল বাস্তবে পরিশোধ হলে বাদ হয়। ব্যাংকে জমা নগদ স্থানান্তর, তাই মোট তহবিলে দ্বিতীয়বার আয়/ব্যয় হিসেবে ধরা হয়নি।</p>
     `;
 
     if (actualCash === null) {
       cashCheck.innerHTML = `<div>হিসাবমতে কোষাধ্যক্ষের কাছে থাকার কথা: <strong>${fmt(expectedCash)}</strong></div>
         <div>বাস্তবে কোষাধ্যক্ষের হাতে কত আছে: <strong class="text-warning">এখনো প্রকৃত ক্যাশ যোগ করা হয়নি</strong></div>
-        <p class="help-text">আগের ড্যাশবোর্ডের “কোষাধ্যক্ষের হাতে প্রকৃত নগদ” ঘরে বাস্তব অঙ্ক যোগ করলে এখানে হিসাবের সঙ্গে পার্থক্য দেখাবে।</p>`;
+        <p class="help-text">পুরোনো ড্যাশবোর্ডের “কোষাধ্যক্ষের হাতে প্রকৃত নগদ” ঘরে বাস্তবে গুনে পাওয়া টাকা লিখলেই এখানে ঘাটতি বা অতিরিক্ত টাকা দেখাবে।</p>`;
     } else {
       const absDiff = Math.abs(difference);
       const label = absDiff < 0.005 ? 'হিসাব মিলেছে' : difference > 0 ? 'হিসাবের চেয়ে বেশি নগদ আছে' : 'হিসাব অনুযায়ী নগদ ঘাটতি';
       const color = absDiff < 0.005 ? 'var(--success)' : 'var(--danger)';
       cashCheck.innerHTML = `<div>হিসাবমতে কোষাধ্যক্ষের কাছে থাকার কথা: <strong>${fmt(expectedCash)}</strong></div>
         <div>বাস্তবে কোষাধ্যক্ষের হাতে আছে: <strong>${fmt(actualCash)}</strong></div>
-        <div style="font-size:1.08rem;color:${color}">${label}: <strong>${fmt(absDiff)}</strong></div>
-        <p class="help-text">বাস্তব ক্যাশ আগের ড্যাশবোর্ডের ক্যাশ আপডেট ঘর থেকে নেওয়া হয়েছে। অন্য কোনো আয়, খরচ বা উত্তোলন এই সূত্রের বাইরে থাকলে সেই লেনদেন যোগ করে হিসাব মিলিয়ে নিতে হবে।</p>`;
+        <div style="color:${color};font-size:1.05rem">${label}: <strong>${fmt(absDiff)}</strong></div>`;
     }
   }
 
