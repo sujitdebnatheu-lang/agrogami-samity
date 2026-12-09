@@ -232,9 +232,15 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
 
   const temporaryPassword = randomBytes(24).toString('base64url');
   await auth.updateUser(uid, { password: temporaryPassword });
+  const updatedUser = await auth.getUser(uid);
+  const passwordResetAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
+  if (!Number.isFinite(passwordResetAt)) {
+    throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+  }
   await auth.setCustomUserClaims(uid, {
-    ...(user.customClaims || {}),
-    mustChangePassword: true
+    ...(updatedUser.customClaims || {}),
+    mustChangePassword: true,
+    passwordResetAt
   });
   return {
     success: true,
@@ -245,7 +251,8 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
   };
 });
 
-// The signed-in member may clear the forced-change flag only for their own account.
+// The signed-in member may clear the forced-change flag only after Firebase confirms
+// their password was updated after this reset, and only for their own account.
 exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
   if (!request.auth || request.auth.token.mustChangePassword !== true) {
     throw new HttpsError('permission-denied', 'এই পাসওয়ার্ড পরিবর্তনের অনুরোধ অনুমোদিত নয়।');
@@ -253,10 +260,14 @@ exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAp
   const auth = getAuth();
   const user = await auth.getUser(request.auth.uid);
   const claims = { ...(user.customClaims || {}) };
-  if (claims.mustChangePassword !== true) {
-    throw new HttpsError('failed-precondition', 'পাসওয়ার্ড পরিবর্তনের চিহ্ন পাওয়া যায়নি।');
+  const resetAt = Number(claims.passwordResetAt);
+  const passwordUpdatedAt = Date.parse(user.metadata.passwordUpdatedAt);
+  if (claims.mustChangePassword !== true || !Number.isFinite(resetAt) ||
+      !Number.isFinite(passwordUpdatedAt) || passwordUpdatedAt <= resetAt) {
+    throw new HttpsError('failed-precondition', 'নতুন ব্যক্তিগত পাসওয়ার্ড আগে সংরক্ষণ করতে হবে।');
   }
   delete claims.mustChangePassword;
+  delete claims.passwordResetAt;
   await auth.setCustomUserClaims(user.uid, claims);
   return { success: true };
 });
