@@ -14,6 +14,7 @@
 - আগের reset থেকে থাকা `mustChangePassword` ও `passwordResetAt` claim সরানো হয়, অন্য custom claims অক্ষত রেখে। কারণ Cloud Functions/Spark callable flow এখানে ব্যবহার করা হয় না।
 - পুরোনো refresh-token session বাতিল করতে `validSince` আপডেট করা হয়। আগে ইস্যু হওয়া ID token স্বাভাবিক মেয়াদ (সাধারণত সর্বোচ্চ ১ ঘণ্টা) শেষ না হওয়া পর্যন্ত কিছু ক্ষেত্রে চলতে পারে।
 - Worker কোনো সদস্য অ্যাকাউন্ট তৈরি/মুছে না, UID বদলায় না, এবং RTDB হিসাব লেখে না।
+- Firebase অ্যাডমিন যাচাইয়ের পর Cloudflare Rate Limiting binding দিয়ে প্রতি Cloudflare লোকেশনে প্রতি মিনিটে সর্বোচ্চ ৩টি রিসেট অনুরোধ অনুমোদন করা হয়। এটি approximate limit; একে strict global limit মনে করা যাবে না। Binding না থাকলে Worker fail-closed করে।
 - অ্যাপের অ্যাডমিন UI-তে রিসেট বাটন ও API সংযোগের কোড প্রস্তুত আছে; কিন্তু Worker URL এখনো খালি, তাই বাটনটি disabled। Worker প্রকাশ ও পরীক্ষা না হওয়া পর্যন্ত এটি ব্যবহার করা যাবে না।
 
 ## গুরুত্বপূর্ণ ব্যবহারবিধি
