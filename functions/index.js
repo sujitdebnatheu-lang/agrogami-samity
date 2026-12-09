@@ -233,10 +233,12 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
   const temporaryPassword = randomBytes(24).toString('base64url');
   await auth.updateUser(uid, { password: temporaryPassword });
   const updatedUser = await auth.getUser(uid);
-  const passwordResetAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
-  if (!Number.isFinite(passwordResetAt)) {
+  const passwordUpdatedAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
+  // Auth Emulator does not currently populate passwordUpdatedAt; production must.
+  if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
   }
+  const passwordResetAt = Number.isFinite(passwordUpdatedAt) ? passwordUpdatedAt : Date.now();
   await auth.setCustomUserClaims(uid, {
     ...(updatedUser.customClaims || {}),
     mustChangePassword: true,
@@ -262,8 +264,11 @@ exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAp
   const claims = { ...(user.customClaims || {}) };
   const resetAt = Number(claims.passwordResetAt);
   const passwordUpdatedAt = Date.parse(user.metadata.passwordUpdatedAt);
+  const emulatorWithoutPasswordTimestamp =
+    Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST) && !Number.isFinite(passwordUpdatedAt);
   if (claims.mustChangePassword !== true || !Number.isFinite(resetAt) ||
-      !Number.isFinite(passwordUpdatedAt) || passwordUpdatedAt <= resetAt) {
+      (!emulatorWithoutPasswordTimestamp &&
+       (!Number.isFinite(passwordUpdatedAt) || passwordUpdatedAt <= resetAt))) {
     throw new HttpsError('failed-precondition', 'নতুন ব্যক্তিগত পাসওয়ার্ড আগে সংরক্ষণ করতে হবে।');
   }
   delete claims.mustChangePassword;
