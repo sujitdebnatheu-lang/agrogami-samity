@@ -190,7 +190,14 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
     }
   );
   assert.equal(oldPasswordAttempt.ok, false, 'the previous reset password must stop working');
-  assert.ok((await signIn('member02@agrogami-shromik-samity.firebaseapp.com', secondTemporaryPassword)).length > 0);
+  const member02Token = await signIn('member02@agrogami-shromik-samity.firebaseapp.com', secondTemporaryPassword);
+  assert.ok(member02Token.length > 0);
+  const member02User = await auth.getUser((await auth.getUserByEmail('member02@agrogami-shromik-samity.firebaseapp.com')).uid);
+  assert.equal(member02User.customClaims.mustChangePassword, true, 'a reset member must be flagged to change password');
+  const forcedChange = await callFunction('completeMemberPasswordChange', member02Token);
+  assert.equal(forcedChange.response.ok, true, JSON.stringify(forcedChange.body));
+  const member02AfterChange = await auth.getUser(member02User.uid);
+  assert.equal(member02AfterChange.customClaims?.mustChangePassword, undefined, 'member may clear only their own forced-change flag');
 
   const storedMappings = JSON.stringify({
     uidMap: (await db.ref(`${V2_PATH}/memberUidMap`).get()).val(),

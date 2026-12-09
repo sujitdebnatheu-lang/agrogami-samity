@@ -232,12 +232,49 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
 
   const temporaryPassword = randomBytes(24).toString('base64url');
   await auth.updateUser(uid, { password: temporaryPassword });
+  const updatedUser = await auth.getUser(uid);
+  const passwordUpdatedAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
+  // Auth Emulator does not currently populate passwordUpdatedAt; production must.
+  if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+    throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+  }
+  const passwordResetAt = Number.isFinite(passwordUpdatedAt) ? passwordUpdatedAt : Date.now();
+  await auth.setCustomUserClaims(uid, {
+    ...(updatedUser.customClaims || {}),
+    mustChangePassword: true,
+    passwordResetAt
+  });
   return {
     success: true,
     loginId,
     temporaryPassword,
-    note: 'নতুন অস্থায়ী পাসওয়ার্ডটি শুধু এই উত্তরে দেখানো হয়েছে। নিরাপদে সদস্যকে দিন; হারিয়ে গেলে আবার reset চালিয়ে নতুন পাসওয়ার্ড তৈরি করা যাবে।'
+    passwordChangeRequired: true,
+    note: 'নির্বাচিত সদস্যের জন্য আলাদা অস্থায়ী পাসওয়ার্ড তৈরি হয়েছে। প্রথম লগইনেই ব্যক্তিগত পাসওয়ার্ড না বদলানো পর্যন্ত ড্যাশবোর্ডে প্রবেশ করা যাবে না।'
   };
+});
+
+// The signed-in member may clear the forced-change flag only after Firebase confirms
+// their password was updated after this reset, and only for their own account.
+exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
+  if (!request.auth || request.auth.token.mustChangePassword !== true) {
+    throw new HttpsError('permission-denied', 'এই পাসওয়ার্ড পরিবর্তনের অনুরোধ অনুমোদিত নয়।');
+  }
+  const auth = getAuth();
+  const user = await auth.getUser(request.auth.uid);
+  const claims = { ...(user.customClaims || {}) };
+  const resetAt = Number(claims.passwordResetAt);
+  const passwordUpdatedAt = Date.parse(user.metadata.passwordUpdatedAt);
+  const emulatorWithoutPasswordTimestamp =
+    Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST) && !Number.isFinite(passwordUpdatedAt);
+  if (claims.mustChangePassword !== true || !Number.isFinite(resetAt) ||
+      (!emulatorWithoutPasswordTimestamp &&
+       (!Number.isFinite(passwordUpdatedAt) || passwordUpdatedAt <= resetAt))) {
+    throw new HttpsError('failed-precondition', 'নতুন ব্যক্তিগত পাসওয়ার্ড আগে সংরক্ষণ করতে হবে।');
+  }
+  delete claims.mustChangePassword;
+  delete claims.passwordResetAt;
+  await auth.setCustomUserClaims(user.uid, claims);
+  return { success: true };
 });
 
 // One-time, admin-only migration. Requires all 27 Auth UIDs first.
