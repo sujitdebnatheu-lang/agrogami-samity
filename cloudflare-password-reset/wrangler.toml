@@ -1,14 +1,14 @@
-name = "agrogami-member-password-reset"
+name = "agrogami-member-password-reset-test"
 main = "src/index.js"
 compatibility_date = "2026-12-09"
 
 [vars]
-FIREBASE_PROJECT_ID = "agrogami-shromik-samity"
-FIREBASE_ADMIN_UID = "YdEMR2gv1GMOrSHwQBb4AiupwXp1"
-FIREBASE_MEMBER01_UID = "l6FoNN6fSuc2cPhXwi6rO9dSNSk2"
-FIREBASE_DATABASE_URL = "https://agrogami-shromik-samity-default-rtdb.firebaseio.com"
+FIREBASE_PROJECT_ID = "agrogami-test"
+FIREBASE_ADMIN_UID = "atR4dDcwKbOwdIBmu1MbA7jRQhs2"
+FIREBASE_MEMBER01_UID = "ae97veFCAlfuCxINMe0scvekALB3"
+FIREBASE_DATABASE_URL = "https://agrogami-test-default-rtdb.firebaseio.com"
 APP_ORIGIN = "https://sujitdebnatheu-lang.github.io"
-FIREBASE_AUTH_DOMAIN = "agrogami-shromik-samity.firebaseapp.com"
+FIREBASE_AUTH_DOMAIN = "agrogami-test.firebaseapp.com"
 FIREBASE_RTDB_ROOT_PATH = "agrogami_shromik_samity"
 
 [observability]
@@ -17,10 +17,10 @@ enabled = false
 [secrets]
 required = ["FIREBASE_SERVICE_ACCOUNT_JSON"]
 
-# Approximate per-location abuse protection: at most 3 authenticated reset attempts per minute.
+# Separate staging-only rate-limit namespace; never reuse the production namespace.
 [[ratelimits]]
 name = "MEMBER_PASSWORD_RESET_LIMITER"
-namespace_id = "908127"
+namespace_id = "908128"
 
 [ratelimits.simple]
 limit = 3
