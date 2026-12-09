@@ -28,6 +28,8 @@ jobs:
         run: node --test tests/accounting.test.cjs
       - name: Test separate office expense and arrears ledger
         run: node --test tests/office-ledger.test.cjs
+      - name: Test separate fund cash and office advance reconciliation
+        run: node --test tests/fund-position.test.mjs
       - name: Test legacy migration validation guards
         run: node --test tests/migration-validation.test.cjs
       - name: Run security and migration preflight checks
