@@ -122,6 +122,15 @@ async function googleApi(path, accessToken, body) {
 
 async function resetMemberPassword(request, env) {
   const adminToken = await verifyAdminToken(request);
+  // Fail closed if the Cloudflare rate-limit binding is missing.
+  // The binding is scoped to this authenticated admin and is checked before any account lookup or mutation.
+  if (!env.MEMBER_PASSWORD_RESET_LIMITER || typeof env.MEMBER_PASSWORD_RESET_LIMITER.limit !== "function") {
+    throw new Error("server_configuration_error");
+  }
+  const rateLimit = await env.MEMBER_PASSWORD_RESET_LIMITER.limit({ key: ADMIN_UID });
+  if (!rateLimit || rateLimit.success !== true) {
+    return { status: 429, body: { error: "rate_limited" } };
+  }
 
   if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) {
     return { status: 415, body: { error: "json_required" } };
