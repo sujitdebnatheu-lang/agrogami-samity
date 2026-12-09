@@ -4,7 +4,8 @@ import {
   isValidMemberLoginId,
   isMatchingMemberMap,
   parseAndCleanCustomClaims,
-  makeTemporaryPassword
+  makeTemporaryPassword,
+  isRecentAuthTime
 } from "../src/validation.js";
 
 test("accepts only member01 through member27", () => {
@@ -41,4 +42,16 @@ test("creates a fixed-length hex temporary password from 24 random bytes", () =>
   assert.equal(password.length, 48);
   assert.match(password, /^[0-9a-f]{48}$/);
   assert.throws(() => makeTemporaryPassword(new Uint8Array(12)), /invalid_random_bytes/);
+});
+
+
+test("requires a recent authentication time and rejects future timestamps", () => {
+  const now = 1_800_000_000;
+  assert.equal(isRecentAuthTime(now - 10, now), true);
+  assert.equal(isRecentAuthTime(now - 900, now), true);
+  assert.equal(isRecentAuthTime(now - 901, now), false);
+  assert.equal(isRecentAuthTime(now + 60, now), true);
+  assert.equal(isRecentAuthTime(now + 61, now), false);
+  assert.equal(isRecentAuthTime("1800000000", now), false);
+  assert.equal(isRecentAuthTime(NaN, now), false);
 });
