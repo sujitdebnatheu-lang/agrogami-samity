@@ -7,3 +7,12 @@ enabled = false
 
 [secrets]
 required = ["FIREBASE_SERVICE_ACCOUNT_JSON"]
+
+# Approximate per-location abuse protection: at most 3 authenticated reset attempts per minute.
+[[ratelimits]]
+name = "MEMBER_PASSWORD_RESET_LIMITER"
+namespace_id = "908127"
+
+[ratelimits.simple]
+limit = 3
+period = 60
