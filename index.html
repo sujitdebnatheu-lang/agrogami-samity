@@ -1199,6 +1199,11 @@
     const officeCollected = appData.officePayments.reduce(
       (sum, item) => sum + Number(item.amount || 0), 0
     );
+    // Legacy rentDue is the opening office-cost amount that the fund temporarily paid,
+    // as confirmed by the committee. Keep it separate from subscription dues.
+    const openingOfficeAdvance = appData.members.reduce(
+      (sum, member) => sum + Number(member.rentDue || 0), 0
+    );
 
     const vehicleCost = Number(appData.vehicleCost || 0);
     const officeBillsPaid = appData.officeBillPayments.reduce(
@@ -1214,9 +1219,9 @@
 
     // Cash/bank fund: collected subscription + office-cost recoveries
     // minus actual cash outflows; unpaid office dues are NOT deducted.
-    const temporaryOfficeAdvance = Math.max(0, officeBillsPaid - officeCollected);
+    const temporaryOfficeAdvance = Math.max(0, openingOfficeAdvance + officeBillsPaid - officeCollected);
     const currentFund = subscriptionCollected + officeCollected
-      - vehicleCost - officeBillsPaid + vehicleNet;
+      - vehicleCost - openingOfficeAdvance - officeBillsPaid + vehicleNet;
     const bank = Number(appData.bankBalance || 0);
     const expectedCash = currentFund - bank;
     const actualCash = appData.treasurerCash;
@@ -1246,13 +1251,14 @@
     calculation.innerHTML = `
       <div>১. মোট চাঁদা প্রাপ্য: <strong>${fmt(totalCollectibleChanda)}</strong></div>
       <div>২. বাদ: শুধু চাঁদার বকেয়া: <strong>${fmt(subscriptionArrears)}</strong></div>
-      <div>৩. আদায়কৃত চাঁদা (১ − ২): <strong>${fmt(totalCollectibleChanda - subscriptionArrears)}</strong> <span class="help-text">রেকর্ডকৃত আদায়: ${fmt(subscriptionCollected)}</span></div>
+      <div>৩. বাস্তবে আদায়কৃত চাঁদা (রেকর্ড অনুযায়ী): <strong>${fmt(subscriptionCollected)}</strong></div>
       <hr style="border:0;border-top:1px solid var(--border);margin:10px 0" />
       <div>৪. যোগ: সদস্যদের কাছ থেকে আদায় করা অফিস খরচ (চাঁদা নয়): <strong>${fmt(officeCollected)}</strong></div>
       <div>৫. বাদ: গাড়ি কেনার স্থায়ী সম্পদ: <strong>${fmt(vehicleCost)}</strong></div>
-      <div>৬. বাদ: বাস্তবে পরিশোধিত অফিস বিল: <strong>${fmt(officeBillsPaid)}</strong></div>
-      <div>৭. যোগ: গাড়ির আয়: <strong>${fmt(vehicleIncome)}</strong></div>
-      <div>৮. বাদ: গাড়ির মেরামত/পরিচালন ব্যয়: <strong>${fmt(vehicleExpense)}</strong></div>
+      <div>৬. বাদ: আগের অফিস খরচে তহবিলের সাময়িক অগ্রিম: <strong>${fmt(openingOfficeAdvance)}</strong></div>
+      <div>৭. বাদ: নতুন বাস্তবে পরিশোধিত অফিস বিল: <strong>${fmt(officeBillsPaid)}</strong></div>
+      <div>৮. যোগ: গাড়ির আয়: <strong>${fmt(vehicleIncome)}</strong></div>
+      <div>৯. বাদ: গাড়ির মেরামত/পরিচালন ব্যয়: <strong>${fmt(vehicleExpense)}</strong></div>
       <hr style="border:0;border-top:1px solid var(--border);margin:10px 0" />
       <div style="font-size:1.05rem">বর্তমান নগদযোগ্য তহবিল: <strong>${fmt(currentFund)}</strong></div>
       <div>বাদ: ব্যাংকে জমা: <strong>${fmt(bank)}</strong></div>
