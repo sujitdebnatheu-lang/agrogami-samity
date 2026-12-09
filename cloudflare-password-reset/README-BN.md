@@ -1,63 +1,62 @@
-# অগ্রগামী সমিতি — Cloudflare পাসওয়ার্ড রিসেট সার্ভার
+# অগ্রগামী সমিতি — Cloudflare পাসওয়ার্ড রিসেট সার্ভার
 
-এই Worker কেবল অ্যাডমিনের Firebase ID token যাচাই করে এবং \`secure_v2/memberUidMap\`-এ আগে থেকে থাকা UID ব্যবহার করে নির্দিষ্ট সদস্যের পাসওয়ার্ড বদলায়। এটি কোনো সদস্য অ্যাকাউন্ট তৈরি, মুছে ফেলা, UID বদলানো বা RTDB হিসাব সম্পাদনা করে না।
+এই Worker কেবল অনুমোদিত অ্যাডমিনের সাম্প্রতিক Firebase ID token যাচাই করে। তারপর Firebase Realtime Database-এর বিদ্যমান `secure_v2/memberUidMap` এবং `secure_v2/userMap`-এর তথ্য মিলিয়ে নির্দিষ্ট সদস্যের Firebase Authentication পাসওয়ার্ড পরিবর্তন করে।
 
-## গুরুত্বপূর্ণ নিরাপত্তা
+## নিরাপত্তা নীতি
 
-- Worker কেবল নির্দিষ্ট GitHub Pages origin থেকে অনুরোধ গ্রহণ করে।
-- Firebase ID token-এর স্বাক্ষর, issuer, audience, অ্যাডমিন UID এবং সাম্প্রতিক লগইন যাচাই করা হয়।
-- পাসওয়ার্ড ১০–১২৮ অক্ষরের হতে হবে।
-- UID ম্যাপ ও Auth account email মিলিয়ে না পেলে কাজ বন্ধ হয়।
-- পাসওয়ার্ড, Firebase service-account key বা access token কোনো লগে বা ডেটাবেসে লেখা হয় না।
-- পাসওয়ার্ড বদলানোর সময় নির্বাচিত সদস্যের আগের refresh-token session বাতিল করা হয়।
-- Worker কোনো পাসওয়ার্ড response-এ ফেরত দেয় না।
-- এই Worker এখনো deploy করা হয়নি এবং অ্যাপের UI-তে যুক্ত করা হয়নি।
+- কেবল নির্দিষ্ট GitHub Pages origin থেকে POST অনুরোধ গ্রহণ করে।
+- Firebase ID token-এর স্বাক্ষর, issuer, audience, অ্যাডমিন UID এবং গত ১৫ মিনিটের মধ্যে করা লগইন যাচাই করে।
+- UID map ও user map-এ সদস্য নম্বর এবং login ID না মিললে কাজ বন্ধ করে।
+- Firebase Auth-এ UID, synthetic email এবং disabled অবস্থা মিলিয়ে দেখে।
+- RTDB পড়ার সময় অ্যাডমিনের Firebase ID token `auth=` query parameter-এ ব্যবহার করে; service-account token দিয়ে RTDB rules bypass করে না।
+- Service account কেবল Firebase Authentication Admin API-এর জন্য ব্যবহৃত হয়।
+- ২৪ random byte থেকে অস্থায়ী পাসওয়ার্ড তৈরি হয়; সেটি শুধু সফল authenticated response-এ একবার ফেরত আসে। কোনো লগে লেখা হয় না।
+- আগের reset থেকে থাকা `mustChangePassword` ও `passwordResetAt` claim সরানো হয়, অন্য custom claims অক্ষত রেখে। কারণ Cloud Functions/Spark callable flow এখানে ব্যবহার করা হয় না।
+- পুরোনো refresh-token session বাতিল করতে `validSince` আপডেট করা হয়।
+- Worker কোনো সদস্য অ্যাকাউন্ট তৈরি/মুছে না, UID বদলায় না, এবং RTDB হিসাব লেখে না।
+- Worker এখনো deploy করা হয়নি এবং অ্যাপের UI-তে যুক্ত করা হয়নি।
+
+## গুরুত্বপূর্ণ ব্যবহারবিধি
+
+অস্থায়ী পাসওয়ার্ড সদস্যকে নিরাপদে দিতে হবে। সদস্য লগইন করার পর অ্যাপের **পাসওয়ার্ড পরিবর্তন** সুবিধা ব্যবহার করে নিজের ব্যক্তিগত পাসওয়ার্ড সেট করবেন। এই Worker নিজে থেকে প্রথম লগইনে পরিবর্তন বাধ্যতামূলক করে না।
 
 ## Cloudflare-এ সেটআপের আগে
 
-1. Cloudflare account-এ Workers ব্যবহার করার অনুমতি ও account access থাকতে হবে।
-2. Firebase/Google Cloud-এ একটি আলাদা service account তৈরি করতে হবে।
-3. সেই service account-কে শুধু প্রয়োজনীয় permission দিন:
-   - Firebase Authentication Admin (অ্যাকাউন্ট যাচাই ও পাসওয়ার্ড পরিবর্তনের জন্য)
-   - Firebase Realtime Database Admin (UID map পড়ার জন্য; এই ভূমিকার অনুমতি তুলনামূলক বিস্তৃত হতে পারে)
-4. Service-account JSON key কখনো GitHub, এই চ্যাট, বা ওয়েব অ্যাপের HTML/JavaScript-এ দেবেন না। Cloudflare Worker-এর Secret হিসেবে সরাসরি সেট করতে হবে।
-5. Secret name হবে \`FIREBASE_SERVICE_ACCOUNT_JSON\`; value হবে সম্পূর্ণ service-account JSON।
-6. Secret সেট করার আগে Google Cloud IAM permission এবং Firebase project ID যাচাই করতে হবে।
+1. Cloudflare account-এ Worker তৈরি ও deploy করার অনুমোদিত access থাকতে হবে।
+2. Google Cloud-এ আলাদা service account তৈরি করতে হবে।
+3. Service account-কে শুধু **Firebase Authentication Admin** (`roles/firebaseauth.admin`) দিতে হবে। Realtime Database Admin role প্রয়োজন নেই।
+4. Service-account JSON key কখনো GitHub, এই চ্যাট, বা ওয়েব অ্যাপের HTML/JavaScript-এ দেবেন না।
+5. Cloudflare Worker Secret হিসেবে `FIREBASE_SERVICE_ACCOUNT_JSON` নাম দিয়ে সম্পূর্ণ JSON সরাসরি সেট করতে হবে।
+6. Google Cloud IAM permission, project ID, এবং test account দিয়ে সব পরীক্ষা শেষ না হওয়া পর্যন্ত বাস্তব সদস্যের পাসওয়ার্ড বদলাবেন না।
 
 ## Deploy
 
 এই ফোল্ডারে Node.js/npm দিয়ে:
 
-\`\`\`sh
+```sh
 npm install
 npx wrangler login
-npx wrangler deploy
-\`\`\`
-
-Secret তৈরি করতে:
-
-\`\`\`sh
 npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON
-\`\`\`
+npx wrangler deploy
+```
 
 Secret-এর value terminal output বা chat-এ কপি করবেন না। Cloudflare Dashboard থেকেও Workers & Pages → Worker → Settings → Variables and Secrets → Add → Secret দিয়ে সরাসরি সেট করা যায়।
 
 ## API
 
-\`POST /admin/reset-member-password\`
+`POST /admin/reset-member-password`
 
 Headers:
-- \`Authorization: Bearer <Firebase ID token>\`
-- \`Content-Type: application/json\`
-- Origin অবশ্যই \`https://sujitdebnatheu-lang.github.io\`
+- `Authorization: Bearer <Firebase ID token>`
+- `Content-Type: application/json`
+- Origin অবশ্যই `https://sujitdebnatheu-lang.github.io`
 
 Body:
 
-\`\`\`json
+```json
 {
-  "loginId": "member02",
-  "newPassword": "একটি-নতুন-শক্তিশালী-পাসওয়ার্ড"
+  "loginId": "member02"
 }
-\`\`\`
+```
 
-এই API production-এ ব্যবহার করার আগে frontend integration, Cloudflare secret setup, IAM role verification এবং test account দিয়ে পরীক্ষা আবশ্যক। প্রথমে কোনো বাস্তব সদস্যের পাসওয়ার্ড বদলে পরীক্ষা করবেন না।
+সফল response-এ অস্থায়ী পাসওয়ার্ড একবার ফেরত আসে। API endpoint ও frontend integration-এর URL Cloudflare deploy হওয়ার পরেই নির্ধারণ করা যাবে। Production ব্যবহারের আগে test account-এ যাচাই আবশ্যক।
