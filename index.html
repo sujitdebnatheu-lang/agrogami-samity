@@ -420,7 +420,7 @@
     <button class="btn-light" onclick="document.getElementById('importFile').click()">রিস্টোর</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
     <button class="btn-light admin-only hidden" onclick="resetDefaultData()">ডিফল্ট ডাটা</button>
-    <button class="btn-accent admin-only hidden" type="button" disabled title="বিনামূল্যের Spark পরিকল্পনায় এই সার্ভার-নির্ভর সুবিধা চালু নেই।">সদস্যের পাসওয়ার্ড রিসেট (এখন বন্ধ)</button>
+    <button class="btn-accent admin-only hidden" id="resetMemberPasswordBtn" type="button" disabled onclick="resetMemberLoginPassword()" title="Cloudflare Worker URL সেট ও প্রকাশ না হওয়া পর্যন্ত বন্ধ থাকবে।">সদস্যের পাসওয়ার্ড রিসেট</button>
     <button class="btn-light hidden" id="changePasswordBtn" onclick="changeMyPassword()">পাসওয়ার্ড পরিবর্তন</button>
     <button class="btn-light hidden" id="logoutBtn" onclick="logoutUser()">লগআউট</button>
   </div>
@@ -766,10 +766,10 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getDatabase, ref, set, update, get, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, sendPasswordResetEmail, getIdTokenResult } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
   import { calculateFundPosition } from "./fund-position.mjs";
 
-  const APP_PUBLIC_URL = ""; // অনলাইনে পাবলিশ করার পর লিংকটি এখানে বসান, যেমন: "https://example.github.io/samity/"
+  const APP_PUBLIC_URL = ""; // অনলাইনে পাবলিশ করার পর লিংকটি এখানে বসান।
+  const PASSWORD_RESET_WORKER_URL = ""; // Cloudflare Worker প্রকাশের পর base URL দিন; এখন খালি রাখুন।
 
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyCYwdrCWqs8Ww1tGZa_d_Fj2sUsHxagEUg",
@@ -862,7 +862,6 @@
   const fbApp = initializeApp(FIREBASE_CONFIG);
   const db = getDatabase(fbApp);
   const auth = getAuth(fbApp);
-  const functions = getFunctions(fbApp, 'us-central1');
   let unsubscribeFns = [];
   let uidByMemberId = {};
   let userMapByUid = {};
@@ -1201,16 +1200,7 @@
       if (role === 'member') {
         const tokenInfo = await getIdTokenResult(user, true);
         if (tokenInfo.claims.mustChangePassword === true) {
-          const next = prompt('এই পাসওয়ার্ডটি অস্থায়ী। নিজের নতুন পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর):');
-          if (next === null) throw new Error('নতুন পাসওয়ার্ড না বদলানো পর্যন্ত প্রবেশ করা যাবে না।');
-          if (next.length < 6) throw new Error('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
-          const confirmNext = prompt('নতুন পাসওয়ার্ডটি আবার লিখুন:');
-          if (confirmNext !== next) throw new Error('দুটি পাসওয়ার্ড মেলেনি। আবার লগইন করে চেষ্টা করুন।');
-          await updatePassword(user, next);
-          const completeChange = httpsCallable(functions, 'completeMemberPasswordChange');
-          await completeChange({});
-          await user.getIdToken(true);
-          alert('আপনার নতুন পাসওয়ার্ড সংরক্ষিত হয়েছে।');
+          throw new Error('এই সদস্যের অ্যাকাউন্টে পুরোনো পাসওয়ার্ড-রিসেট চিহ্ন আছে। অ্যাডমিনকে Cloudflare Worker দিয়ে আবার পাসওয়ার্ড রিসেট করতে বলুন; এরপর নতুন অস্থায়ী পাসওয়ার্ড দিয়ে প্রবেশ করুন।');
         }
       }
       const id=role==='member'?Number(loginId.slice(6)):null;
@@ -1221,20 +1211,36 @@
       renderAll();
     } catch(e) { manualAuthFlow = false; console.error(e); try { await signOut(auth); } catch(_) {} session={role:'guest',memberId:null,uid:null}; secureReady=false; appData=normalizeData(null); renderAll(); alert(e.message==='Firebase: Error (auth/invalid-credential).'?'লগইন আইডি বা পাসওয়ার্ড সঠিক নয়।':(e.message||'লগইন করা যায়নি।')); }
   };
+  const resetButton = document.getElementById('resetMemberPasswordBtn');
+  if (resetButton) resetButton.disabled = !PASSWORD_RESET_WORKER_URL;
+
   window.resetMemberLoginPassword = async function() {
     if (session.role !== 'admin' || auth.currentUser?.uid !== ADMIN_UID) return alert('শুধু অনুমোদিত অ্যাডমিন এই কাজ করতে পারবেন।');
+    if (!PASSWORD_RESET_WORKER_URL) return alert('পাসওয়ার্ড রিসেট সার্ভার এখনো প্রকাশ ও সংযুক্ত করা হয়নি।');
     const loginId = (prompt('যে সদস্যের পাসওয়ার্ড রিসেট করবেন, তার আইডি লিখুন (member01–member27):') || '').trim().toLowerCase();
     if (!/^member(0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) return alert('সঠিক সদস্য আইডি লিখুন।');
-    if (!confirm(loginId + ' সদস্যের জন্য নতুন আলাদা অস্থায়ী পাসওয়ার্ড তৈরি হবে। প্রথম লগইনেই তাকে নিজের পাসওয়ার্ড বদলাতে হবে। শুধু এই সদস্যের লগইন বদলাবে। চালাবেন?')) return;
+    if (!confirm(loginId + ' সদস্যের পাসওয়ার্ড বদলে নতুন অস্থায়ী পাসওয়ার্ড তৈরি হবে। পুরোনো সেশন বন্ধ হবে। চালাবেন?')) return;
     try {
-      const reset = httpsCallable(functions, 'resetMemberPassword');
-      const response = await reset({ loginId });
-      const temporaryPassword = response.data?.temporaryPassword;
-      if (!temporaryPassword) throw new Error('সার্ভার অস্থায়ী পাসওয়ার্ড ফেরত দেয়নি।');
-      prompt(loginId + ' এর নতুন অস্থায়ী পাসওয়ার্ড। সদস্যকে ব্যক্তিগতভাবে দিন; প্রথম লগইনেই বদলাতে হবে।', temporaryPassword);
+      const idToken = await auth.currentUser.getIdToken(true);
+      const response = await fetch(PASSWORD_RESET_WORKER_URL.replace(/\\/$/, '') + '/admin/reset-member-password', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + idToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loginId })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true || typeof result.temporaryPassword !== 'string') {
+        const messages = {
+          admin_relogin_required: 'নিরাপত্তার জন্য অ্যাডমিন হিসেবে আবার লগইন করে চেষ্টা করুন।',
+          unauthorized: 'অ্যাডমিন লগইন যাচাই হয়নি। আবার লগইন করুন।',
+          forbidden: 'এই কাজের অনুমতি নেই।',
+          member_uid_not_mapped: 'এই সদস্যের UID মানচিত্রে পাওয়া যায়নি।',
+          user_map_identity_mismatch: 'সদস্যের পরিচয় যাচাই মেলেনি; কোনো পরিবর্তন করা হয়নি।'
+        };
+        throw new Error(messages[result.error] || 'সার্ভার পাসওয়ার্ড রিসেট সম্পন্ন করতে পারেনি। কোনো পাসওয়ার্ড দেখানো হয়নি।');
+      }
+      prompt(loginId + ' এর অস্থায়ী পাসওয়ার্ড। সদস্যকে নিরাপদে দিন। লগইন করার পর অ্যাপের “পাসওয়ার্ড পরিবর্তন” ব্যবহার করে নিজের পাসওয়ার্ড সেট করতে বলুন।', result.temporaryPassword);
     } catch (error) {
-      console.error(error);
-      alert('পাসওয়ার্ড রিসেট সম্পন্ন হয়নি: ' + (error.message || error.code || 'অজানা সমস্যা'));
+      alert('পাসওয়ার্ড রিসেট হয়নি: ' + (error.message || 'অজানা সমস্যা'));
     }
   };
   window.changeMyPassword = async function() {
