@@ -296,6 +296,69 @@
     .help-text { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
   
+
+    /* Modern, mobile-first smart dashboard */
+    #dashboard { --dash-ink:#102a43; }
+    .dashboard-hero {
+      position:relative; overflow:hidden; display:flex; justify-content:space-between;
+      align-items:center; gap:18px; padding:22px 24px; margin-bottom:16px;
+      color:#fff; border-radius:18px;
+      background:linear-gradient(120deg,#102a43 0%,#176b72 58%,#0d9488 100%);
+      box-shadow:0 12px 28px rgba(16,42,67,.16);
+    }
+    .dashboard-hero:after {
+      content:""; position:absolute; width:190px; height:190px; border-radius:50%;
+      right:-54px; top:-90px; background:rgba(255,255,255,.09);
+    }
+    .dashboard-hero h2 { margin:0 0 6px; font-size:1.3rem; letter-spacing:.1px; }
+    .dashboard-hero p { margin:0; color:rgba(255,255,255,.82); font-size:.88rem; }
+    .dashboard-hero-mark { position:relative; z-index:1; font-size:2.2rem; opacity:.95; }
+    #dashboardSmartSummary {
+      display:grid; grid-template-columns:minmax(0,1.4fr) minmax(220px,1fr);
+      gap:14px; margin-bottom:18px;
+    }
+    .smart-panel {
+      background:#fff; border:1px solid #e4edf2; border-radius:16px;
+      padding:17px 18px; box-shadow:0 5px 18px rgba(16,42,67,.045);
+      min-width:0;
+    }
+    .smart-panel-title { color:#486174; font-size:.82rem; font-weight:700; margin-bottom:9px; }
+    .smart-panel-value { color:#102a43; font-size:1.45rem; font-weight:800; overflow-wrap:anywhere; }
+    .smart-panel-note { color:#718096; font-size:.78rem; margin-top:5px; }
+    .smart-progress { height:10px; overflow:hidden; background:#e8eef2; border-radius:99px; margin-top:12px; }
+    .smart-progress > span { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#0d9488,#34d399); }
+    .smart-status-list { display:grid; gap:9px; }
+    .smart-status-row { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:.84rem; }
+    .smart-status-dot { width:8px; height:8px; display:inline-block; border-radius:50%; background:#0d9488; margin-right:7px; }
+    #dashboard .grid-4 .card {
+      border:1px solid #e5edf2; border-radius:15px; padding:17px;
+      box-shadow:0 5px 18px rgba(16,42,67,.045); position:relative; overflow:hidden;
+    }
+    #dashboard .grid-4 .card:before {
+      content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:#0d9488;
+    }
+    #dashboard .grid-4 .card:nth-child(2):before { background:#e0a12b; }
+    #dashboard .grid-4 .card:nth-child(3):before { background:#5685d8; }
+    #dashboard .grid-4 .card:nth-child(4):before { background:#8b6bd6; }
+    #dashboard .kpi-label { font-weight:650; letter-spacing:.1px; }
+    #dashboard .kpi-value { font-size:clamp(1.2rem,2.3vw,1.65rem); letter-spacing:-.3px; }
+    #dashboard > .card, #dashboard .split-box > .card { border-radius:15px; }
+    @media(max-width:650px) {
+      .dashboard-hero { padding:18px; border-radius:15px; }
+      .dashboard-hero h2 { font-size:1.12rem; }
+      .dashboard-hero-mark { font-size:1.7rem; }
+      #dashboardSmartSummary { grid-template-columns:1fr; gap:10px; }
+      .smart-panel { padding:14px; }
+      #dashboard .grid-4 { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      #dashboard .grid-4 .card { padding:13px 12px 13px 15px; }
+      #dashboard .kpi-value { font-size:1.08rem; }
+      #dashboard .kpi-label { font-size:.77rem; }
+      #dashboard .kpi-sub { font-size:.72rem; }
+    }
+    @media(max-width:370px) {
+      #dashboard .grid-4 { grid-template-columns:1fr; }
+    }
+
     @media print {
       @page { size: A4; margin: 14mm; }
       body.print-fund-position { background: #fff !important; }
@@ -364,7 +427,15 @@
   <!-- DASHBOARD -->
   <section id="dashboard" class="section active">
     <div id="myDashboardBanner" class="privacy-banner hidden"></div>
+    <div class="dashboard-hero">
+      <div>
+        <h2>📊 সমিতির স্মার্ট ড্যাশবোর্ড</h2>
+        <p>চাঁদা, বকেয়া ও আর্থিক অগ্রগতির সহজ সারসংক্ষেপ</p>
+      </div>
+      <div class="dashboard-hero-mark" aria-hidden="true">◈</div>
+    </div>
     <div class="grid-4" id="kpiGrid"></div>
+    <div id="dashboardSmartSummary"></div>
 
     <div class="card" style="margin-bottom:20px">
       <h3 id="subscriptionHeading" style="margin-top:0;color:var(--primary)">⚙️ মাসিক চাঁদা কাঠামো</h3>
@@ -1343,20 +1414,17 @@
     const totalAssets = totalCash === null ? null : totalCash + appData.vehicleCost;
     const recoveryPct = ((vNetProfit / appData.vehicleCost) * 100).toFixed(1);
 
-    if (isMember) {
-      const me = appData.members.find(m => Number(m.id) === Number(session.memberId));
-      const myPaid = getMemberPaid(me);
-      const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
-      const myRentDue = me ? getOfficeDueForMember(me) : 0;
-      myBanner.classList.remove('hidden');
-      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(getOfficeDueForMember(myMember))} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
-    } else {
-      myBanner.classList.add('hidden');
-    }
-
     const myMember = isMember ? appData.members.find(m => Number(m.id) === Number(session.memberId)) : null;
     const myPaidForKpi = myMember ? getMemberPaid(myMember) : 0;
     const mySubDueForKpi = Math.max(0, appData.expectedPerMember - myPaidForKpi);
+    const myRentDue = myMember ? getOfficeDueForMember(myMember) : 0;
+
+    if (isMember) {
+      myBanner.classList.remove('hidden');
+      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${myMember?.name||''}): জমা ${fmt(myPaidForKpi)} | চাঁদা বকেয়া ${fmt(mySubDueForKpi)} | অফিস ভাড়া বকেয়া ${fmt(myRentDue)} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
+    } else {
+      myBanner.classList.add('hidden');
+    }
     document.getElementById('kpiGrid').innerHTML = isMember ? `
       <div class="card"><div class="kpi-label">আপনার জমাকৃত চাঁদা</div><div class="kpi-value text-success">${fmt(myPaidForKpi)}</div><div class="kpi-sub">মোট প্রাপ্য: ${fmt(appData.expectedPerMember)}</div></div>
       <div class="card"><div class="kpi-label">আপনার চাঁদা বকেয়া</div><div class="kpi-value text-danger">${fmt(mySubDueForKpi)}</div><div class="kpi-sub">আপনার অফিস ভাড়া বকেয়া: ${fmt(myRentDue)}</div></div>
@@ -1366,6 +1434,47 @@
       <div class="card"><div class="kpi-label">গাড়ি পরিচালনা নিট লাভ</div><div class="kpi-value">${fmt(vNetProfit)}</div><div class="kpi-sub">আয়: ${fmt(vIncome)} | ব্যয়: ${fmt(vExpense)}</div></div>
       <div class="card"><div class="kpi-label">বর্তমান হাতে নগদ তহবিল</div><div class="kpi-value text-success">${treasurerCash === null ? 'হিসাব যোগ হয়নি' : fmt(totalCash)}</div><div class="kpi-sub">ব্যাংক: ${fmt(bankCash)} | কোষাধ্যক্ষ: ${treasurerCash === null ? 'অজানা' : fmt(treasurerCash)}</div></div>
     `;
+
+    const smartSummary = document.getElementById('dashboardSmartSummary');
+    if (smartSummary) {
+      if (isMember) {
+        const pct = appData.expectedPerMember > 0
+          ? Math.min(100, Math.max(0, myPaidForKpi / appData.expectedPerMember * 100)) : 0;
+        smartSummary.innerHTML = `
+          <div class="smart-panel">
+            <div class="smart-panel-title">আপনার চাঁদা পরিশোধের অগ্রগতি</div>
+            <div class="smart-panel-value">${pct.toFixed(1)}%</div>
+            <div class="smart-progress"><span style="width:${pct}%"></span></div>
+            <div class="smart-panel-note">জমা ${fmt(myPaidForKpi)} / মোট প্রাপ্য ${fmt(appData.expectedPerMember)}</div>
+          </div>
+          <div class="smart-panel">
+            <div class="smart-panel-title">আপনার হিসাবের অবস্থা</div>
+            <div class="smart-status-list">
+              <div class="smart-status-row"><span><i class="smart-status-dot"></i>চাঁদা বকেয়া</span><strong>${fmt(mySubDueForKpi)}</strong></div>
+              <div class="smart-status-row"><span><i class="smart-status-dot"></i>অফিস খরচ বকেয়া</span><strong>${fmt(myRentDue)}</strong></div>
+            </div>
+            <div class="smart-panel-note">এখানে শুধু আপনার নিজের হিসাব দেখানো হচ্ছে।</div>
+          </div>`;
+      } else {
+        const pct = allExpected > 0 ? Math.min(100, Math.max(0, allSubPaid / allExpected * 100)) : 0;
+        smartSummary.innerHTML = `
+          <div class="smart-panel">
+            <div class="smart-panel-title">সদস্য চাঁদা আদায়ের অগ্রগতি</div>
+            <div class="smart-panel-value">${pct.toFixed(1)}%</div>
+            <div class="smart-progress"><span style="width:${pct}%"></span></div>
+            <div class="smart-panel-note">আদায় ${fmt(allSubPaid)} / মোট প্রাপ্য ${fmt(allExpected)}</div>
+          </div>
+          <div class="smart-panel">
+            <div class="smart-panel-title">অ্যাডমিনের নজরে</div>
+            <div class="smart-status-list">
+              <div class="smart-status-row"><span><i class="smart-status-dot"></i>চাঁদা বকেয়া</span><strong>${fmt(allSubDue)}</strong></div>
+              <div class="smart-status-row"><span><i class="smart-status-dot"></i>অফিস খরচ বকেয়া</span><strong>${fmt(allRentDue)}</strong></div>
+              <div class="smart-status-row"><span><i class="smart-status-dot"></i>গাড়ির নিট আয়</span><strong>${fmt(vNetProfit)}</strong></div>
+            </div>
+            <div class="smart-panel-note">ব্যাংক ও কোষাধ্যক্ষের নগদের পূর্ণ হিসাব আলাদা অ্যাডমিন ট্যাবে থাকবে।</div>
+          </div>`;
+      }
+    }
 
     document.getElementById('bankInput').value = bankCash;
     document.getElementById('bankInput').disabled = session.role !== 'admin';
