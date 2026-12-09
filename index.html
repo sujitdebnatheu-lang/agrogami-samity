@@ -420,7 +420,7 @@
     <button class="btn-light" onclick="document.getElementById('importFile').click()">রিস্টোর</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
     <button class="btn-light admin-only hidden" onclick="resetDefaultData()">ডিফল্ট ডাটা</button>
-    <button class="btn-accent admin-only hidden" onclick="resetMemberLoginPassword()">সদস্যের পাসওয়ার্ড রিসেট</button>
+    <button class="btn-accent admin-only hidden" type="button" disabled title="বিনামূল্যের Spark পরিকল্পনায় এই সার্ভার-নির্ভর সুবিধা চালু নেই।">সদস্যের পাসওয়ার্ড রিসেট (এখন বন্ধ)</button>
     <button class="btn-light hidden" id="changePasswordBtn" onclick="changeMyPassword()">পাসওয়ার্ড পরিবর্তন</button>
     <button class="btn-light hidden" id="logoutBtn" onclick="logoutUser()">লগআউট</button>
   </div>
