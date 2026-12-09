@@ -51,7 +51,6 @@ async function getGoogleAccessToken(serviceAccount) {
   const header = { alg: "RS256", typ: "JWT", kid: serviceAccount.private_key_id };
   const claims = {
     iss: serviceAccount.client_email,
-    sub: serviceAccount.client_email,
     aud: TOKEN_URL,
     iat: now,
     exp: now + 3600,
