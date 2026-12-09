@@ -1,11 +1,22 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { isValidMemberLoginId, isMatchingMemberMap, parseAndCleanCustomClaims, makeTemporaryPassword, isRecentAuthTime } from "./validation.js";
 
-const PROJECT_ID = "agrogami-shromik-samity";
-const ADMIN_UID = "YdEMR2gv1GMOrSHwQBb4AiupwXp1";
-const MEMBER01_UID = "l6FoNN6fSuc2cPhXwi6rO9dSNSk2";
-const DATABASE_URL = "https://agrogami-shromik-samity-default-rtdb.firebaseio.com";
-const APP_ORIGIN = "https://sujitdebnatheu-lang.github.io";
+function getConfig(env) {
+  const config = {
+    projectId: env.FIREBASE_PROJECT_ID,
+    adminUid: env.FIREBASE_ADMIN_UID,
+    member01Uid: env.FIREBASE_MEMBER01_UID || "",
+    databaseUrl: env.FIREBASE_DATABASE_URL,
+    appOrigin: env.APP_ORIGIN,
+    authDomain: env.FIREBASE_AUTH_DOMAIN,
+    rtdbRootPath: env.FIREBASE_RTDB_ROOT_PATH || "agrogami_shromik_samity"
+  };
+  if (!config.projectId || !config.adminUid || !config.databaseUrl || !config.appOrigin || !config.authDomain ||
+      !/^[a-z0-9-]+$/.test(config.projectId) || !/^https:\/\//.test(config.databaseUrl) ||
+      !/^https:\/\//.test(config.appOrigin) || !/^[a-z0-9-]+\.firebaseapp\.com$/.test(config.authDomain) ||
+      !/^[A-Za-z0-9_-]+$/.test(config.rtdbRootPath)) throw new Error("server_configuration_error");
+  return config;
+}
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const IDENTITY_SCOPE = "https://www.googleapis.com/auth/identitytoolkit";
 const JWKS = createRemoteJWKSet(new URL(
@@ -22,8 +33,8 @@ function json(data, status, origin) {
     "x-content-type-options": "nosniff",
     "vary": "Origin"
   };
-  if (origin === APP_ORIGIN) {
-    headers["access-control-allow-origin"] = APP_ORIGIN;
+  if (origin === config.appOrigin) {
+    headers["access-control-allow-origin"] = config.appOrigin;
     headers["access-control-allow-methods"] = "POST, OPTIONS";
     headers["access-control-allow-headers"] = "Authorization, Content-Type";
     headers["access-control-max-age"] = "600";
@@ -88,7 +99,7 @@ async function getGoogleAccessToken(serviceAccount) {
   return cachedAccessToken;
 }
 
-async function verifyAdminToken(request) {
+async function verifyAdminToken(request, config) {
   const authorization = request.headers.get("authorization") || "";
   if (!authorization.startsWith("Bearer ")) throw new Error("unauthorized");
   const token = authorization.slice(7).trim();
@@ -97,8 +108,8 @@ async function verifyAdminToken(request) {
   let payload;
   try {
     ({ payload } = await jwtVerify(token, JWKS, {
-      issuer: "https://securetoken.google.com/" + PROJECT_ID,
-      audience: PROJECT_ID,
+      issuer: "https://securetoken.google.com/" + config.projectId,
+      audience: config.projectId,
       clockTolerance: 5
     }));
   } catch {
@@ -106,15 +117,15 @@ async function verifyAdminToken(request) {
     // not server errors. Keep cryptographic details out of the response.
     throw new Error("unauthorized");
   }
-  if (payload.sub !== ADMIN_UID || payload.user_id !== ADMIN_UID) throw new Error("forbidden");
+  if (payload.sub !== config.adminUid || payload.user_id !== config.adminUid) throw new Error("forbidden");
   if (!isRecentAuthTime(payload.auth_time, Date.now() / 1000)) {
     throw new Error("recent_login_required");
   }
   return token;
 }
 
-async function googleApi(path, accessToken, body) {
-  const response = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" + PROJECT_ID + "/" + path, {
+async function googleApi(path, accessToken, body, config) {
+  const response = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" + config.projectId + "/" + path, {
     method: "POST",
     headers: {
       authorization: "Bearer " + accessToken,
@@ -127,14 +138,14 @@ async function googleApi(path, accessToken, body) {
   return data;
 }
 
-async function resetMemberPassword(request, env) {
-  const adminToken = await verifyAdminToken(request);
+async function resetMemberPassword(request, env, config) {
+  const adminToken = await verifyAdminToken(request, config);
   // Fail closed if the Cloudflare rate-limit binding is missing.
   // The binding is scoped to this authenticated admin and is checked before any account lookup or mutation.
   if (!env.MEMBER_PASSWORD_RESET_LIMITER || typeof env.MEMBER_PASSWORD_RESET_LIMITER.limit !== "function") {
     throw new Error("server_configuration_error");
   }
-  const rateLimit = await env.MEMBER_PASSWORD_RESET_LIMITER.limit({ key: ADMIN_UID });
+  const rateLimit = await env.MEMBER_PASSWORD_RESET_LIMITER.limit({ key: config.adminUid });
   if (!rateLimit || rateLimit.success !== true) {
     return { status: 429, body: { error: "rate_limited" } };
   }
@@ -160,7 +171,7 @@ async function resetMemberPassword(request, env) {
   let serviceAccount;
   try { serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON); }
   catch { throw new Error("server_configuration_error"); }
-  if (serviceAccount.project_id !== PROJECT_ID ||
+  if (serviceAccount.project_id !== config.projectId ||
       typeof serviceAccount.client_email !== "string" ||
       typeof serviceAccount.private_key !== "string" ||
       typeof serviceAccount.private_key_id !== "string") {
@@ -169,7 +180,7 @@ async function resetMemberPassword(request, env) {
 
   // Read both identity maps under the signed-in administrator's Firebase rules.
   // Never use a service-account database token, which would bypass RTDB rules.
-  const mapBase = DATABASE_URL + "/agrogami_shromik_samity/secure_v2";
+  const mapBase = config.databaseUrl.replace(/\/$/, "") + "/" + config.rtdbRootPath + "/secure_v2";
   const authQuery = "?auth=" + encodeURIComponent(adminToken);
   const [uidResponse] = await Promise.all([
     fetch(mapBase + "/memberUidMap/" + loginId + ".json" + authQuery, {
@@ -181,7 +192,7 @@ async function resetMemberPassword(request, env) {
   if (typeof uid !== "string" || !uid.trim()) {
     return { status: 409, body: { error: "member_uid_not_mapped" } };
   }
-  if (loginId === "member01" && uid !== MEMBER01_UID) {
+  if (loginId === "member01" && config.member01Uid && uid !== config.member01Uid) {
     return { status: 409, body: { error: "member_identity_mismatch" } };
   }
 
@@ -195,9 +206,9 @@ async function resetMemberPassword(request, env) {
   }
 
   const accessToken = await getGoogleAccessToken(serviceAccount);
-  const accountInfo = await googleApi("accounts:lookup", accessToken, { localId: [uid] });
+  const accountInfo = await googleApi("accounts:lookup", accessToken, { localId: [uid] }, config);
   const user = Array.isArray(accountInfo.users) ? accountInfo.users[0] : null;
-  const expectedEmail = loginId + "@agrogami-shromik-samity.firebaseapp.com";
+  const expectedEmail = loginId + "@" + config.authDomain;
   if (!user || user.localId !== uid || user.email !== expectedEmail || user.disabled === true) {
     return { status: 409, body: { error: "member_account_verification_failed" } };
   }
@@ -216,7 +227,7 @@ async function resetMemberPassword(request, env) {
     password: temporaryPassword,
     validSince: String(Math.floor(Date.now() / 1000)),
     customAttributes: JSON.stringify(customClaims)
-  });
+  }, config);
 
   return {
     status: 200,
@@ -233,9 +244,12 @@ async function resetMemberPassword(request, env) {
 
 export default {
   async fetch(request, env) {
+    let config;
+    try { config = getConfig(env); }
+    catch { return json({ error: "server_configuration_error" }, 500, ""); }
     const origin = request.headers.get("origin") || "";
     if (request.method === "OPTIONS") {
-      if (origin !== APP_ORIGIN) return new Response(null, { status: 403 });
+      if (origin !== config.appOrigin) return new Response(null, { status: 403 });
       return new Response(null, {
         status: 204,
         headers: {
@@ -253,7 +267,7 @@ export default {
       return json({ error: "not_found" }, 404, origin);
     }
     try {
-      const result = await resetMemberPassword(request, env);
+      const result = await resetMemberPassword(request, env, config);
       return json(result.body, result.status, origin);
     } catch (error) {
       const message = error && error.message;
