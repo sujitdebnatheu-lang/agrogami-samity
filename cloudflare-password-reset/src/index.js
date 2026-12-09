@@ -253,7 +253,7 @@ export default {
       return new Response(null, {
         status: 204,
         headers: {
-          "access-control-allow-origin": APP_ORIGIN,
+          "access-control-allow-origin": config.appOrigin,
           "access-control-allow-methods": "POST, OPTIONS",
           "access-control-allow-headers": "Authorization, Content-Type",
           "access-control-max-age": "600",
@@ -261,7 +261,7 @@ export default {
         }
       });
     }
-    if (origin !== APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403, "", config.appOrigin);
+    if (origin !== config.appOrigin) return json({ error: "origin_not_allowed" }, 403, "", config.appOrigin);
     const url = new URL(request.url);
     if (request.method !== "POST" || url.pathname !== "/admin/reset-member-password") {
       return json({ error: "not_found" }, 404, origin, config.appOrigin);
