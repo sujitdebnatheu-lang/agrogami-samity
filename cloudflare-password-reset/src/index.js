@@ -94,11 +94,18 @@ async function verifyAdminToken(request) {
   const token = authorization.slice(7).trim();
   if (!token || token.length > 8192) throw new Error("unauthorized");
 
-  const { payload } = await jwtVerify(token, JWKS, {
-    issuer: "https://securetoken.google.com/" + PROJECT_ID,
-    audience: PROJECT_ID,
-    clockTolerance: 5
-  });
+  let payload;
+  try {
+    ({ payload } = await jwtVerify(token, JWKS, {
+      issuer: "https://securetoken.google.com/" + PROJECT_ID,
+      audience: PROJECT_ID,
+      clockTolerance: 5
+    }));
+  } catch {
+    // Invalid, expired, or unverifiable Firebase tokens are authentication failures,
+    // not server errors. Keep cryptographic details out of the response.
+    throw new Error("unauthorized");
+  }
   if (payload.sub !== ADMIN_UID || payload.user_id !== ADMIN_UID) throw new Error("forbidden");
   if (!isRecentAuthTime(payload.auth_time, Date.now() / 1000)) {
     throw new Error("recent_login_required");
