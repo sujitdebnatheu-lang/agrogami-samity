@@ -7,7 +7,6 @@ const DATABASE_URL = "https://agrogami-shromik-samity-default-rtdb.firebaseio.co
 const APP_ORIGIN = "https://sujitdebnatheu-lang.github.io";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const IDENTITY_SCOPE = "https://www.googleapis.com/auth/identitytoolkit";
-const DATABASE_SCOPE = "https://www.googleapis.com/auth/firebase.database";
 const JWKS = createRemoteJWKSet(new URL(
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
 ));
@@ -55,7 +54,7 @@ async function getGoogleAccessToken(serviceAccount) {
     aud: TOKEN_URL,
     iat: now,
     exp: now + 3600,
-    scope: IDENTITY_SCOPE + " " + DATABASE_SCOPE
+    scope: IDENTITY_SCOPE
   };
   const unsigned = base64url(JSON.stringify(header)) + "." + base64url(JSON.stringify(claims));
   const key = await crypto.subtle.importKey(
@@ -104,6 +103,7 @@ async function verifyAdminToken(request) {
   if (!Number.isFinite(payload.auth_time) || Date.now() / 1000 - payload.auth_time > 15 * 60) {
     throw new Error("recent_login_required");
   }
+  return token;
 }
 
 async function googleApi(path, accessToken, body) {
@@ -121,7 +121,7 @@ async function googleApi(path, accessToken, body) {
 }
 
 async function resetMemberPassword(request, env) {
-  await verifyAdminToken(request);
+  const adminToken = await verifyAdminToken(request);
 
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > 2048) return { status: 413, body: { error: "request_too_large" } };
@@ -131,13 +131,8 @@ async function resetMemberPassword(request, env) {
   catch { return { status: 400, body: { error: "invalid_json" } }; }
 
   const loginId = input && input.loginId;
-  const password = input && input.newPassword;
   if (typeof loginId !== "string" || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
     return { status: 400, body: { error: "invalid_member" } };
-  }
-  if (typeof password !== "string" || password.length < 10 || password.length > 128 ||
-      /[\u0000-\u001f\u007f]/.test(password)) {
-    return { status: 400, body: { error: "password_policy" } };
   }
 
   let serviceAccount;
@@ -145,17 +140,22 @@ async function resetMemberPassword(request, env) {
   catch { throw new Error("server_configuration_error"); }
   if (serviceAccount.project_id !== PROJECT_ID ||
       typeof serviceAccount.client_email !== "string" ||
-      typeof serviceAccount.private_key !== "string") {
+      typeof serviceAccount.private_key !== "string" ||
+      typeof serviceAccount.private_key_id !== "string") {
     throw new Error("server_configuration_error");
   }
 
-  const accessToken = await getGoogleAccessToken(serviceAccount);
-  const mapResponse = await fetch(
-    DATABASE_URL + "/agrogami_shromik_samity/secure_v2/memberUidMap/" + loginId + ".json",
-    { headers: { authorization: "Bearer " + accessToken, accept: "application/json" } }
-  );
-  if (!mapResponse.ok) throw new Error("member_map_unavailable");
-  const uid = await mapResponse.json();
+  // Read both identity maps under the signed-in administrator's Firebase rules.
+  // Never use a service-account database token, which would bypass RTDB rules.
+  const mapBase = DATABASE_URL + "/agrogami_shromik_samity/secure_v2";
+  const authQuery = "?auth=" + encodeURIComponent(adminToken);
+  const [uidResponse] = await Promise.all([
+    fetch(mapBase + "/memberUidMap/" + loginId + ".json" + authQuery, {
+      headers: { accept: "application/json" }
+    })
+  ]);
+  if (!uidResponse.ok) throw new Error("member_map_unavailable");
+  const uid = await uidResponse.json();
   if (typeof uid !== "string" || !uid.trim()) {
     return { status: 409, body: { error: "member_uid_not_mapped" } };
   }
@@ -163,6 +163,17 @@ async function resetMemberPassword(request, env) {
     return { status: 409, body: { error: "member_identity_mismatch" } };
   }
 
+  const userMapResponse = await fetch(mapBase + "/userMap/" + encodeURIComponent(uid) + ".json" + authQuery, {
+    headers: { accept: "application/json" }
+  });
+  if (!userMapResponse.ok) throw new Error("user_map_unavailable");
+  const userMap = await userMapResponse.json();
+  const memberNumber = Number(loginId.slice(6));
+  if (!userMap || Number(userMap.memberId) !== memberNumber || userMap.loginId !== loginId) {
+    return { status: 409, body: { error: "user_map_identity_mismatch" } };
+  }
+
+  const accessToken = await getGoogleAccessToken(serviceAccount);
   const accountInfo = await googleApi("accounts:lookup", accessToken, { localId: [uid] });
   const user = Array.isArray(accountInfo.users) ? accountInfo.users[0] : null;
   const expectedEmail = loginId + "@agrogami-shromik-samity.firebaseapp.com";
@@ -170,10 +181,29 @@ async function resetMemberPassword(request, env) {
     return { status: 409, body: { error: "member_account_verification_failed" } };
   }
 
+  // Create a one-time random password; it is returned only in this authenticated response.
+  const random = new Uint8Array(24);
+  crypto.getRandomValues(random);
+  const temporaryPassword = Array.from(random, b => b.toString(16).padStart(2, "0")).join("");
+
+  // Clear only the obsolete forced-change claims from any earlier Cloud Functions reset,
+  // preserving every other custom claim. The member can then use the in-app change-password action.
+  let customClaims = {};
+  if (user.customAttributes) {
+    try { customClaims = JSON.parse(user.customAttributes); }
+    catch { throw new Error("member_claims_unreadable"); }
+    if (!customClaims || typeof customClaims !== "object" || Array.isArray(customClaims)) {
+      throw new Error("member_claims_unreadable");
+    }
+  }
+  delete customClaims.mustChangePassword;
+  delete customClaims.passwordResetAt;
+
   await googleApi("accounts:update", accessToken, {
     localId: uid,
-    password,
-    validSince: String(Math.floor(Date.now() / 1000))
+    password: temporaryPassword,
+    validSince: String(Math.floor(Date.now() / 1000)),
+    customAttributes: JSON.stringify(customClaims)
   });
 
   return {
@@ -181,8 +211,10 @@ async function resetMemberPassword(request, env) {
     body: {
       success: true,
       loginId,
+      temporaryPassword,
       sessionsRevoked: true,
-      message: "পাসওয়ার্ড পরিবর্তন হয়েছে। সদস্যকে নতুন পাসওয়ার্ডটি নিরাপদে জানিয়ে দিন।"
+      passwordChangeRequired: false,
+      message: "অস্থায়ী পাসওয়ার্ড তৈরি হয়েছে। সদস্যকে নিরাপদে দিন; লগইন করে অ্যাপের ‘পাসওয়ার্ড পরিবর্তন’ সুবিধা থেকে নিজের পাসওয়ার্ড সেট করতে হবে।"
     }
   };
 }
