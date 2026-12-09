@@ -1222,7 +1222,7 @@
     if (!confirm(loginId + ' সদস্যের পাসওয়ার্ড বদলে নতুন অস্থায়ী পাসওয়ার্ড তৈরি হবে। পুরোনো সেশন বন্ধ হবে। চালাবেন?')) return;
     try {
       const idToken = await auth.currentUser.getIdToken(true);
-      const response = await fetch(PASSWORD_RESET_WORKER_URL.replace(/\\/$/, '') + '/admin/reset-member-password', {
+      const response = await fetch(PASSWORD_RESET_WORKER_URL.replace(/\/$/, '') + '/admin/reset-member-password', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + idToken, 'Content-Type': 'application/json' },
         body: JSON.stringify({ loginId })
