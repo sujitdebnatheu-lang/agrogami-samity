@@ -1239,12 +1239,12 @@
       metric('মোট আদায়কৃত চাঁদা', subscriptionCollected, 'সদস্যদের চাঁদা হিসাব', 'var(--success)'),
       metric('অফিস খরচের বকেয়া', officeArrears, 'চাঁদার বকেয়া থেকে সম্পূর্ণ আলাদা', 'var(--warning)'),
       metric('সদস্যদের কাছ থেকে অফিস খরচ আদায়', officeCollected, 'তহবিলে ফেরত/যোগ হওয়া অফিস খরচের টাকা', 'var(--success)'),
-      metric('তহবিলের সাময়িক অফিস অগ্রিম', temporaryOfficeAdvance, 'পরিশোধিত অফিস বিল থেকে অফিস খরচ আদায় বাদ', 'var(--warning)'),
+      metric('তহবিলের সাময়িক অফিস অগ্রিম', temporaryOfficeAdvance, 'পুরোনো অগ্রিম + নতুন বিল পরিশোধ − অফিস খরচ আদায়', 'var(--warning)'),
       metric('গাড়ি কেনার স্থায়ী সম্পদ', vehicleCost, 'এককালীন ক্রয়মূল্য; চলতি খরচ নয়', 'var(--primary)'),
       metric('গাড়ির মোট আয়', vehicleIncome, 'রেকর্ডকৃত গাড়ির আয়', 'var(--success)'),
       metric('গাড়ির মেরামত/পরিচালন ব্যয়', vehicleExpense, 'রেকর্ডকৃত গাড়ির ব্যয়', 'var(--danger)'),
       metric('বাস্তবে পরিশোধিত অফিস বিল', officeBillsPaid, 'তহবিল থেকে বের হওয়া প্রকৃত অফিস খরচ', 'var(--danger)'),
-      metric('বর্তমান নগদযোগ্য তহবিল', currentFund, 'গাড়ির সম্পদ, অফিস বিল ও গাড়ির আয়-ব্যয় সমন্বয়ের পর', 'var(--primary)'),
+      metric('বর্তমান নগদযোগ্য তহবিল', currentFund, 'গাড়ির সম্পদ ও পুরোনো-নতুন অফিস অগ্রিমসহ সব নগদ লেনদেন সমন্বয়ের পর', 'var(--primary)'),
       metric('ব্যাংকে বর্তমানে জমা', bank, 'বর্তমান ব্যাংক ব্যালেন্স', 'var(--success)')
     ].join('');
 
