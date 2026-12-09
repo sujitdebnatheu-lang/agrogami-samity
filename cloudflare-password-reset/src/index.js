@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { isValidMemberLoginId, isMatchingMemberMap, parseAndCleanCustomClaims, makeTemporaryPassword } from "./validation.js";
+import { isValidMemberLoginId, isMatchingMemberMap, parseAndCleanCustomClaims, makeTemporaryPassword, isRecentAuthTime } from "./validation.js";
 
 const PROJECT_ID = "agrogami-shromik-samity";
 const ADMIN_UID = "YdEMR2gv1GMOrSHwQBb4AiupwXp1";
@@ -101,7 +101,7 @@ async function verifyAdminToken(request) {
     clockTolerance: 5
   });
   if (payload.sub !== ADMIN_UID || payload.user_id !== ADMIN_UID) throw new Error("forbidden");
-  if (!Number.isFinite(payload.auth_time) || Date.now() / 1000 - payload.auth_time > 15 * 60) {
+  if (!isRecentAuthTime(payload.auth_time, Date.now() / 1000)) {
     throw new Error("recent_login_required");
   }
   return token;
