@@ -1,0 +1,224 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+const PROJECT_ID = "agrogami-shromik-samity";
+const ADMIN_UID = "YdEMR2gv1GMOrSHwQBb4AiupwXp1";
+const MEMBER01_UID = "l6FoNN6fSuc2cPhXwi6rO9dSNSk2";
+const DATABASE_URL = "https://agrogami-shromik-samity-default-rtdb.firebaseio.com";
+const APP_ORIGIN = "https://sujitdebnatheu-lang.github.io";
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const IDENTITY_SCOPE = "https://www.googleapis.com/auth/identitytoolkit";
+const DATABASE_SCOPE = "https://www.googleapis.com/auth/firebase.database";
+const JWKS = createRemoteJWKSet(new URL(
+  "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
+));
+
+let cachedAccessToken = null;
+let cachedAccessTokenExpiresAt = 0;
+
+function json(data, status, origin) {
+  const headers = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "vary": "Origin"
+  };
+  if (origin === APP_ORIGIN) {
+    headers["access-control-allow-origin"] = APP_ORIGIN;
+    headers["access-control-allow-methods"] = "POST, OPTIONS";
+    headers["access-control-allow-headers"] = "Authorization, Content-Type";
+    headers["access-control-max-age"] = "600";
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function base64url(value) {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function pemToDer(pem) {
+  const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const binary = atob(body);
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+
+async function getGoogleAccessToken(serviceAccount) {
+  const now = Math.floor(Date.now() / 1000);
+  if (cachedAccessToken && cachedAccessTokenExpiresAt > now + 60) return cachedAccessToken;
+
+  const header = { alg: "RS256", typ: "JWT", kid: serviceAccount.private_key_id };
+  const claims = {
+    iss: serviceAccount.client_email,
+    sub: serviceAccount.client_email,
+    aud: TOKEN_URL,
+    iat: now,
+    exp: now + 3600,
+    scope: IDENTITY_SCOPE + " " + DATABASE_SCOPE
+  };
+  const unsigned = base64url(JSON.stringify(header)) + "." + base64url(JSON.stringify(claims));
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToDer(serviceAccount.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    key,
+    new TextEncoder().encode(unsigned)
+  );
+  const assertion = unsigned + "." + base64url(new Uint8Array(signature));
+  const response = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    })
+  });
+  if (!response.ok) throw new Error("google_auth_failed");
+  const tokenData = await response.json();
+  if (typeof tokenData.access_token !== "string" || !Number.isFinite(Number(tokenData.expires_in))) {
+    throw new Error("google_auth_failed");
+  }
+  cachedAccessToken = tokenData.access_token;
+  cachedAccessTokenExpiresAt = now + Number(tokenData.expires_in);
+  return cachedAccessToken;
+}
+
+async function verifyAdminToken(request) {
+  const authorization = request.headers.get("authorization") || "";
+  if (!authorization.startsWith("Bearer ")) throw new Error("unauthorized");
+  const token = authorization.slice(7).trim();
+  if (!token || token.length > 8192) throw new Error("unauthorized");
+
+  const { payload } = await jwtVerify(token, JWKS, {
+    issuer: "https://securetoken.google.com/" + PROJECT_ID,
+    audience: PROJECT_ID,
+    clockTolerance: 5
+  });
+  if (payload.sub !== ADMIN_UID || payload.user_id !== ADMIN_UID) throw new Error("forbidden");
+  if (!Number.isFinite(payload.auth_time) || Date.now() / 1000 - payload.auth_time > 15 * 60) {
+    throw new Error("recent_login_required");
+  }
+}
+
+async function googleApi(path, accessToken, body) {
+  const response = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" + PROJECT_ID + "/" + path, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer " + accessToken,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify(body)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("identity_api_failed");
+  return data;
+}
+
+async function resetMemberPassword(request, env) {
+  await verifyAdminToken(request);
+
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 2048) return { status: 413, body: { error: "request_too_large" } };
+
+  let input;
+  try { input = await request.json(); }
+  catch { return { status: 400, body: { error: "invalid_json" } }; }
+
+  const loginId = input && input.loginId;
+  const password = input && input.newPassword;
+  if (typeof loginId !== "string" || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
+    return { status: 400, body: { error: "invalid_member" } };
+  }
+  if (typeof password !== "string" || password.length < 10 || password.length > 128 ||
+      /[\u0000-\u001f\u007f]/.test(password)) {
+    return { status: 400, body: { error: "password_policy" } };
+  }
+
+  let serviceAccount;
+  try { serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON); }
+  catch { throw new Error("server_configuration_error"); }
+  if (serviceAccount.project_id !== PROJECT_ID ||
+      typeof serviceAccount.client_email !== "string" ||
+      typeof serviceAccount.private_key !== "string") {
+    throw new Error("server_configuration_error");
+  }
+
+  const accessToken = await getGoogleAccessToken(serviceAccount);
+  const mapResponse = await fetch(
+    DATABASE_URL + "/agrogami_shromik_samity/secure_v2/memberUidMap/" + loginId + ".json",
+    { headers: { authorization: "Bearer " + accessToken, accept: "application/json" } }
+  );
+  if (!mapResponse.ok) throw new Error("member_map_unavailable");
+  const uid = await mapResponse.json();
+  if (typeof uid !== "string" || !uid.trim()) {
+    return { status: 409, body: { error: "member_uid_not_mapped" } };
+  }
+  if (loginId === "member01" && uid !== MEMBER01_UID) {
+    return { status: 409, body: { error: "member_identity_mismatch" } };
+  }
+
+  const accountInfo = await googleApi("accounts:lookup", accessToken, { localId: [uid] });
+  const user = Array.isArray(accountInfo.users) ? accountInfo.users[0] : null;
+  const expectedEmail = loginId + "@agrogami-shromik-samity.firebaseapp.com";
+  if (!user || user.localId !== uid || user.email !== expectedEmail || user.disabled === true) {
+    return { status: 409, body: { error: "member_account_verification_failed" } };
+  }
+
+  await googleApi("accounts:update", accessToken, {
+    localId: uid,
+    password,
+    validSince: String(Math.floor(Date.now() / 1000))
+  });
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      loginId,
+      sessionsRevoked: true,
+      message: "পাসওয়ার্ড পরিবর্তন হয়েছে। সদস্যকে নতুন পাসওয়ার্ডটি নিরাপদে জানিয়ে দিন।"
+    }
+  };
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("origin") || "";
+    if (request.method === "OPTIONS") {
+      if (origin !== APP_ORIGIN) return new Response(null, { status: 403 });
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "access-control-allow-origin": APP_ORIGIN,
+          "access-control-allow-methods": "POST, OPTIONS",
+          "access-control-allow-headers": "Authorization, Content-Type",
+          "access-control-max-age": "600",
+          "vary": "Origin"
+        }
+      });
+    }
+    if (origin !== APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403, "");
+    const url = new URL(request.url);
+    if (request.method !== "POST" || url.pathname !== "/admin/reset-member-password") {
+      return json({ error: "not_found" }, 404, origin);
+    }
+    try {
+      const result = await resetMemberPassword(request, env);
+      return json(result.body, result.status, origin);
+    } catch (error) {
+      const message = error && error.message;
+      const status = message === "unauthorized" || message === "recent_login_required" ? 401 :
+        message === "forbidden" ? 403 : 500;
+      const code = message === "recent_login_required" ? "admin_relogin_required" :
+        status === 401 ? "unauthorized" :
+        status === 403 ? "forbidden" : "password_reset_failed";
+      return json({ error: code }, status, origin);
+    }
+  }
+};
