@@ -26,15 +26,15 @@ const JWKS = createRemoteJWKSet(new URL(
 let cachedAccessToken = null;
 let cachedAccessTokenExpiresAt = 0;
 
-function json(data, status, origin) {
+function json(data, status, origin, appOrigin) {
   const headers = {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     "vary": "Origin"
   };
-  if (origin === config.appOrigin) {
-    headers["access-control-allow-origin"] = config.appOrigin;
+  if (origin === appOrigin) {
+    headers["access-control-allow-origin"] = appOrigin;
     headers["access-control-allow-methods"] = "POST, OPTIONS";
     headers["access-control-allow-headers"] = "Authorization, Content-Type";
     headers["access-control-max-age"] = "600";
@@ -261,14 +261,14 @@ export default {
         }
       });
     }
-    if (origin !== APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403, "");
+    if (origin !== APP_ORIGIN) return json({ error: "origin_not_allowed" }, 403, "", config.appOrigin);
     const url = new URL(request.url);
     if (request.method !== "POST" || url.pathname !== "/admin/reset-member-password") {
-      return json({ error: "not_found" }, 404, origin);
+      return json({ error: "not_found" }, 404, origin, config.appOrigin);
     }
     try {
       const result = await resetMemberPassword(request, env, config);
-      return json(result.body, result.status, origin);
+      return json(result.body, result.status, origin, config.appOrigin);
     } catch (error) {
       const message = error && error.message;
       const status = message === "unauthorized" || message === "recent_login_required" ? 401 :
@@ -276,7 +276,7 @@ export default {
       const code = message === "recent_login_required" ? "admin_relogin_required" :
         status === 401 ? "unauthorized" :
         status === 403 ? "forbidden" : "password_reset_failed";
-      return json({ error: code }, status, origin);
+      return json({ error: code }, status, origin, config.appOrigin);
     }
   }
 };
