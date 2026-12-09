@@ -12,9 +12,9 @@
 - Service account কেবল Firebase Authentication Admin API-এর জন্য ব্যবহৃত হয়।
 - ২৪ random byte থেকে অস্থায়ী পাসওয়ার্ড তৈরি হয়; সেটি শুধু সফল authenticated response-এ একবার ফেরত আসে। কোনো লগে লেখা হয় না।
 - আগের reset থেকে থাকা `mustChangePassword` ও `passwordResetAt` claim সরানো হয়, অন্য custom claims অক্ষত রেখে। কারণ Cloud Functions/Spark callable flow এখানে ব্যবহার করা হয় না।
-- পুরোনো refresh-token session বাতিল করতে `validSince` আপডেট করা হয়।
+- পুরোনো refresh-token session বাতিল করতে `validSince` আপডেট করা হয়। আগে ইস্যু হওয়া ID token স্বাভাবিক মেয়াদ (সাধারণত সর্বোচ্চ ১ ঘণ্টা) শেষ না হওয়া পর্যন্ত কিছু ক্ষেত্রে চলতে পারে।
 - Worker কোনো সদস্য অ্যাকাউন্ট তৈরি/মুছে না, UID বদলায় না, এবং RTDB হিসাব লেখে না।
-- Worker এখনো deploy করা হয়নি এবং অ্যাপের UI-তে যুক্ত করা হয়নি।
+- অ্যাপের অ্যাডমিন UI-তে রিসেট বাটন ও API সংযোগের কোড প্রস্তুত আছে; কিন্তু Worker URL এখনো খালি, তাই বাটনটি disabled। Worker প্রকাশ ও পরীক্ষা না হওয়া পর্যন্ত এটি ব্যবহার করা যাবে না।
 
 ## গুরুত্বপূর্ণ ব্যবহারবিধি
 
@@ -28,6 +28,7 @@
 4. Service-account JSON key কখনো GitHub, এই চ্যাট, বা ওয়েব অ্যাপের HTML/JavaScript-এ দেবেন না।
 5. Cloudflare Worker Secret হিসেবে `FIREBASE_SERVICE_ACCOUNT_JSON` নাম দিয়ে সম্পূর্ণ JSON সরাসরি সেট করতে হবে।
 6. Google Cloud IAM permission, project ID, এবং test account দিয়ে সব পরীক্ষা শেষ না হওয়া পর্যন্ত বাস্তব সদস্যের পাসওয়ার্ড বদলাবেন না।
+7. প্রকাশের আগে Worker endpoint-এর জন্য Cloudflare-এ উপযুক্ত rate-limiting/abuse protection চালু করুন; শুধু CORS-কে নিরাপত্তা-নিয়ন্ত্রণ মনে করবেন না।
 
 ## Deploy
 
