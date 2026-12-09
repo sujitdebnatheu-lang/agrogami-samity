@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { isValidMemberLoginId, isMatchingMemberMap, parseAndCleanCustomClaims, makeTemporaryPassword } from "./validation.js";
 
 const PROJECT_ID = "agrogami-shromik-samity";
 const ADMIN_UID = "YdEMR2gv1GMOrSHwQBb4AiupwXp1";
@@ -123,15 +124,21 @@ async function googleApi(path, accessToken, body) {
 async function resetMemberPassword(request, env) {
   const adminToken = await verifyAdminToken(request);
 
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 2048) return { status: 413, body: { error: "request_too_large" } };
-
+  if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) {
+    return { status: 415, body: { error: "json_required" } };
+  }
+  let rawBody;
+  try { rawBody = await request.text(); }
+  catch { return { status: 400, body: { error: "invalid_json" } }; }
+  if (new TextEncoder().encode(rawBody).byteLength > 2048) {
+    return { status: 413, body: { error: "request_too_large" } };
+  }
   let input;
-  try { input = await request.json(); }
+  try { input = JSON.parse(rawBody); }
   catch { return { status: 400, body: { error: "invalid_json" } }; }
 
   const loginId = input && input.loginId;
-  if (typeof loginId !== "string" || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
+  if (!isValidMemberLoginId(loginId)) {
     return { status: 400, body: { error: "invalid_member" } };
   }
 
@@ -168,8 +175,7 @@ async function resetMemberPassword(request, env) {
   });
   if (!userMapResponse.ok) throw new Error("user_map_unavailable");
   const userMap = await userMapResponse.json();
-  const memberNumber = Number(loginId.slice(6));
-  if (!userMap || Number(userMap.memberId) !== memberNumber || userMap.loginId !== loginId) {
+  if (!isMatchingMemberMap(userMap, loginId)) {
     return { status: 409, body: { error: "user_map_identity_mismatch" } };
   }
 
@@ -184,20 +190,11 @@ async function resetMemberPassword(request, env) {
   // Create a one-time random password; it is returned only in this authenticated response.
   const random = new Uint8Array(24);
   crypto.getRandomValues(random);
-  const temporaryPassword = Array.from(random, b => b.toString(16).padStart(2, "0")).join("");
+  const temporaryPassword = makeTemporaryPassword(random);
 
   // Clear only the obsolete forced-change claims from any earlier Cloud Functions reset,
   // preserving every other custom claim. The member can then use the in-app change-password action.
-  let customClaims = {};
-  if (user.customAttributes) {
-    try { customClaims = JSON.parse(user.customAttributes); }
-    catch { throw new Error("member_claims_unreadable"); }
-    if (!customClaims || typeof customClaims !== "object" || Array.isArray(customClaims)) {
-      throw new Error("member_claims_unreadable");
-    }
-  }
-  delete customClaims.mustChangePassword;
-  delete customClaims.passwordResetAt;
+  const customClaims = parseAndCleanCustomClaims(user.customAttributes);
 
   await googleApi("accounts:update", accessToken, {
     localId: uid,
