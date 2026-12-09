@@ -295,6 +295,21 @@
     .month-box input { padding: 5px 7px; font-size: 0.82rem; }
     .help-text { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body.print-fund-position { background: #fff !important; }
+      body.print-fund-position > header,
+      body.print-fund-position > nav,
+      body.print-fund-position > main > section:not(#fundPosition) { display: none !important; }
+      body.print-fund-position > main { max-width: none; margin: 0; padding: 0; }
+      body.print-fund-position #fundPosition { display: block !important; width: 100%; }
+      body.print-fund-position #fundPosition .fund-pdf-button { display: none !important; }
+      body.print-fund-position #fundPosition .card { box-shadow: none; break-inside: avoid; border: 1px solid #bbb; }
+      body.print-fund-position #fundPosition .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      body.print-fund-position #fundPosition .kpi-value { font-size: 14pt; }
+      body.print-fund-position #fundPosition * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
@@ -332,6 +347,8 @@
     <div class="card" style="margin-bottom:16px">
       <h2 style="margin:0 0 8px;color:var(--primary)">💰 সমিতির পূর্ণ আর্থিক অবস্থান</h2>
       <p style="margin:0;color:var(--muted);font-size:0.9rem">শুরু থেকে আদায়কৃত চাঁদা, গাড়ির স্থায়ী সম্পদ ও গাড়ির আয়-ব্যয় মিলিয়ে বর্তমান তহবিলের হিসাব। এই অংশটি শুধু অ্যাডমিন দেখতে পারবেন।</p>
+      <button class="btn-success fund-pdf-button" style="margin-top:12px" onclick="downloadFundPositionPdf()">📄 PDF ডাউনলোড</button>
+      <p class="help-text fund-pdf-button">চাপ দিলে প্রিন্ট অপশন খুলবে—সেখানে “Save as PDF” নির্বাচন করে ফাইলটি সংরক্ষণ করুন।</p>
     </div>
     <div id="fundPositionDashboard" class="grid-4"></div>
     <div class="card" style="margin-top:16px">
@@ -1176,6 +1193,20 @@
         (২৭ জনে ৳${(total * 27).toLocaleString('en-IN')})
       </div>`;
   }
+
+  window.downloadFundPositionPdf = function() {
+    if (session.role !== 'admin' || !secureReady) {
+      return alert('PDF তৈরি করতে নিরাপদ অ্যাডমিন লগইন প্রয়োজন।');
+    }
+    const section = document.getElementById('fundPosition');
+    if (!section) return alert('আর্থিক হিসাবের অংশটি পাওয়া যায়নি।');
+    document.body.classList.add('print-fund-position');
+    const cleanup = () => document.body.classList.remove('print-fund-position');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    window.print();
+    // Some mobile browsers do not fire afterprint when the print sheet is dismissed.
+    window.setTimeout(cleanup, 120000);
+  };
 
   function renderFundPositionDashboard() {
     const target = document.getElementById('fundPositionDashboard');
