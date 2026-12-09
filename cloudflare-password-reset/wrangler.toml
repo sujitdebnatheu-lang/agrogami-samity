@@ -1,0 +1,9 @@
+name = "agrogami-member-password-reset"
+main = "src/index.js"
+compatibility_date = "2026-12-09"
+
+[observability]
+enabled = false
+
+[secrets]
+required = ["FIREBASE_SERVICE_ACCOUNT_JSON"]
