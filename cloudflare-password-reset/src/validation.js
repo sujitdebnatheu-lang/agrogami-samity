@@ -28,3 +28,9 @@ export function makeTemporaryPassword(randomBytes) {
   }
   return Array.from(randomBytes, byte => byte.toString(16).padStart(2, "0")).join("");
 }
+
+export function isRecentAuthTime(authTime, nowSeconds, maxAgeSeconds = 15 * 60) {
+  return Number.isFinite(authTime) && Number.isFinite(nowSeconds) &&
+    Number.isFinite(maxAgeSeconds) && maxAgeSeconds > 0 &&
+    authTime <= nowSeconds + 60 && authTime >= nowSeconds - maxAgeSeconds;
+}
