@@ -1414,20 +1414,17 @@
     const totalAssets = totalCash === null ? null : totalCash + appData.vehicleCost;
     const recoveryPct = ((vNetProfit / appData.vehicleCost) * 100).toFixed(1);
 
-    if (isMember) {
-      const me = appData.members.find(m => Number(m.id) === Number(session.memberId));
-      const myPaid = getMemberPaid(me);
-      const mySubDue = Math.max(0, appData.expectedPerMember - myPaid);
-      const myRentDue = me ? getOfficeDueForMember(me) : 0;
-      myBanner.classList.remove('hidden');
-      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${me?.name||''}): জমা ${fmt(myPaid)} | চাঁদা বকেয়া ${fmt(mySubDue)} | অফিস ভাড়া বকেয়া ${fmt(getOfficeDueForMember(myMember))} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
-    } else {
-      myBanner.classList.add('hidden');
-    }
-
     const myMember = isMember ? appData.members.find(m => Number(m.id) === Number(session.memberId)) : null;
     const myPaidForKpi = myMember ? getMemberPaid(myMember) : 0;
     const mySubDueForKpi = Math.max(0, appData.expectedPerMember - myPaidForKpi);
+    const myRentDue = myMember ? getOfficeDueForMember(myMember) : 0;
+
+    if (isMember) {
+      myBanner.classList.remove('hidden');
+      myBanner.textContent = `আপনার ব্যক্তিগত চাঁদা স্থিতি (${myMember?.name||''}): জমা ${fmt(myPaidForKpi)} | চাঁদা বকেয়া ${fmt(mySubDueForKpi)} | অফিস ভাড়া বকেয়া ${fmt(myRentDue)} (অন্য সদস্যদের ব্যক্তিগত হিসাব গোপন)`;
+    } else {
+      myBanner.classList.add('hidden');
+    }
     document.getElementById('kpiGrid').innerHTML = isMember ? `
       <div class="card"><div class="kpi-label">আপনার জমাকৃত চাঁদা</div><div class="kpi-value text-success">${fmt(myPaidForKpi)}</div><div class="kpi-sub">মোট প্রাপ্য: ${fmt(appData.expectedPerMember)}</div></div>
       <div class="card"><div class="kpi-label">আপনার চাঁদা বকেয়া</div><div class="kpi-value text-danger">${fmt(mySubDueForKpi)}</div><div class="kpi-sub">আপনার অফিস ভাড়া বকেয়া: ${fmt(myRentDue)}</div></div>
