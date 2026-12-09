@@ -359,6 +359,35 @@
       #dashboard .grid-4 { grid-template-columns:1fr; }
     }
 
+    .full-report-print { display:none; color:#172033; background:#fff; }
+    .full-report-print h1 { text-align:center; color:#173b5e; font-size:20pt; margin:0 0 4px; }
+    .full-report-print h2 { color:#173b5e; font-size:13pt; border-bottom:1px solid #9aa9b8; padding-bottom:5px; margin:18px 0 8px; }
+    .full-report-print .report-meta { text-align:center; color:#4b5563; font-size:9pt; margin-bottom:14px; }
+    .full-report-print .report-note { font-size:8pt; color:#4b5563; margin:6px 0 10px; }
+    .full-report-print table { width:100%; border-collapse:collapse; font-size:7.5pt; margin:6px 0 12px; }
+    .full-report-print th,.full-report-print td { border:1px solid #aeb8c2; padding:4px 5px; vertical-align:top; }
+    .full-report-print th { background:#eaf0f5 !important; color:#173b5e; }
+    .full-report-print .num { text-align:right; white-space:nowrap; }
+    .full-report-print .report-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+    .full-report-print .report-kpi { border:1px solid #b8c4cf; padding:7px; border-radius:5px; }
+    .full-report-print .report-kpi span { display:block; font-size:8pt; color:#526273; }
+    .full-report-print .report-kpi strong { font-size:11pt; }
+    .full-report-print .report-page { break-before:page; page-break-before:always; }
+    .full-report-print thead { display:table-header-group; }
+    .full-report-print tr { break-inside:avoid; page-break-inside:avoid; }
+    .full-report-print * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      body.print-full-report { background:#fff !important; }
+      body.print-full-report > header, body.print-full-report > nav,
+      body.print-full-report > main > section:not(#fundPosition) { display:none !important; }
+      body.print-full-report > main { max-width:none; margin:0; padding:0; }
+      body.print-full-report #fundPosition { display:block !important; }
+      body.print-full-report #fundPosition > *:not(#fullReportPrint) { display:none !important; }
+      body.print-full-report #fullReportPrint { display:block !important; width:100%; }
+      body.print-full-report #fullReportPrint table { font-size:6.5pt; }
+      body.print-full-report #fullReportPrint * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    }
     @media print {
       @page { size: A4; margin: 14mm; }
       body.print-fund-position { background: #fff !important; }
@@ -411,6 +440,7 @@
       <h2 style="margin:0 0 8px;color:var(--primary)">💰 সমিতির পূর্ণ আর্থিক অবস্থান</h2>
       <p style="margin:0;color:var(--muted);font-size:0.9rem">শুরু থেকে আদায়কৃত চাঁদা, গাড়ির স্থায়ী সম্পদ ও গাড়ির আয়-ব্যয় মিলিয়ে বর্তমান তহবিলের হিসাব। এই অংশটি শুধু অ্যাডমিন দেখতে পারবেন।</p>
       <button class="btn-success fund-pdf-button" style="margin-top:12px" onclick="downloadFundPositionPdf()">📄 PDF ডাউনলোড</button>
+      <button class="btn-primary fund-pdf-button" style="margin-top:12px;margin-left:6px" onclick="downloadFullReportPdf()">📚 সম্পূর্ণ চূড়ান্ত রিপোর্ট PDF</button>
       <p class="help-text fund-pdf-button">চাপ দিলে প্রিন্ট অপশন খুলবে—সেখানে “Save as PDF” নির্বাচন করে ফাইলটি সংরক্ষণ করুন।</p>
     </div>
     <div id="fundPositionDashboard" class="grid-4"></div>
@@ -422,6 +452,7 @@
       <h3 style="margin-top:0;color:var(--primary)">কোষাধ্যক্ষের ক্যাশ মিল</h3>
       <div id="fundPositionCashCheck" style="line-height:1.9"></div>
     </div>
+    <div id="fullReportPrint" class="full-report-print" aria-hidden="true"></div>
   </section>
 
   <!-- DASHBOARD -->
@@ -1277,6 +1308,92 @@
     window.print();
     // Some mobile browsers do not fire afterprint when the print sheet is dismissed.
     window.setTimeout(cleanup, 120000);
+  };
+
+  function escapeReportText(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
+    });
+  }
+
+  window.downloadFullReportPdf = function() {
+    if (session.role !== 'admin' || !secureReady || appData.members.length !== 27) {
+      return alert('সম্পূর্ণ রিপোর্ট তৈরি করতে নিরাপদ অ্যাডমিন লগইন ও ২৭ জনের সম্পূর্ণ ডেটা প্রয়োজন।');
+    }
+    var report = document.getElementById('fullReportPrint');
+    if (!report) return alert('রিপোর্ট তৈরির জায়গাটি পাওয়া যায়নি।');
+    var members = appData.members.slice().sort(function(a,b){return Number(a.id)-Number(b.id);});
+    var count = members.length;
+    var expected = Number(appData.expectedPerMember || 0);
+    var collectible = count * expected;
+    var paid = members.reduce(function(sum,m){return sum+getMemberPaid(m);},0);
+    var subDue = Math.max(0,collectible-paid);
+    var officeDue = members.reduce(function(sum,m){return sum+getOfficeDueForMember(m);},0);
+    var officeCollected = appData.officePayments.reduce(function(sum,p){return sum+Number(p.amount||0);},0);
+    var openingAdvance = members.reduce(function(sum,m){return sum+Number(m.rentDue||0);},0);
+    var officeBillsPaid = appData.officeBillPayments.reduce(function(sum,p){return sum+Number(p.amount||0);},0);
+    var vehicleCost = Number(appData.vehicleCost||0);
+    var vehicleIncome = appData.vehicleLogs.reduce(function(sum,v){return sum+Number(v.income||0);},0);
+    var vehicleExpense = appData.vehicleLogs.reduce(function(sum,v){return sum+Number(v.expense||0);},0);
+    var bank = Number(appData.bankBalance||0);
+    var fund = calculateFundPosition({subscriptionCollected:paid,openingOfficeAdvance:openingAdvance,officeBillsPaid:officeBillsPaid,officeCollected:officeCollected,vehicleCost:vehicleCost,vehicleIncome:vehicleIncome,vehicleExpense:vehicleExpense,bankBalance:bank});
+    var actualCash = appData.treasurerCash;
+    var difference = actualCash===null ? null : Number(actualCash)-fund.expectedCash;
+    var money = function(n){return fmt(n);};
+    var safe = escapeReportText;
+    var generated = new Intl.DateTimeFormat('bn-BD',{dateStyle:'long',timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date());
+    var monthHeads = MONTHS_CONFIG.map(function(m){return '<th>'+safe(m.label)+'</th>';}).join('');
+    var monthTotals = MONTHS_CONFIG.map(function(month){return members.reduce(function(sum,m){return sum+Number(m.months&&m.months[month.key]||0);},0);});
+    var memberRows = members.map(function(m,index){
+      var memberPaid=getMemberPaid(m);
+      var allocated=appData.officeBills.reduce(function(sum,bill){
+        var ids=Array.isArray(bill.memberIds)?bill.memberIds.map(Number):members.map(function(x){return Number(x.id);});
+        var pos=ids.indexOf(Number(m.id)); if(pos<0||!ids.length)return sum;
+        var paisa=Math.round(Number(bill.total||0)*100);
+        return sum+(Math.floor(paisa/ids.length)+(pos<paisa%ids.length?1:0))/100;
+      },0);
+      var officePaid=appData.officePayments.filter(function(p){return Number(p.memberId)===Number(m.id);}).reduce(function(sum,p){return sum+Number(p.amount||0);},0);
+      var cells=MONTHS_CONFIG.map(function(month){return '<td class="num">'+money(Number(m.months&&m.months[month.key]||0))+'</td>';}).join('');
+      return '<tr><td>'+(index+1)+'</td><td>'+safe(m.name)+'</td>'+cells+
+        '<td class="num"><strong>'+money(memberPaid)+'</strong></td><td class="num">'+money(Math.max(0,expected-memberPaid))+
+        '</td><td class="num">'+money(Number(m.rentDue||0))+'</td><td class="num">'+money(allocated)+'</td><td class="num">'+money(officePaid)+
+        '</td><td class="num">'+money(getOfficeDueForMember(m))+'</td></tr>';
+    }).join('');
+    var totalsRow='<tr><th colspan="2">সর্বমোট / মাসভিত্তিক আদায়</th>'+monthTotals.map(function(v){return '<th class="num">'+money(v)+'</th>';}).join('')+
+      '<th class="num">'+money(paid)+'</th><th class="num">'+money(subDue)+'</th><th colspan="4"></th></tr>';
+    var officeBillRows=appData.officeBills.map(function(b,i){return '<tr><td>'+(i+1)+'</td><td>'+safe(b.month)+'</td><td class="num">'+money(b.rent)+'</td><td class="num">'+money(b.electricity)+'</td><td class="num">'+money(b.other)+'</td><td class="num">'+money(b.total)+'</td><td class="num">'+safe(b.memberCount==null?'—':b.memberCount)+'</td></tr>';}).join('');
+    var officePaymentRows=appData.officePayments.map(function(p,i){
+      var m=members.find(function(x){return Number(x.id)===Number(p.memberId);});
+      return '<tr><td>'+(i+1)+'</td><td>'+safe(m?m.name:('সদস্য '+p.memberId))+'</td><td>'+safe(p.date||'—')+'</td><td class="num">'+money(p.amount)+'</td></tr>';
+    }).join('');
+    var billPaymentRows=appData.officeBillPayments.map(function(p,i){return '<tr><td>'+(i+1)+'</td><td>'+safe(p.month||'—')+'</td><td>'+safe(p.date||'—')+'</td><td>'+safe(p.source==='bank'?'ব্যাংক':'কোষাধ্যক্ষের নগদ')+'</td><td class="num">'+money(p.amount)+'</td></tr>';}).join('');
+    var vehicleRows=appData.vehicleLogs.map(function(v,i){return '<tr><td>'+(i+1)+'</td><td>'+safe(v.month)+'</td><td>'+safe(v.desc)+'</td><td class="num">'+Number(v.entries||0)+'</td><td class="num">'+money(v.income)+'</td><td class="num">'+money(v.expense)+'</td><td class="num">'+money(Number(v.income||0)-Number(v.expense||0))+'</td><td class="num">'+money(v.incomeBank)+'</td><td class="num">'+money(v.incomeCash)+'</td><td class="num">'+money(v.expenseBank)+'</td><td class="num">'+money(v.expenseCash)+'</td></tr>';}).join('');
+    var cashStatus=actualCash===null?'প্রকৃত ক্যাশ এখনো নথিভুক্ত হয়নি':Math.abs(difference)<0.005?'হিসাব মিলেছে':difference>0?'হিসাবের চেয়ে বেশি নগদ':'নগদ ঘাটতি';
+    var monthRateText=MONTHS_CONFIG.map(function(m){return safe(m.label)+' '+money(m.rate);}).join(' | ');
+    var html=[];
+    html.push('<h1>অগ্রগামী শ্রমিক সমিতি</h1>');
+    html.push('<div class="report-meta">সম্পূর্ণ চূড়ান্ত হিসাব ও সদস্যভিত্তিক রিপোর্ট<br>রিপোর্ট তৈরির সময়: '+safe(generated)+' | হিসাবের সময়সীমা: এপ্রিল ২০২৫ – '+safe(MONTHS_CONFIG[MONTHS_CONFIG.length-1]&&MONTHS_CONFIG[MONTHS_CONFIG.length-1].label||'বর্তমান')+' | সদস্য: '+count+' জন</div>');
+    html.push('<h2>১. আর্থিক অবস্থার সারসংক্ষেপ</h2><div class="report-kpis">');
+    [['মোট চাঁদা প্রাপ্য',collectible],['আদায়কৃত চাঁদা',paid],['চাঁদার বকেয়া',subDue],['অফিস খরচের বকেয়া',officeDue],['গাড়ির মোট আয়',vehicleIncome],['গাড়ির পরিচালন ব্যয়',vehicleExpense],['ব্যাংক স্থিতি',bank],['কোষাধ্যক্ষের প্রকৃত নগদ',actualCash===null?'নথিভুক্ত নয়':money(actualCash)]].forEach(function(item){html.push('<div class="report-kpi"><span>'+item[0]+'</span><strong>'+(typeof item[1]==='number'?money(item[1]):item[1])+'</strong></div>');});
+    html.push('</div><h2>২. তহবিলের পূর্ণ হিসাব ও ক্যাশ মিল</h2><table><tbody>');
+    [['আদায়কৃত চাঁদা',paid],['যোগ: অফিস খরচ সদস্যদের কাছ থেকে আদায় (চাঁদা নয়)',officeCollected],['বাদ: গাড়ি ক্রয়ের স্থায়ী সম্পদ',vehicleCost],['বাদ: পুরোনো অফিস অগ্রিম',openingAdvance],['বাদ: বাস্তবে পরিশোধিত নতুন অফিস বিল',officeBillsPaid],['যোগ: গাড়ির আয়',vehicleIncome],['বাদ: গাড়ির মেরামত ও পরিচালন ব্যয়',vehicleExpense],['বর্তমান নগদযোগ্য তহবিল',fund.currentFund],['বাদ: ব্যাংকে জমা',bank],['কোষাধ্যক্ষের কাছে হিসাবমতে থাকার কথা',fund.expectedCash],['কোষাধ্যক্ষের হাতে প্রকৃত নগদ',actualCash===null?'নথিভুক্ত নয়':money(actualCash)],['ক্যাশ মিলের অবস্থা: '+cashStatus,difference===null?'—':money(Math.abs(difference))]].forEach(function(item){html.push('<tr><td>'+item[0]+'</td><td class="num">'+(typeof item[1]==='number'?money(item[1]):item[1])+'</td></tr>');});
+    html.push('</tbody></table><p class="report-note">নোট: অফিস খরচের বকেয়া চাঁদার বকেয়া থেকে আলাদা। অফিস খরচ আদায় তহবিলে ফেরত যোগ হয়, নতুন চাঁদা নয়। গাড়ি কেনার মূল্য স্থায়ী সম্পদ; গাড়ির পরিচালন ব্যয় থেকে আলাদা। ব্যাংক ও কোষাধ্যক্ষের নগদ পৃথকভাবে দেখানো হয়েছে।</p>');
+    html.push('<div class="report-page"><h2>৩. সদস্যভিত্তিক মাসিক চাঁদা, বকেয়া ও অফিস হিসাব</h2><p class="report-note">মাসভিত্তিক নির্ধারিত চাঁদার হার: '+monthRateText+'</p>');
+    html.push('<table><thead><tr><th>#</th><th>সদস্যের নাম</th>'+monthHeads+'<th>মোট জমা</th><th>চাঁদা বকেয়া</th><th>পুরোনো অফিস বকেয়া</th><th>নতুন অফিস বরাদ্দ</th><th>অফিস আদায়</th><th>অফিস বকেয়া</th></tr></thead><tbody>'+memberRows+totalsRow+'</tbody></table></div>');
+    html.push('<div class="report-page"><h2>৪. অফিস ভাড়া, বিল ও আদায়ের রেজিস্টার</h2><h3>অফিস বিল নির্ধারণ</h3>');
+    html.push('<table><thead><tr><th>#</th><th>মাস</th><th>ভাড়া</th><th>বিদ্যুৎ</th><th>অন্যান্য</th><th>মোট বিল</th><th>সদস্য সংখ্যা</th></tr></thead><tbody>'+(officeBillRows||'<tr><td colspan="7">কোনো অফিস বিল রেকর্ড নেই</td></tr>')+'</tbody></table>');
+    html.push('<h3>সদস্যদের কাছ থেকে অফিস খরচ আদায়</h3><table><thead><tr><th>#</th><th>সদস্য</th><th>তারিখ</th><th>আদায়</th></tr></thead><tbody>'+(officePaymentRows||'<tr><td colspan="4">কোনো আদায় রেকর্ড নেই</td></tr>')+'</tbody></table>');
+    html.push('<h3>বাস্তবে পরিশোধিত অফিস বিল</h3><table><thead><tr><th>#</th><th>মাস</th><th>তারিখ</th><th>হিসাবের উৎস</th><th>পরিশোধ</th></tr></thead><tbody>'+(billPaymentRows||'<tr><td colspan="5">কোনো বিল পরিশোধ রেকর্ড নেই</td></tr>')+'</tbody></table></div>');
+    html.push('<div class="report-page"><h2>৫. গাড়ির আয়-ব্যয় রেজিস্টার</h2><p class="report-note">গাড়ি নম্বর: ঢাকা মেট্রো-ন- ১৪-৮৭৩৮ | ক্রয়মূল্য (স্থায়ী সম্পদ): '+money(vehicleCost)+'</p>');
+    html.push('<table><thead><tr><th>#</th><th>মাস/সময়</th><th>বিবরণ</th><th>এন্ট্রি</th><th>আয়</th><th>ব্যয়</th><th>নিট</th><th>ব্যাংক আয়</th><th>ক্যাশ আয়</th><th>ব্যাংক ব্যয়</th><th>ক্যাশ ব্যয়</th></tr></thead><tbody>'+(vehicleRows||'<tr><td colspan="11">কোনো গাড়ির হিসাব রেকর্ড নেই</td></tr>')+'</tbody></table></div>');
+    html.push('<p class="report-note">এই রিপোর্টটি অ্যাপের নিরাপদ Firebase রেকর্ড থেকে অ্যাডমিন লগইন অবস্থায় তৈরি। কোনো হিসাব পরিবর্তন বা Firebase-এ নতুন তথ্য সংরক্ষণ করা হয় না।</p>');
+    report.innerHTML=html.join('');
+    report.setAttribute('aria-hidden','false');
+    document.body.classList.add('print-full-report');
+    var cleanup=function(){document.body.classList.remove('print-full-report');report.setAttribute('aria-hidden','true');};
+    window.addEventListener('afterprint',cleanup,{once:true});
+    window.print();
+    window.setTimeout(cleanup,120000);
   };
 
   function renderFundPositionDashboard() {
