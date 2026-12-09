@@ -646,6 +646,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getDatabase, ref, set, update, get, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { calculateFundPosition } from "./fund-position.mjs";
 
   const APP_PUBLIC_URL = ""; // অনলাইনে পাবলিশ করার পর লিংকটি এখানে বসান, যেমন: "https://example.github.io/samity/"
 
@@ -1219,11 +1220,18 @@
 
     // Cash/bank fund: collected subscription + office-cost recoveries
     // minus actual cash outflows; unpaid office dues are NOT deducted.
-    const temporaryOfficeAdvance = Math.max(0, openingOfficeAdvance + officeBillsPaid - officeCollected);
-    const currentFund = subscriptionCollected + officeCollected
-      - vehicleCost - openingOfficeAdvance - officeBillsPaid + vehicleNet;
     const bank = Number(appData.bankBalance || 0);
-    const expectedCash = currentFund - bank;
+    const fundPosition = calculateFundPosition({
+      subscriptionCollected,
+      openingOfficeAdvance,
+      officeBillsPaid,
+      officeCollected,
+      vehicleCost,
+      vehicleIncome,
+      vehicleExpense,
+      bankBalance: bank
+    });
+    const { temporaryOfficeAdvance, currentFund, expectedCash } = fundPosition;
     const actualCash = appData.treasurerCash;
     const difference = actualCash === null ? null : Number(actualCash) - expectedCash;
 
