@@ -348,7 +348,8 @@ exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAp
     let passwordUpdatedAt = Number.NaN;
     try {
       passwordUpdatedAt = await getPasswordUpdatedAtFromAuthRest(authorization, uid);
-    } catch (_) {
+    } catch (verificationError) {
+      console.error('Password timestamp verification failed:', verificationError?.code || 'no-code', verificationError?.message || 'no-message');
       throw new HttpsError('failed-precondition', 'নতুন পাসওয়ার্ডের সময় Firebase থেকে যাচাই করা যায়নি। আবার লগইন করে চেষ্টা করুন।');
     }
     // Only the ID token issued for the CURRENT reset may complete that reset.
