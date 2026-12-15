@@ -230,11 +230,13 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     throw new HttpsError('failed-precondition', 'সদস্যের লগইন ইমেইল মেলেনি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
   }
 
-  // Persist a fail-closed session cutoff before changing credentials. Old ID tokens
-  // have auth_time at or before this second and will fail the RTDB rules immediately.
-  const sessionMetaRef = db.ref(`${V2_PATH}/sessionMetadata/${uid}/revokeTime`);
+  // Persist a fresh server-side session version before changing credentials.
+  // Previously issued ID tokens lack this version and fail RTDB rules immediately.
+  const sessionMetaRef = db.ref(`${V2_PATH}/sessionMetadata/${uid}`);
+  const sessionVersion = randomBytes(16).toString('hex');
   const preliminaryRevokeTime = Math.floor(Date.now() / 1000);
-  await sessionMetaRef.set(preliminaryRevokeTime);
+  await sessionMetaRef.child('sessionVersion').set(sessionVersion);
+  await sessionMetaRef.child('revokeTime').set(preliminaryRevokeTime);
 
   const temporaryPassword = randomBytes(24).toString('base64url');
   await auth.updateUser(uid, { password: temporaryPassword });
@@ -259,6 +261,7 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
   await auth.setCustomUserClaims(uid, {
     ...(updatedUser.customClaims || {}),
     mustChangePassword: true,
+    sessionVersion,
     passwordResetAt
   });
   return {
