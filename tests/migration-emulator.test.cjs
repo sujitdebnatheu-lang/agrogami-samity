@@ -94,6 +94,19 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   const member01Email = 'member01@agrogami-shromik-samity.firebaseapp.com';
   const existingPassword = 'ExistingMember01!';
 
+  // Fail before creating test data if the emulator did not load the repository's
+  // restrictive RTDB rules. A permissive default ruleset would invalidate this test.
+  const startupRules = await readActiveRules();
+  assert.equal(startupRules.status, 200, `could not inspect active RTDB emulator rules: HTTP ${startupRules.status}`);
+  const startupRulesJson = JSON.parse(startupRules.body);
+  assert.notEqual(startupRulesJson?.rules?.['.read'], true, 'RTDB emulator must not start with permissive root read rules');
+  assert.notEqual(startupRulesJson?.rules?.['.write'], true, 'RTDB emulator must not start with permissive root write rules');
+  assert.equal(
+    typeof startupRulesJson?.rules?.[ROOT]?.secure_v2?.shared?.members?.['.read'],
+    'string',
+    'RTDB emulator must load the secure_v2 member read rule from database.rules.json'
+  );
+
   const monthCodes = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
   const nowDhaka = dhakaYearMonth();
   const currentMonthKey = monthCodes[nowDhaka.month - 1] + String(nowDhaka.year).slice(-2);
