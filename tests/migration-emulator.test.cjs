@@ -203,6 +203,25 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(uidMap.member01, MEMBER01_UID);
   assert.equal(new Set(Object.values(uidMap)).size, 27);
 
+  // Simultaneous admin reset requests for one member must serialize: exactly one
+  // invocation may change the password and return a temporary credential.
+  const member03Email = 'member03@agrogami-shromik-samity.firebaseapp.com';
+  const concurrentResetResults = await Promise.all(
+    Array.from({ length: 8 }, () => callFunction('resetMemberPassword', adminToken, { loginId: 'member03' }))
+  );
+  const successfulConcurrentResets = concurrentResetResults.filter(item => item.response.ok);
+  assert.equal(successfulConcurrentResets.length, 1, 'only one simultaneous reset for a member may succeed');
+  const winningTemporaryPassword = successfulConcurrentResets[0].body.result.temporaryPassword;
+  assert.equal(typeof winningTemporaryPassword, 'string');
+  const member03Token = await signIn(member03Email, winningTemporaryPassword);
+  const member03Uid = (await auth.getUserByEmail(member03Email)).uid;
+  const member03Version = (await db.ref(`${V2_PATH}/sessionMetadata/${member03Uid}/sessionVersion`).get()).val();
+  assert.equal(decodeIdToken(member03Token).sessionVersion, member03Version,
+    'the winning reset password and session version must belong to the same reset');
+  assert.equal((await auth.getUser(member03Uid)).customClaims?.mustChangePassword, true);
+  assert.equal((await db.ref(`${V2_PATH}/passwordResetLocks/${member03Uid}`).get()).exists(), false,
+    'the per-member reset lock must be released after completion');
+
   // Keep a previously issued ID token so the next reset can prove it is blocked.
   const member02Email = 'member02@agrogami-shromik-samity.firebaseapp.com';
   const initialMember02Password = provisionResult.results.find(item => item.loginId === 'member02').temporaryPassword;
