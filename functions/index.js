@@ -283,13 +283,23 @@ exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAp
     throw new HttpsError('permission-denied', 'এই পাসওয়ার্ড পরিবর্তনের অনুরোধ অনুমোদিত নয়।');
   }
   const auth = getAuth();
+  const db = getDatabase();
   const user = await auth.getUser(request.auth.uid);
   const claims = { ...(user.customClaims || {}) };
   const resetAt = Number(claims.passwordResetAt);
+  const tokenVersion = request.auth.token.sessionVersion;
+  const tokenResetAt = Number(request.auth.token.passwordResetAt);
+  const currentVersionSnap = await db.ref(`${V2_PATH}/sessionMetadata/${user.uid}/sessionVersion`).get();
+  const currentVersion = currentVersionSnap.val();
   const passwordUpdatedAt = Date.parse(user.metadata.passwordUpdatedAt);
   const emulatorWithoutPasswordTimestamp =
     Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST) && !Number.isFinite(passwordUpdatedAt);
+  // Only the ID token issued for the CURRENT reset may complete that reset.
+  // A token from an earlier reset must never clear a newer forced-change claim.
   if (claims.mustChangePassword !== true || !Number.isFinite(resetAt) ||
+      typeof currentVersion !== 'string' || !currentVersion ||
+      tokenVersion !== currentVersion || tokenVersion !== claims.sessionVersion ||
+      !Number.isFinite(tokenResetAt) || tokenResetAt !== resetAt ||
       (!emulatorWithoutPasswordTimestamp &&
        !isPasswordUpdatedAfterReset(passwordUpdatedAt, resetAt))) {
     throw new HttpsError('failed-precondition', 'নতুন ব্যক্তিগত পাসওয়ার্ড আগে সংরক্ষণ করতে হবে।');
