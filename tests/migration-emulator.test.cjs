@@ -12,6 +12,8 @@ const { getDatabase } = require('firebase-admin/database');
 const { buildCompletedMonths, dhakaYearMonth, expectedPerMember } = require('../functions/accounting');
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT;
+// The RTDB Emulator's default instance is named <project-id>-default-rtdb.
+const DATABASE_INSTANCE = `${PROJECT_ID}-default-rtdb`;
 const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
 const MEMBER01_UID = 'l6FoNN6fSuc2cPhXwi6rO9dSNSk2';
 const ROOT = 'agrogami_shromik_samity';
@@ -22,7 +24,7 @@ const FUNCTION_BASE = `http://127.0.0.1:5001/${PROJECT_ID}/us-central1`;
 
 const app = getApps()[0] || initializeApp({
   projectId: PROJECT_ID,
-  databaseURL: `http://127.0.0.1:9000?ns=${PROJECT_ID}`
+  databaseURL: `http://127.0.0.1:9000?ns=${DATABASE_INSTANCE}`
 });
 const auth = getAuth(app);
 const db = getDatabase(app);
@@ -51,13 +53,13 @@ function decodeIdToken(token) {
 }
 
 async function readRtdbWithToken(path, idToken) {
-  return fetch(`http://127.0.0.1:9000/${path}.json?ns=${PROJECT_ID}&auth=${encodeURIComponent(idToken)}`, {
+  return fetch(`http://127.0.0.1:9000/${path}.json?ns=${DATABASE_INSTANCE}&auth=${encodeURIComponent(idToken)}`, {
     signal: AbortSignal.timeout(30000)
   });
 }
 
 async function readRtdbWithoutToken(path) {
-  return fetch(`http://127.0.0.1:9000/${path}.json?ns=${PROJECT_ID}`, {
+  return fetch(`http://127.0.0.1:9000/${path}.json?ns=${DATABASE_INSTANCE}`, {
     signal: AbortSignal.timeout(30000)
   });
 }
@@ -66,7 +68,7 @@ async function readActiveRules() {
   // The RTDB Emulator protects its administrative settings endpoint.
   // Use the emulator-only owner token so this reads the rules actually loaded
   // by this emulator instance rather than treating an unauthenticated 403 as data.
-  const response = await fetch(`http://127.0.0.1:9000/.settings/rules.json?ns=${PROJECT_ID}`, {
+  const response = await fetch(`http://127.0.0.1:9000/.settings/rules.json?ns=${DATABASE_INSTANCE}`, {
     headers: { authorization: 'Bearer owner' },
     signal: AbortSignal.timeout(30000)
   });
