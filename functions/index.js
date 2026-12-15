@@ -3,9 +3,12 @@ const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
 const { randomBytes } = require('node:crypto');
+const { isPasswordUpdatedAfterReset } = require('./password-reset-guard');
+const { getPasswordUpdatedAtFromAuthRest } = require('./auth-password-updated-at');
+const { isDefinitePasswordUpdateRejection, restorePasswordResetSessionMetadata } = require('./password-reset-session');
 
 const databaseURL = process.env.FIREBASE_DATABASE_EMULATOR_HOST
-  ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}`
+  ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}-default-rtdb`
   : 'https://agrogami-shromik-samity-default-rtdb.firebaseio.com';
 initializeApp({ databaseURL });
 
@@ -21,6 +24,33 @@ function requireAdmin(request) {
   if (!request.auth || request.auth.uid !== ADMIN_UID) {
     throw new HttpsError('permission-denied', 'শুধু অনুমোদিত অ্যাডমিন এই কাজ করতে পারবেন।');
   }
+}
+
+const PASSWORD_RESET_LOCK_LEASE_MS = 5 * 60 * 1000;
+
+// Serialize admin resets and member completion for the same UID. Every callable
+// using this lock has a 120-second runtime limit, shorter than the lease.
+async function acquirePasswordResetLock(db, uid) {
+  const lockRef = db.ref(`${V2_PATH}/passwordResetLocks/${uid}`);
+  const lockOwner = randomBytes(16).toString('hex');
+  const lockResult = await lockRef.transaction((current) => {
+    const now = Date.now();
+    if (current && Number(current.leaseUntil) > now) return;
+    return { owner: lockOwner, leaseUntil: now + PASSWORD_RESET_LOCK_LEASE_MS };
+  }, undefined, false);
+  if (!lockResult.committed) {
+    throw new HttpsError('aborted', 'এই সদস্যের পাসওয়ার্ড পরিবর্তনের কাজ ইতিমধ্যে চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+  }
+  return async () => {
+    try {
+      // This callable cannot run longer than 120 seconds and the lease lasts
+      // 5 minutes, so no replacement owner can acquire the lock before release.
+      const current = (await lockRef.get()).val();
+      if (current && current.owner === lockOwner) await lockRef.remove();
+    } catch (_) {
+      // A failed release is fail-closed; the lease expires automatically.
+    }
+  };
 }
 
 function number(value) {
@@ -201,7 +231,7 @@ exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: fals
 
 // Admin-only, repeatable password reset. Plaintext is returned only in this callable response
 // and is never written to Realtime Database or logs. Retrying issues a fresh password.
-exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
+exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: false, timeoutSeconds: 120 }, async (request) => {
   requireAdmin(request);
   const loginId = request.data && request.data.loginId;
   if (typeof loginId !== 'string' || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
@@ -230,51 +260,114 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     throw new HttpsError('failed-precondition', 'সদস্যের লগইন ইমেইল মেলেনি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
   }
 
-  const temporaryPassword = randomBytes(24).toString('base64url');
-  await auth.updateUser(uid, { password: temporaryPassword });
-  const updatedUser = await auth.getUser(uid);
-  const passwordUpdatedAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
-  // Auth Emulator does not currently populate passwordUpdatedAt; production must.
-  if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
-    throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+  const releasePasswordResetLock = await acquirePasswordResetLock(db, uid);
+
+  try {
+    // Persist a fresh server-side session version before changing credentials.
+    // Previously issued ID tokens lack this version and fail RTDB rules immediately.
+    const sessionMetaRef = db.ref(`${V2_PATH}/sessionMetadata/${uid}`);
+    const previousSessionMetadata = (await sessionMetaRef.get()).val();
+    const sessionVersion = randomBytes(16).toString('hex');
+    const preliminaryRevokeTime = Math.floor(Date.now() / 1000);
+    const sessionWrite = await sessionMetaRef.transaction((current) => ({
+      ...(current || {}),
+      sessionVersion,
+      revokeTime: preliminaryRevokeTime
+    }), undefined, false);
+    if (!sessionWrite.committed) {
+      throw new HttpsError('aborted', 'সেশন নিরাপত্তা তথ্য সংরক্ষণ করা যায়নি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
+    }
+
+    const temporaryPassword = randomBytes(24).toString('base64url');
+    try {
+      await auth.updateUser(uid, { password: temporaryPassword });
+    } catch (updateError) {
+      // A timeout or server/network error may occur AFTER Firebase applied the
+      // password change. Never restore old sessions when the outcome is ambiguous.
+      if (!isDefinitePasswordUpdateRejection(updateError)) {
+        throw new HttpsError('unavailable', 'Firebase পাসওয়ার্ড পরিবর্তনের ফল নিশ্চিত করা যায়নি। নিরাপত্তার জন্য পুরোনো সেশন চালু করা হয়নি; অ্যাডমিনকে সদস্যের অ্যাকাউন্ট যাচাই করে আবার রিসেট করতে হবে।');
+      }
+      // Explicit validation rejection proves the credential was not changed.
+      try {
+        await restorePasswordResetSessionMetadata(sessionMetaRef, sessionVersion, previousSessionMetadata);
+      } catch (_) {
+        throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তন হয়নি, তবে আগের সেশন নিরাপত্তা তথ্য ফিরিয়ে আনা যায়নি। অ্যাডমিনকে আবার রিসেট করতে হবে।');
+      }
+      throw new HttpsError('unavailable', 'Firebase পাসওয়ার্ড পরিবর্তন গ্রহণ করেনি। আগের পাসওয়ার্ড ও সেশন অপরিবর্তিত রাখা হয়েছে; পরে আবার চেষ্টা করুন।');
+    }
+    await auth.revokeRefreshTokens(uid);
+    const revokedUser = await auth.getUser(uid);
+    const tokensValidAfterMs = Date.parse(revokedUser.tokensValidAfterTime);
+    if (!Number.isFinite(tokensValidAfterMs)) {
+      throw new HttpsError('internal', 'পুরোনো লগইন সেশন বাতিলের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+    }
+    const revokeTime = Math.max(preliminaryRevokeTime, Math.floor(tokensValidAfterMs / 1000));
+    await sessionMetaRef.child('revokeTime').set(revokeTime);
+
+    const updatedUser = await auth.getUser(uid);
+    // Set the cutoff only AFTER the temporary password update. The member's
+    // later password change is verified independently through Auth REST lookup.
+    const passwordResetAt = Date.now();
+    await auth.setCustomUserClaims(uid, {
+      ...(updatedUser.customClaims || {}),
+      mustChangePassword: true,
+      sessionVersion,
+      passwordResetAt
+    });
+    return {
+      success: true,
+      loginId,
+      temporaryPassword,
+      passwordChangeRequired: true,
+      note: 'নির্বাচিত সদস্যের জন্য আলাদা অস্থায়ী পাসওয়ার্ড তৈরি হয়েছে। প্রথম লগইনেই ব্যক্তিগত পাসওয়ার্ড না বদলানো পর্যন্ত ড্যাশবোর্ডে প্রবেশ করা যাবে না।'
+    };
+  } finally {
+    await releasePasswordResetLock();
   }
-  const passwordResetAt = Number.isFinite(passwordUpdatedAt) ? passwordUpdatedAt : Date.now();
-  await auth.setCustomUserClaims(uid, {
-    ...(updatedUser.customClaims || {}),
-    mustChangePassword: true,
-    passwordResetAt
-  });
-  return {
-    success: true,
-    loginId,
-    temporaryPassword,
-    passwordChangeRequired: true,
-    note: 'নির্বাচিত সদস্যের জন্য আলাদা অস্থায়ী পাসওয়ার্ড তৈরি হয়েছে। প্রথম লগইনেই ব্যক্তিগত পাসওয়ার্ড না বদলানো পর্যন্ত ড্যাশবোর্ডে প্রবেশ করা যাবে না।'
-  };
 });
 
 // The signed-in member may clear the forced-change flag only after Firebase confirms
 // their password was updated after this reset, and only for their own account.
-exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
+exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAppCheck: false, timeoutSeconds: 120 }, async (request) => {
   if (!request.auth || request.auth.token.mustChangePassword !== true) {
     throw new HttpsError('permission-denied', 'এই পাসওয়ার্ড পরিবর্তনের অনুরোধ অনুমোদিত নয়।');
   }
   const auth = getAuth();
-  const user = await auth.getUser(request.auth.uid);
-  const claims = { ...(user.customClaims || {}) };
-  const resetAt = Number(claims.passwordResetAt);
-  const passwordUpdatedAt = Date.parse(user.metadata.passwordUpdatedAt);
-  const emulatorWithoutPasswordTimestamp =
-    Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST) && !Number.isFinite(passwordUpdatedAt);
-  if (claims.mustChangePassword !== true || !Number.isFinite(resetAt) ||
-      (!emulatorWithoutPasswordTimestamp &&
-       (!Number.isFinite(passwordUpdatedAt) || passwordUpdatedAt <= resetAt))) {
-    throw new HttpsError('failed-precondition', 'নতুন ব্যক্তিগত পাসওয়ার্ড আগে সংরক্ষণ করতে হবে।');
+  const db = getDatabase();
+  const uid = request.auth.uid;
+  const releasePasswordResetLock = await acquirePasswordResetLock(db, uid);
+  try {
+    const user = await auth.getUser(uid);
+    const claims = { ...(user.customClaims || {}) };
+    const resetAt = Number(claims.passwordResetAt);
+    const tokenVersion = request.auth.token.sessionVersion;
+    const tokenResetAt = Number(request.auth.token.passwordResetAt);
+    const currentVersionSnap = await db.ref(`${V2_PATH}/sessionMetadata/${uid}/sessionVersion`).get();
+    const currentVersion = currentVersionSnap.val();
+    const authorization = request.rawRequest?.headers?.authorization;
+    let passwordUpdatedAt = Number.NaN;
+    try {
+      passwordUpdatedAt = await getPasswordUpdatedAtFromAuthRest(authorization, uid);
+    } catch (verificationError) {
+      console.error('Password timestamp verification failed:', verificationError?.code || 'no-code', verificationError?.message || 'no-message');
+      throw new HttpsError('failed-precondition', 'নতুন পাসওয়ার্ডের সময় Firebase থেকে যাচাই করা যায়নি। আবার লগইন করে চেষ্টা করুন।');
+    }
+    // Only the ID token issued for the CURRENT reset may complete that reset.
+    // A token from an earlier reset must never clear a newer forced-change claim.
+    if (claims.mustChangePassword !== true || !Number.isFinite(resetAt) ||
+        typeof currentVersion !== 'string' || !currentVersion ||
+        tokenVersion !== currentVersion || tokenVersion !== claims.sessionVersion ||
+        !Number.isFinite(tokenResetAt) || tokenResetAt !== resetAt ||
+        !isPasswordUpdatedAfterReset(passwordUpdatedAt, resetAt)) {
+      throw new HttpsError('failed-precondition', 'নতুন ব্যক্তিগত পাসওয়ার্ড আগে সংরক্ষণ করতে হবে।');
+    }
+    delete claims.mustChangePassword;
+    delete claims.passwordResetAt;
+    await auth.setCustomUserClaims(uid, claims);
+    return { success: true };
+  } finally {
+    await releasePasswordResetLock();
   }
-  delete claims.mustChangePassword;
-  delete claims.passwordResetAt;
-  await auth.setCustomUserClaims(user.uid, claims);
-  return { success: true };
 });
 
 // One-time, admin-only migration. Requires all 27 Auth UIDs first.

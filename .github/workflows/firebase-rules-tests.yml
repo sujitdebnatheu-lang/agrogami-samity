@@ -23,7 +23,17 @@ jobs:
         with:
           node-version: 20
       - name: Check Cloud Functions JavaScript syntax
-        run: node --check functions/index.js
+        run: |
+          node --check functions/index.js
+          node --check functions/password-reset-guard.js
+          node --check functions/auth-password-updated-at.js
+          node --check functions/password-reset-session.js
+      - name: Test forced password reset timestamp guard
+        run: node --test tests/password-reset-guard.test.cjs
+      - name: Test Firebase Auth password timestamp lookup
+        run: node --test tests/auth-password-updated-at.test.cjs
+      - name: Test password reset session rollback
+        run: node --test tests/password-reset-session.test.cjs
       - name: Test Bangladesh-time accounting periods
         run: node --test tests/accounting.test.cjs
       - name: Test separate office expense and arrears ledger
@@ -72,4 +82,4 @@ jobs:
       - name: Run database rules tests
         run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "node --test tests/database.rules.test.mjs"
       - name: Run full Auth and migration integration tests in emulators
-        run: npx firebase emulators:exec --config firebase.test.json --project agrogami-shromik-samity-emulator --only auth,database,functions "node --test tests/migration-emulator.test.cjs"
+        run: npx firebase emulators:exec --config firebase.test.json --project agrogami-shromik-samity-emulator --only auth,database,functions --debug "node --test tests/migration-emulator.test.cjs"

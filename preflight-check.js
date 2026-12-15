@@ -5,6 +5,12 @@ const rules = JSON.parse(read('database.rules.json'));
 const functions = read('functions/index.js');
 const stageFunction = functions.split('exports.stageLegacyBackup')[1]?.split('// Creates missing accounts only')[0] || '';
 const resetFunction = functions.split('exports.resetMemberPassword')[1]?.split('// One-time, admin-only migration')[0] || '';
+const resetWritesOnlySessionCutoff =
+  resetFunction.includes('sessionMetaRef.transaction((current) =>') &&
+  resetFunction.includes('sessionVersion,') &&
+  resetFunction.includes('revokeTime: preliminaryRevokeTime') &&
+  resetFunction.includes("sessionMetaRef.child('revokeTime').set(revokeTime)") &&
+  !resetFunction.includes("sessionMetaRef.set(");
 const accounting = read('functions/accounting.js');
 const officeLedger = read('functions/office-ledger.js');
 const html = read('index.html');
@@ -21,9 +27,9 @@ const checks = [
   ['Cloud Functions are isolated to the emulator-only config', firebaseTestConfig.functions?.[0]?.source === 'functions' && firebaseTestConfig.emulators?.functions?.port === 5001],
   ['legacy staging and migration backups are admin-only', rules.rules.agrogami_shromik_samity?.live_data_v1?.['.read'] === adminRule && rules.rules.agrogami_shromik_samity.live_data_v1['.write'] === adminRule && rules.rules.agrogami_shromik_samity?.migration_backups?.['.read'] === adminRule && rules.rules.agrogami_shromik_samity.migration_backups['.write'] === adminRule],
   ['privateData parent read is admin-only', secure?.privateData?.['.read'] === adminRule],
-  ['member privateData read is own UID or admin', secure?.privateData?.$uid?.['.read']?.includes('auth.uid === $uid') && secure.privateData.$uid['.read'].includes(admin)],
+  ['member privateData read is own UID, admin, and current session version only', secure?.privateData?.$uid?.['.read']?.includes('auth.uid === $uid') && secure.privateData.$uid['.read'].includes(admin) && secure.privateData.$uid['.read'].includes('auth.token.sessionVersion') && secure.sessionMetadata?.$uid?.['.read'] === false && secure.sessionMetadata.$uid['.write'] === false],
   ['privateData writes are admin-only', secure?.privateData?.$uid?.['.write'] === adminRule],
-  ['shared profiles and summary require authentication; finance is admin-only', secure?.shared?.members?.['.read'] === 'auth != null' && secure.shared.finance['.read'] === adminRule && secure.summary?.['.read'] === 'auth != null'],
+  ['shared profiles and summary require authentication and block forced-change members; finance is admin-only', secure?.shared?.members?.['.read']?.includes('auth != null') && secure.shared.members['.read'].includes('auth.token.mustChangePassword !== true') && secure.shared.members['.read'].includes("child('userMap')") && secure.shared.members['.read'].includes(admin) && secure.shared.finance['.read'] === adminRule && secure.summary?.['.read']?.includes('auth != null') && secure.summary['.read'].includes('auth.token.mustChangePassword !== true') && secure.summary['.read'].includes("child('userMap')") && secure.summary['.read'].includes(admin)],
   ['member UID map is admin-only', secure?.memberUidMap?.['.read'] === adminRule && secure.memberUidMap['.write'] === adminRule],
   ['admin-only JSON staging validates 27 unique members', !!stageFunction && stageFunction.includes('requireAdmin(request)') && stageFunction.includes('validateLegacyMembers(backup.members)')],
   ['JSON staging removes plaintext member passwords', !!stageFunction && stageFunction.includes("delete member.password")],
@@ -34,7 +40,9 @@ const checks = [
   ['member01 cannot be recreated if missing', functions.includes('আগে থেকে থাকা member01 অ্যাকাউন্টটি পাওয়া যায়নি')],
   ['new accounts get random unique temporary passwords', functions.includes("randomBytes(24).toString('base64url')")],
   ['member password reset is admin-only and repeatable', !!resetFunction && resetFunction.includes('requireAdmin(request)') && resetFunction.includes('auth.updateUser(uid, { password: temporaryPassword })')],
-  ['reset passwords are not persisted to Realtime Database', !!resetFunction && !resetFunction.includes('.set(') && !resetFunction.includes('.set (')],
+  ['reset rotates a server-side session version and revokes refresh tokens without storing the temporary password', !!resetFunction && resetWritesOnlySessionCutoff && resetFunction.includes('auth.revokeRefreshTokens(uid)') && resetFunction.includes('tokensValidAfterTime') && resetFunction.includes('sessionVersion')],
+  ['forced password change verifies passwordUpdatedAt through Auth REST lookup, not unsupported Admin metadata', functions.includes('getPasswordUpdatedAtFromAuthRest(authorization, uid)') && !functions.includes('user.metadata.passwordUpdatedAt') && read('functions/auth-password-updated-at.js').includes('accounts:lookup')],
+  ['failed credential update restores only its own session metadata', functions.includes('restorePasswordResetSessionMetadata(sessionMetaRef, sessionVersion, previousSessionMetadata)') && functions.includes('isDefinitePasswordUpdateRejection(updateError)') && read('functions/password-reset-session.js').includes('current.sessionVersion !== ownedSessionVersion')],
   ['member01 UID is pinned', functions.includes('user.uid !== KNOWN_MEMBER01_UID') && functions.includes('uid !== KNOWN_MEMBER01_UID')],
   ['migration verifies mapped Auth emails', functions.includes('authUser.email !== expectedEmail')],
   ['migration backs up legacy data before writing v2', functions.indexOf('await backupRef.set') >= 0 && functions.indexOf('await backupRef.set') < functions.indexOf('await db.ref().update(updates)')],

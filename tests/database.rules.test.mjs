@@ -30,6 +30,7 @@ before(async () => {
     await set(ref(db, `${ROOT}/privateData/${MEMBER02_UID}`), { memberId: 2, months: { apr25: 400 }, rentDue: 100 });
     await set(ref(db, `${ROOT}/userMap/${MEMBER01_UID}`), { memberId: 1, loginId: 'member01' });
     await set(ref(db, `${ROOT}/userMap/${MEMBER02_UID}`), { memberId: 2, loginId: 'member02' });
+    await set(ref(db, `${ROOT}/sessionMetadata/${MEMBER02_UID}/sessionVersion`), 'version-2');
   });
 });
 
@@ -40,6 +41,12 @@ test('members can read shared profiles and aggregate summary but not finance', a
   await assertSucceeds(get(ref(db, `${ROOT}/shared/members`)));
   await assertFails(get(ref(db, `${ROOT}/shared/finance`)));
   await assertSucceeds(get(ref(db, `${ROOT}/summary`)));
+});
+
+test('authenticated accounts not mapped to a samity member cannot read shared data', async () => {
+  const db = env.authenticatedContext('unmapped-auth-user').database();
+  await assertFails(get(ref(db, `${ROOT}/shared/members`)));
+  await assertFails(get(ref(db, `${ROOT}/summary`)));
 });
 
 test('a member can read their own private data', async () => {
@@ -75,6 +82,40 @@ test('admin can read all private data and write protected records', async () => 
   await assertSucceeds(get(ref(db, `${ROOT}/userMap`)));
   await assertSucceeds(set(ref(db, `${ROOT}/shared/finance/expectedPerMember`), 10400));
   await assertSucceeds(set(ref(db, `${ROOT}/privateData/${MEMBER02_UID}/rentDue`), 100));
+});
+
+
+test('forced password change blocks member data access until claim is cleared', async () => {
+  const db = env.authenticatedContext(MEMBER01_UID, { mustChangePassword: true }).database();
+  await assertFails(get(ref(db, `${ROOT}/shared/members`)));
+  await assertFails(get(ref(db, `${ROOT}/summary`)));
+  await assertFails(get(ref(db, `${ROOT}/privateData/${MEMBER01_UID}`)));
+  await assertFails(get(ref(db, `${ROOT}/userMap/${MEMBER01_UID}`)));
+  await assertFails(get(ref(db, `${ROOT}/paymentRequests/${MEMBER01_UID}`)));
+  await assertFails(set(ref(db, `${ROOT}/paymentRequests/${MEMBER01_UID}/forced-change-blocked`), {
+    memberId: 1, memberName: 'সদস্য ১', amount: 100, method: 'বিকাশ',
+    transactionId: 'TXN-BLOCKED', paymentDate: '2026-12-08', status: 'pending', submittedAt: Date.now()
+  }));
+});
+
+test('old session versions are denied while the current version is allowed', async () => {
+  const staleDb = env.authenticatedContext(MEMBER02_UID, { sessionVersion: 'version-1' }).database();
+  await assertFails(get(ref(staleDb, `${ROOT}/privateData/${MEMBER02_UID}`)));
+  await assertFails(get(ref(staleDb, `${ROOT}/shared/members`)));
+  const unversionedDb = env.authenticatedContext(MEMBER02_UID).database();
+  await assertFails(get(ref(unversionedDb, `${ROOT}/shared/members`)));
+  const freshDb = env.authenticatedContext(MEMBER02_UID, { sessionVersion: 'version-2' }).database();
+  await assertSucceeds(get(ref(freshDb, `${ROOT}/privateData/${MEMBER02_UID}`)));
+  await assertSucceeds(get(ref(freshDb, `${ROOT}/shared/members`)));
+  await assertFails(get(ref(freshDb, `${ROOT}/sessionMetadata/${MEMBER02_UID}`)));
+  await assertFails(set(ref(freshDb, `${ROOT}/sessionMetadata/${MEMBER02_UID}/revokeTime`), 1));
+});
+
+test('admin access is preserved even if the forced-change claim is present', async () => {
+  const db = env.authenticatedContext(ADMIN_UID, { mustChangePassword: true }).database();
+  await assertSucceeds(get(ref(db, `${ROOT}/shared/members`)));
+  await assertSucceeds(get(ref(db, `${ROOT}/summary`)));
+  await assertSucceeds(get(ref(db, `${ROOT}/privateData`)));
 });
 
 test('unauthenticated users cannot read protected data', async () => {

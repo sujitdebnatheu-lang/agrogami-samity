@@ -1209,8 +1209,10 @@
           await updatePassword(user, next);
           const completeChange = httpsCallable(functions, 'completeMemberPasswordChange');
           await completeChange({});
-          await user.getIdToken(true);
-          alert('আপনার নতুন পাসওয়ার্ড সংরক্ষিত হয়েছে।');
+          await signOut(auth);
+          manualAuthFlow = false;
+          alert('আপনার নতুন পাসওয়ার্ড সংরক্ষিত হয়েছে। নিরাপত্তার জন্য এখন নতুন পাসওয়ার্ড দিয়ে আবার লগইন করুন।');
+          return;
         }
       }
       const id=role==='member'?Number(loginId.slice(6)):null;
