@@ -6,8 +6,9 @@ const functions = read('functions/index.js');
 const stageFunction = functions.split('exports.stageLegacyBackup')[1]?.split('// Creates missing accounts only')[0] || '';
 const resetFunction = functions.split('exports.resetMemberPassword')[1]?.split('// One-time, admin-only migration')[0] || '';
 const resetWritesOnlySessionCutoff =
-  resetFunction.includes("sessionMetaRef.child('sessionVersion').set(sessionVersion)") &&
-  resetFunction.includes("sessionMetaRef.child('revokeTime').set(preliminaryRevokeTime)") &&
+  resetFunction.includes('sessionMetaRef.transaction((current) =>') &&
+  resetFunction.includes('sessionVersion,') &&
+  resetFunction.includes('revokeTime: preliminaryRevokeTime') &&
   resetFunction.includes("sessionMetaRef.child('revokeTime').set(revokeTime)") &&
   !resetFunction.includes("sessionMetaRef.set(");
 const accounting = read('functions/accounting.js');
