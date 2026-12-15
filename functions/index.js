@@ -230,15 +230,32 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     throw new HttpsError('failed-precondition', 'সদস্যের লগইন ইমেইল মেলেনি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
   }
 
+  // Persist a fail-closed session cutoff before changing credentials. Old ID tokens
+  // have auth_time at or before this second and will fail the RTDB rules immediately.
+  const sessionMetaRef = db.ref(`${V2_PATH}/sessionMetadata/${uid}/revokeTime`);
+  const preliminaryRevokeTime = Math.floor(Date.now() / 1000);
+  await sessionMetaRef.set(preliminaryRevokeTime);
+
   const temporaryPassword = randomBytes(24).toString('base64url');
   await auth.updateUser(uid, { password: temporaryPassword });
+  await auth.revokeRefreshTokens(uid);
+  const revokedUser = await auth.getUser(uid);
+  const tokensValidAfterMs = Date.parse(revokedUser.tokensValidAfterTime);
+  if (!Number.isFinite(tokensValidAfterMs)) {
+    throw new HttpsError('internal', 'পুরোনো লগইন সেশন বাতিলের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+  }
+  const revokeTime = Math.max(preliminaryRevokeTime, Math.floor(tokensValidAfterMs / 1000));
+  await sessionMetaRef.set(revokeTime);
+
   const updatedUser = await auth.getUser(uid);
   const passwordUpdatedAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
-  // Auth Emulator does not currently populate passwordUpdatedAt; production must.
+  // Auth Emulator may not populate passwordUpdatedAt; production must.
   if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
   }
-  const passwordResetAt = Number.isFinite(passwordUpdatedAt) ? passwordUpdatedAt : Date.now();
+  const passwordResetAt = Number.isFinite(passwordUpdatedAt)
+    ? Math.max(0, passwordUpdatedAt - 1000)
+    : Math.max(0, Date.now() - 1000);
   await auth.setCustomUserClaims(uid, {
     ...(updatedUser.customClaims || {}),
     mustChangePassword: true,
