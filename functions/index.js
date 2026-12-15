@@ -5,6 +5,7 @@ const { getDatabase } = require('firebase-admin/database');
 const { randomBytes } = require('node:crypto');
 const { isPasswordUpdatedAfterReset } = require('./password-reset-guard');
 const { getPasswordUpdatedAtFromAuthRest } = require('./auth-password-updated-at');
+const { restorePasswordResetSessionMetadata } = require('./password-reset-session');
 
 const databaseURL = process.env.FIREBASE_DATABASE_EMULATOR_HOST
   ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}-default-rtdb`
@@ -265,13 +266,31 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     // Persist a fresh server-side session version before changing credentials.
     // Previously issued ID tokens lack this version and fail RTDB rules immediately.
     const sessionMetaRef = db.ref(`${V2_PATH}/sessionMetadata/${uid}`);
+    const previousSessionMetadata = (await sessionMetaRef.get()).val();
     const sessionVersion = randomBytes(16).toString('hex');
     const preliminaryRevokeTime = Math.floor(Date.now() / 1000);
-    await sessionMetaRef.child('sessionVersion').set(sessionVersion);
-    await sessionMetaRef.child('revokeTime').set(preliminaryRevokeTime);
+    const sessionWrite = await sessionMetaRef.transaction((current) => ({
+      ...(current || {}),
+      sessionVersion,
+      revokeTime: preliminaryRevokeTime
+    }), undefined, false);
+    if (!sessionWrite.committed) {
+      throw new HttpsError('aborted', 'সেশন নিরাপত্তা তথ্য সংরক্ষণ করা যায়নি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
+    }
 
     const temporaryPassword = randomBytes(24).toString('base64url');
-    await auth.updateUser(uid, { password: temporaryPassword });
+    try {
+      await auth.updateUser(uid, { password: temporaryPassword });
+    } catch (_) {
+      // The credential was not changed. Restore only our own session marker so
+      // the member's previous password and sessions remain usable.
+      try {
+        await restorePasswordResetSessionMetadata(sessionMetaRef, sessionVersion, previousSessionMetadata);
+      } catch (_) {
+        throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তন হয়নি, তবে আগের সেশন নিরাপত্তা তথ্য ফিরিয়ে আনা যায়নি। অ্যাডমিনকে আবার রিসেট করতে হবে।');
+      }
+      throw new HttpsError('unavailable', 'Firebase পাসওয়ার্ড পরিবর্তন গ্রহণ করেনি। আগের পাসওয়ার্ড ও সেশন অপরিবর্তিত রাখা হয়েছে; পরে আবার চেষ্টা করুন।');
+    }
     await auth.revokeRefreshTokens(uid);
     const revokedUser = await auth.getUser(uid);
     const tokensValidAfterMs = Date.parse(revokedUser.tokensValidAfterTime);
