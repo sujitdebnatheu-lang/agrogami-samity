@@ -247,7 +247,7 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     throw new HttpsError('internal', 'পুরোনো লগইন সেশন বাতিলের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
   }
   const revokeTime = Math.max(preliminaryRevokeTime, Math.floor(tokensValidAfterMs / 1000));
-  await sessionMetaRef.set(revokeTime);
+  await sessionMetaRef.child('revokeTime').set(revokeTime);
 
   const updatedUser = await auth.getUser(uid);
   const passwordUpdatedAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
