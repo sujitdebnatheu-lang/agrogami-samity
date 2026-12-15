@@ -23,7 +23,11 @@ jobs:
         with:
           node-version: 20
       - name: Check Cloud Functions JavaScript syntax
-        run: node --check functions/index.js
+        run: |
+          node --check functions/index.js
+          node --check functions/password-reset-guard.js
+      - name: Test forced password reset timestamp guard
+        run: node --test tests/password-reset-guard.test.cjs
       - name: Test Bangladesh-time accounting periods
         run: node --test tests/accounting.test.cjs
       - name: Test separate office expense and arrears ledger
