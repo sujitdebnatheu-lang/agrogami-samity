@@ -4,6 +4,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
 const { randomBytes } = require('node:crypto');
 const { isPasswordUpdatedAfterReset } = require('./password-reset-guard');
+const { getPasswordUpdatedAtFromAuthRest } = require('./auth-password-updated-at');
 
 const databaseURL = process.env.FIREBASE_DATABASE_EMULATOR_HOST
   ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}-default-rtdb`
@@ -281,16 +282,9 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     await sessionMetaRef.child('revokeTime').set(revokeTime);
 
     const updatedUser = await auth.getUser(uid);
-    const passwordUpdatedAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
-    // Auth Emulator may not populate passwordUpdatedAt; production must.
-    if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
-      throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
-    }
-    // The reset cutoff must be at or after the temporary password was set.
-    // A member cannot clear the forced-change flag using the temporary password's timestamp.
-    const passwordResetAt = Number.isFinite(passwordUpdatedAt)
-      ? Math.max(passwordUpdatedAt, Date.now())
-      : Date.now();
+    // Set the cutoff only AFTER the temporary password update. The member's
+    // later password change is verified independently through Auth REST lookup.
+    const passwordResetAt = Date.now();
     await auth.setCustomUserClaims(uid, {
       ...(updatedUser.customClaims || {}),
       mustChangePassword: true,
@@ -327,17 +321,20 @@ exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAp
     const tokenResetAt = Number(request.auth.token.passwordResetAt);
     const currentVersionSnap = await db.ref(`${V2_PATH}/sessionMetadata/${uid}/sessionVersion`).get();
     const currentVersion = currentVersionSnap.val();
-    const passwordUpdatedAt = Date.parse(user.metadata.passwordUpdatedAt);
-    const emulatorWithoutPasswordTimestamp =
-      Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST) && !Number.isFinite(passwordUpdatedAt);
+    const authorization = request.rawRequest?.headers?.authorization;
+    let passwordUpdatedAt = Number.NaN;
+    try {
+      passwordUpdatedAt = await getPasswordUpdatedAtFromAuthRest(authorization, uid);
+    } catch (_) {
+      throw new HttpsError('failed-precondition', 'নতুন পাসওয়ার্ডের সময় Firebase থেকে যাচাই করা যায়নি। আবার লগইন করে চেষ্টা করুন।');
+    }
     // Only the ID token issued for the CURRENT reset may complete that reset.
     // A token from an earlier reset must never clear a newer forced-change claim.
     if (claims.mustChangePassword !== true || !Number.isFinite(resetAt) ||
         typeof currentVersion !== 'string' || !currentVersion ||
         tokenVersion !== currentVersion || tokenVersion !== claims.sessionVersion ||
         !Number.isFinite(tokenResetAt) || tokenResetAt !== resetAt ||
-        (!emulatorWithoutPasswordTimestamp &&
-         !isPasswordUpdatedAfterReset(passwordUpdatedAt, resetAt))) {
+        !isPasswordUpdatedAfterReset(passwordUpdatedAt, resetAt)) {
       throw new HttpsError('failed-precondition', 'নতুন ব্যক্তিগত পাসওয়ার্ড আগে সংরক্ষণ করতে হবে।');
     }
     delete claims.mustChangePassword;
