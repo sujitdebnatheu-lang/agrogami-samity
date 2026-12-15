@@ -1,6 +1,11 @@
 'use strict';
 
-// Restore only the session fields written by a reset whose password mutation failed.
+// Only explicit Firebase validation rejections prove the password mutation was not applied.
+function isDefinitePasswordUpdateRejection(error) {
+  return ['auth/invalid-password', 'auth/invalid-argument'].includes(error && error.code);
+}
+
+// Restore only the session fields written by a reset whose password mutation definitely failed.
 // The transaction guard prevents this rollback from ever overwriting a newer reset.
 async function restorePasswordResetSessionMetadata(sessionMetaRef, ownedSessionVersion, previousMetadata) {
   const result = await sessionMetaRef.transaction((current) => {
@@ -23,4 +28,4 @@ async function restorePasswordResetSessionMetadata(sessionMetaRef, ownedSessionV
   return true;
 }
 
-module.exports = { restorePasswordResetSessionMetadata };
+module.exports = { isDefinitePasswordUpdateRejection, restorePasswordResetSessionMetadata };
