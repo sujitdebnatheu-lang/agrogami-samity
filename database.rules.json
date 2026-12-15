@@ -12,7 +12,7 @@
       "secure_v2": {
         "shared": {
           "members": {
-            ".read": "auth != null && (auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1' || auth.token.mustChangePassword !== true && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val()))",
+            ".read": "auth != null && (auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1' || auth.token.mustChangePassword !== true && root.child('agrogami_shromik_samity').child('secure_v2').child('userMap').child(auth.uid).exists() && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val()))",
             ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
           },
           "finance": {
@@ -21,7 +21,7 @@
           }
         },
         "summary": {
-          ".read": "auth != null && (auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1' || auth.token.mustChangePassword !== true && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val()))",
+          ".read": "auth != null && (auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1' || auth.token.mustChangePassword !== true && root.child('agrogami_shromik_samity').child('secure_v2').child('userMap').child(auth.uid).exists() && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val()))",
           ".write": "auth != null && auth.uid === 'YdEMR2gv1GMOrSHwQBb4AiupwXp1'"
         },
         "privateData": {
