@@ -209,7 +209,12 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.ok(Number.isSafeInteger(revokeTime) && revokeTime > 0, 'password reset must persist a server-side session cutoff');
   assert.ok(decodeIdToken(oldMember02Token).auth_time <= revokeTime, 'the pre-reset ID token must be older than the cutoff');
   const oldSessionRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, oldMember02Token);
-  assert.equal(oldSessionRead.ok, false, 'a previously issued ID token must lose RTDB access immediately after reset');
+  const oldSessionBody = await oldSessionRead.text();
+  assert.equal(
+    oldSessionRead.ok,
+    false,
+    `a previously issued ID token must lose RTDB access immediately after reset; auth_time=${decodeIdToken(oldMember02Token).auth_time}; revokeTime=${revokeTime}; HTTP ${oldSessionRead.status}; body=${oldSessionBody.slice(0, 500)}`
+  );
   const member02User = await auth.getUser((await auth.getUserByEmail('member02@agrogami-shromik-samity.firebaseapp.com')).uid);
   assert.equal(member02User.customClaims.mustChangePassword, true, 'a reset member must be flagged to change password');
   const forcedChange = await callFunction('completeMemberPasswordChange', member02Token);
