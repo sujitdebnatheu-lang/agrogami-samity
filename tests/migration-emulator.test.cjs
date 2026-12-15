@@ -332,6 +332,8 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   );
   const freshSessionRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, freshMember02Token);
   assert.equal(freshSessionRead.ok, true, 'a fresh post-reset sign-in should regain access to populated member records');
+  const freshPrivateRead = await readRtdbWithToken(`${V2_PATH}/privateData/${member02Uid}`, freshMember02Token);
+  assert.equal(freshPrivateRead.ok, true, 'a fresh post-reset sign-in should regain access to the member\'s own private record');
 
   assert.ok(nowDhaka.month >= 1 && nowDhaka.month <= 12);
   assert.equal((await db.ref(`${V2_PATH}/migration/status`).get()).val(), 'complete');
