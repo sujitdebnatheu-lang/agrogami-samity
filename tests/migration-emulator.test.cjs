@@ -244,6 +244,13 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(secondReset.response.ok, true, JSON.stringify(secondReset.body));
   const secondTemporaryPassword = secondReset.body.result.temporaryPassword;
   assert.notEqual(secondTemporaryPassword, firstTemporaryPassword, 'retry must issue a fresh password');
+  const member02UidForLock = (await auth.getUserByEmail(member02Email)).uid;
+  const simulatedResetLock = db.ref(`${V2_PATH}/passwordResetLocks/${member02UidForLock}`);
+  await simulatedResetLock.set({ owner: 'integration-test-lock', leaseUntil: Date.now() + 60000 });
+  const completionDuringReset = await callFunction('completeMemberPasswordChange', firstResetToken);
+  assert.equal(completionDuringReset.response.ok, false,
+    'member password completion must not race an active admin reset');
+  await simulatedResetLock.remove();
   const staleCompletion = await callFunction('completeMemberPasswordChange', firstResetToken);
   assert.equal(staleCompletion.response.ok, false, 'a token from the first reset must not complete a later reset');
   const afterStaleCompletion = await auth.getUser((await auth.getUserByEmail(member02Email)).uid);
