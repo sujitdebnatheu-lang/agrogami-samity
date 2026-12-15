@@ -51,7 +51,13 @@ function decodeIdToken(token) {
 }
 
 async function readRtdbWithToken(path, idToken) {
-  return fetch(`http://127.0.0.1:9000/${path}.json?ns=${PROJECT_ID}&auth=${encodeURIComponent(idToken)}`);
+  // Use the documented Bearer header rather than the legacy auth query parameter.
+  // This makes the emulator exercise the same explicit ID-token authentication
+  // path used by Firebase REST clients and avoids query-string token ambiguity.
+  return fetch(`http://127.0.0.1:9000/${path}.json?ns=${PROJECT_ID}`, {
+    headers: { authorization: `Bearer ${idToken}` },
+    signal: AbortSignal.timeout(30000)
+  });
 }
 
 async function callFunction(name, idToken, data = {}) {
