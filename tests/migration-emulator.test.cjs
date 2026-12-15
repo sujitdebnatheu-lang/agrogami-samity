@@ -218,12 +218,17 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(firstReset.body.result.loginId, 'member02');
   assert.equal(typeof firstTemporaryPassword, 'string');
   assert.ok(firstTemporaryPassword.length >= 32);
-  assert.equal((await signIn('member02@agrogami-shromik-samity.firebaseapp.com', firstTemporaryPassword)).length > 0, true);
+  const firstResetToken = await signIn('member02@agrogami-shromik-samity.firebaseapp.com', firstTemporaryPassword);
+  assert.ok(firstResetToken.length > 0);
 
   const secondReset = await callFunction('resetMemberPassword', adminToken, { loginId: 'member02' });
   assert.equal(secondReset.response.ok, true, JSON.stringify(secondReset.body));
   const secondTemporaryPassword = secondReset.body.result.temporaryPassword;
   assert.notEqual(secondTemporaryPassword, firstTemporaryPassword, 'retry must issue a fresh password');
+  const staleCompletion = await callFunction('completeMemberPasswordChange', firstResetToken);
+  assert.equal(staleCompletion.response.ok, false, 'a token from the first reset must not complete a later reset');
+  const afterStaleCompletion = await auth.getUser((await auth.getUserByEmail(member02Email)).uid);
+  assert.equal(afterStaleCompletion.customClaims?.mustChangePassword, true, 'stale completion must leave the latest forced-change flag intact');
   const oldPasswordAttempt = await fetch(
     `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`,
     {
