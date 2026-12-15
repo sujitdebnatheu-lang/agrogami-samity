@@ -40,6 +40,7 @@ const checks = [
   ['new accounts get random unique temporary passwords', functions.includes("randomBytes(24).toString('base64url')")],
   ['member password reset is admin-only and repeatable', !!resetFunction && resetFunction.includes('requireAdmin(request)') && resetFunction.includes('auth.updateUser(uid, { password: temporaryPassword })')],
   ['reset rotates a server-side session version and revokes refresh tokens without storing the temporary password', !!resetFunction && resetWritesOnlySessionCutoff && resetFunction.includes('auth.revokeRefreshTokens(uid)') && resetFunction.includes('tokensValidAfterTime') && resetFunction.includes('sessionVersion')],
+  ['forced password change verifies passwordUpdatedAt through Auth REST lookup, not unsupported Admin metadata', functions.includes('getPasswordUpdatedAtFromAuthRest(authorization, uid)') && !functions.includes('user.metadata.passwordUpdatedAt') && read('functions/auth-password-updated-at.js').includes('accounts:lookup')],
   ['member01 UID is pinned', functions.includes('user.uid !== KNOWN_MEMBER01_UID') && functions.includes('uid !== KNOWN_MEMBER01_UID')],
   ['migration verifies mapped Auth emails', functions.includes('authUser.email !== expectedEmail')],
   ['migration backs up legacy data before writing v2', functions.indexOf('await backupRef.set') >= 0 && functions.indexOf('await backupRef.set') < functions.indexOf('await db.ref().update(updates)')],
