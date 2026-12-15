@@ -23,7 +23,7 @@ const checks = [
   ['privateData parent read is admin-only', secure?.privateData?.['.read'] === adminRule],
   ['member privateData read is own UID or admin', secure?.privateData?.$uid?.['.read']?.includes('auth.uid === $uid') && secure.privateData.$uid['.read'].includes(admin)],
   ['privateData writes are admin-only', secure?.privateData?.$uid?.['.write'] === adminRule],
-  ['shared profiles and summary require authentication; finance is admin-only', secure?.shared?.members?.['.read'] === 'auth != null' && secure.shared.finance['.read'] === adminRule && secure.summary?.['.read'] === 'auth != null'],
+  ['shared profiles and summary require authentication and block forced-change members; finance is admin-only', secure?.shared?.members?.['.read']?.includes('auth != null') && secure.shared.members['.read'].includes('auth.token.mustChangePassword !== true') && secure.shared.members['.read'].includes(admin) && secure.shared.finance['.read'] === adminRule && secure.summary?.['.read']?.includes('auth != null') && secure.summary['.read'].includes('auth.token.mustChangePassword !== true') && secure.summary['.read'].includes(admin)],
   ['member UID map is admin-only', secure?.memberUidMap?.['.read'] === adminRule && secure.memberUidMap['.write'] === adminRule],
   ['admin-only JSON staging validates 27 unique members', !!stageFunction && stageFunction.includes('requireAdmin(request)') && stageFunction.includes('validateLegacyMembers(backup.members)')],
   ['JSON staging removes plaintext member passwords', !!stageFunction && stageFunction.includes("delete member.password")],
