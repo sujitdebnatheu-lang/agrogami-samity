@@ -30,6 +30,7 @@ before(async () => {
     await set(ref(db, `${ROOT}/privateData/${MEMBER02_UID}`), { memberId: 2, months: { apr25: 400 }, rentDue: 100 });
     await set(ref(db, `${ROOT}/userMap/${MEMBER01_UID}`), { memberId: 1, loginId: 'member01' });
     await set(ref(db, `${ROOT}/userMap/${MEMBER02_UID}`), { memberId: 2, loginId: 'member02' });
+    await set(ref(db, `${ROOT}/sessionMetadata/${MEMBER02_UID}/revokeTime`), 2000);
   });
 });
 
@@ -89,6 +90,17 @@ test('forced password change blocks member data access until claim is cleared', 
     memberId: 1, memberName: 'সদস্য ১', amount: 100, method: 'বিকাশ',
     transactionId: 'TXN-BLOCKED', paymentDate: '2026-12-08', status: 'pending', submittedAt: Date.now()
   }));
+});
+
+test('revoked member sessions are denied while a later fresh sign-in is allowed', async () => {
+  const staleDb = env.authenticatedContext(MEMBER02_UID, { auth_time: 1999 }).database();
+  await assertFails(get(ref(staleDb, `${ROOT}/privateData/${MEMBER02_UID}`)));
+  await assertFails(get(ref(staleDb, `${ROOT}/shared/members`)));
+  const freshDb = env.authenticatedContext(MEMBER02_UID, { auth_time: 2001 }).database();
+  await assertSucceeds(get(ref(freshDb, `${ROOT}/privateData/${MEMBER02_UID}`)));
+  await assertSucceeds(get(ref(freshDb, `${ROOT}/shared/members`)));
+  await assertFails(get(ref(freshDb, `${ROOT}/sessionMetadata/${MEMBER02_UID}`)));
+  await assertFails(set(ref(freshDb, `${ROOT}/sessionMetadata/${MEMBER02_UID}/revokeTime`), 1));
 });
 
 test('admin access is preserved even if the forced-change claim is present', async () => {
