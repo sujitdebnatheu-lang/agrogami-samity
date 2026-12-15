@@ -63,7 +63,11 @@ async function readRtdbWithoutToken(path) {
 }
 
 async function readActiveRules() {
+  // The RTDB Emulator protects its administrative settings endpoint.
+  // Use the emulator-only owner token so this reads the rules actually loaded
+  // by this emulator instance rather than treating an unauthenticated 403 as data.
   const response = await fetch(`http://127.0.0.1:9000/.settings/rules.json?ns=${PROJECT_ID}`, {
+    headers: { authorization: 'Bearer owner' },
     signal: AbortSignal.timeout(30000)
   });
   return { status: response.status, body: await response.text() };
