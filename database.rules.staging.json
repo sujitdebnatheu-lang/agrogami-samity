@@ -1,0 +1,72 @@
+{
+  "rules": {
+    "agrogami_shromik_samity": {
+      "live_data_v1": {
+        ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+        ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+      },
+      "migration_backups": {
+        ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+        ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+      },
+      "secure_v2": {
+        "shared": {
+          "members": {
+            ".read": "auth != null && (auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2' || auth.token.mustChangePassword !== true && root.child('agrogami_shromik_samity').child('secure_v2').child('userMap').child(auth.uid).exists() && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val()))",
+            ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+          },
+          "finance": {
+            ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+            ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+          }
+        },
+        "summary": {
+          ".read": "auth != null && (auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2' || auth.token.mustChangePassword !== true && root.child('agrogami_shromik_samity').child('secure_v2').child('userMap').child(auth.uid).exists() && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val()))",
+          ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+        },
+        "privateData": {
+          ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2' || (auth.uid === $uid && auth.token.mustChangePassword !== true && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val())))",
+            ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+          }
+        },
+        "userMap": {
+          ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2' || (auth.uid === $uid && auth.token.mustChangePassword !== true && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val())))",
+            ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+          }
+        },
+        "memberUidMap": {
+          ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+          ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+        },
+        "provisioning": {
+          ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+          ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+        },
+        "migration": {
+          ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+          ".write": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'"
+        },
+        "paymentRequests": {
+          ".read": "auth != null && auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2'",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2' || (auth.uid === $uid && auth.token.mustChangePassword !== true && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val())))",
+            "$requestId": {
+              ".write": "auth != null && (auth.uid === 'atR4dDcwKbOwdIBmu1MbA7jRQhs2' || (auth.uid === $uid && auth.token.mustChangePassword !== true && (!root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').exists() || auth.token.sessionVersion === root.child('agrogami_shromik_samity').child('secure_v2').child('sessionMetadata').child(auth.uid).child('sessionVersion').val()) && !data.exists() && newData.child('status').val() === 'pending' && newData.child('memberId').val() === root.child('agrogami_shromik_samity/secure_v2/userMap').child(auth.uid).child('memberId').val() && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 100000 && newData.child('method').isString() && newData.child('transactionId').isString() && newData.child('transactionId').val().length >= 3 && newData.child('transactionId').val().length <= 80 && newData.child('paymentDate').isString() && newData.child('submittedAt').isNumber()))",
+              ".validate": "newData.hasChildren(['memberId','memberName','amount','method','transactionId','paymentDate','status','submittedAt']) && newData.child('memberId').isNumber() && newData.child('memberName').isString() && newData.child('amount').isNumber() && newData.child('method').isString() && newData.child('transactionId').isString() && newData.child('paymentDate').isString() && newData.child('status').isString() && newData.child('submittedAt').isNumber()"
+            }
+          }
+        },
+        "sessionMetadata": {
+          "$uid": {
+            ".read": false,
+            ".write": false
+          }
+        }
+      }
+    }
+  }
+}

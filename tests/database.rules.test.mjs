@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -9,14 +10,15 @@ import {
 import { ref, get, set, update } from 'firebase/database';
 
 const PROJECT_ID = 'agrogami-shromik-samity-emulator';
-const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
+const ADMIN_UID = process.env.RTDB_TEST_ADMIN_UID || 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
+const RULES_FILE = process.env.RTDB_RULES_FILE || 'database.rules.json';
 const MEMBER01_UID = 'l6FoNN6fSuc2cPhXwi6rO9dSNSk2';
 const MEMBER02_UID = 'emulator-member02-uid';
 const ROOT = 'agrogami_shromik_samity/secure_v2';
 let env;
 
 before(async () => {
-  const rules = await readFile(new URL('../database.rules.json', import.meta.url), 'utf8');
+  const rules = await readFile(resolve(process.cwd(), RULES_FILE), 'utf8');
   env = await initializeTestEnvironment({
     projectId: PROJECT_ID,
     database: { rules, host: '127.0.0.1', port: 9000 }
