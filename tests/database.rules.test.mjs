@@ -30,7 +30,7 @@ before(async () => {
     await set(ref(db, `${ROOT}/privateData/${MEMBER02_UID}`), { memberId: 2, months: { apr25: 400 }, rentDue: 100 });
     await set(ref(db, `${ROOT}/userMap/${MEMBER01_UID}`), { memberId: 1, loginId: 'member01' });
     await set(ref(db, `${ROOT}/userMap/${MEMBER02_UID}`), { memberId: 2, loginId: 'member02' });
-    await set(ref(db, `${ROOT}/sessionMetadata/${MEMBER02_UID}/revokeTime`), 2000);
+    await set(ref(db, `${ROOT}/sessionMetadata/${MEMBER02_UID}/sessionVersion`), 'version-2');
   });
 });
 
@@ -92,11 +92,13 @@ test('forced password change blocks member data access until claim is cleared', 
   }));
 });
 
-test('revoked member sessions are denied while a later fresh sign-in is allowed', async () => {
-  const staleDb = env.authenticatedContext(MEMBER02_UID, { auth_time: 1999 }).database();
+test('old session versions are denied while the current version is allowed', async () => {
+  const staleDb = env.authenticatedContext(MEMBER02_UID, { sessionVersion: 'version-1' }).database();
   await assertFails(get(ref(staleDb, `${ROOT}/privateData/${MEMBER02_UID}`)));
   await assertFails(get(ref(staleDb, `${ROOT}/shared/members`)));
-  const freshDb = env.authenticatedContext(MEMBER02_UID, { auth_time: 2001 }).database();
+  const unversionedDb = env.authenticatedContext(MEMBER02_UID).database();
+  await assertFails(get(ref(unversionedDb, `${ROOT}/shared/members`)));
+  const freshDb = env.authenticatedContext(MEMBER02_UID, { sessionVersion: 'version-2' }).database();
   await assertSucceeds(get(ref(freshDb, `${ROOT}/privateData/${MEMBER02_UID}`)));
   await assertSucceeds(get(ref(freshDb, `${ROOT}/shared/members`)));
   await assertFails(get(ref(freshDb, `${ROOT}/sessionMetadata/${MEMBER02_UID}`)));
