@@ -43,6 +43,12 @@ test('members can read shared profiles and aggregate summary but not finance', a
   await assertSucceeds(get(ref(db, `${ROOT}/summary`)));
 });
 
+test('authenticated accounts not mapped to a samity member cannot read shared data', async () => {
+  const db = env.authenticatedContext('unmapped-auth-user').database();
+  await assertFails(get(ref(db, `${ROOT}/shared/members`)));
+  await assertFails(get(ref(db, `${ROOT}/summary`)));
+});
+
 test('a member can read their own private data', async () => {
   const db = env.authenticatedContext(MEMBER01_UID).database();
   const snap = await assertSucceeds(get(ref(db, `${ROOT}/privateData/${MEMBER01_UID}`)));
