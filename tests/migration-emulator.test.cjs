@@ -51,11 +51,13 @@ function decodeIdToken(token) {
 }
 
 async function readRtdbWithToken(path, idToken) {
-  // Use the documented Bearer header rather than the legacy auth query parameter.
-  // This makes the emulator exercise the same explicit ID-token authentication
-  // path used by Firebase REST clients and avoids query-string token ambiguity.
+  return fetch(`http://127.0.0.1:9000/${path}.json?ns=${PROJECT_ID}&auth=${encodeURIComponent(idToken)}`, {
+    signal: AbortSignal.timeout(30000)
+  });
+}
+
+async function readRtdbWithoutToken(path) {
   return fetch(`http://127.0.0.1:9000/${path}.json?ns=${PROJECT_ID}`, {
-    headers: { authorization: `Bearer ${idToken}` },
     signal: AbortSignal.timeout(30000)
   });
 }
@@ -282,15 +284,19 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
 
   // Verify revocation only after migration has populated real protected records.
   const member02Uid = (await auth.getUserByEmail(member02Email)).uid;
+  const serverVersionAfterMigration = (await db.ref(`${V2_PATH}/sessionMetadata/${member02Uid}/sessionVersion`).get()).val();
+  assert.equal(serverVersionAfterMigration, sessionVersion, 'migration must preserve server-side session metadata');
   assert.equal(decodeIdToken(oldMember02Token).user_id, member02Uid, 'the saved pre-reset token must belong to member02');
   assert.notEqual(decodeIdToken(oldMember02Token).user_id, ADMIN_UID, 'the saved pre-reset token must not be an admin token');
+  const unauthenticatedSharedRead = await readRtdbWithoutToken(`${V2_PATH}/shared/members`);
+  const unauthenticatedSharedBody = await unauthenticatedSharedRead.text();
   const oldSharedRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, oldMember02Token);
   const oldPrivateRead = await readRtdbWithToken(`${V2_PATH}/privateData/${member02Uid}`, oldMember02Token);
   const [oldSharedBody, oldPrivateBody] = await Promise.all([oldSharedRead.text(), oldPrivateRead.text()]);
   assert.equal(
     oldSharedRead.ok,
     false,
-    `a pre-reset ID token must not read populated shared member records; auth_time=${decodeIdToken(oldMember02Token).auth_time}; sessionVersion=${sessionVersion}; HTTP ${oldSharedRead.status}; body=${oldSharedBody.slice(0, 300)}`
+    `a pre-reset ID token must not read populated shared member records; auth_time=${decodeIdToken(oldMember02Token).auth_time}; oldTokenVersion=${decodeIdToken(oldMember02Token).sessionVersion ?? 'none'}; serverVersion=${serverVersionAfterMigration}; unauthHTTP=${unauthenticatedSharedRead.status}; unauthBody=${unauthenticatedSharedBody.slice(0, 120)}; oldHTTP=${oldSharedRead.status}; oldBody=${oldSharedBody.slice(0, 300)}`
   );
   assert.equal(
     oldPrivateRead.ok,
