@@ -5,7 +5,7 @@ const { getDatabase } = require('firebase-admin/database');
 const { randomBytes } = require('node:crypto');
 const { isPasswordUpdatedAfterReset } = require('./password-reset-guard');
 const { getPasswordUpdatedAtFromAuthRest } = require('./auth-password-updated-at');
-const { restorePasswordResetSessionMetadata } = require('./password-reset-session');
+const { isDefinitePasswordUpdateRejection, restorePasswordResetSessionMetadata } = require('./password-reset-session');
 
 const databaseURL = process.env.FIREBASE_DATABASE_EMULATOR_HOST
   ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}-default-rtdb`
@@ -281,9 +281,13 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     const temporaryPassword = randomBytes(24).toString('base64url');
     try {
       await auth.updateUser(uid, { password: temporaryPassword });
-    } catch (_) {
-      // The credential was not changed. Restore only our own session marker so
-      // the member's previous password and sessions remain usable.
+    } catch (updateError) {
+      // A timeout or server/network error may occur AFTER Firebase applied the
+      // password change. Never restore old sessions when the outcome is ambiguous.
+      if (!isDefinitePasswordUpdateRejection(updateError)) {
+        throw new HttpsError('unavailable', 'Firebase পাসওয়ার্ড পরিবর্তনের ফল নিশ্চিত করা যায়নি। নিরাপত্তার জন্য পুরোনো সেশন চালু করা হয়নি; অ্যাডমিনকে সদস্যের অ্যাকাউন্ট যাচাই করে আবার রিসেট করতে হবে।');
+      }
+      // Explicit validation rejection proves the credential was not changed.
       try {
         await restorePasswordResetSessionMetadata(sessionMetaRef, sessionVersion, previousSessionMetadata);
       } catch (_) {
