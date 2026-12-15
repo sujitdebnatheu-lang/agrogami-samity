@@ -205,9 +205,12 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(oldPasswordAttempt.ok, false, 'the previous reset password must stop working');
   const member02Token = await signIn(member02Email, secondTemporaryPassword);
   assert.ok(member02Token.length > 0);
-  const revokeTime = (await db.ref(`${V2_PATH}/sessionMetadata/${(await auth.getUserByEmail(member02Email)).uid}/revokeTime`).get()).val();
-  assert.ok(Number.isSafeInteger(revokeTime) && revokeTime > 0, 'password reset must persist a server-side session cutoff');
-  assert.ok(decodeIdToken(oldMember02Token).auth_time <= revokeTime, 'the pre-reset ID token must be older than the cutoff');
+  const member02UidForVersion = (await auth.getUserByEmail(member02Email)).uid;
+  const sessionVersion = (await db.ref(`${V2_PATH}/sessionMetadata/${member02UidForVersion}/sessionVersion`).get()).val();
+  assert.equal(typeof sessionVersion, 'string');
+  assert.equal(sessionVersion.length, 32, 'password reset must persist a fresh server-side session version');
+  assert.notEqual(decodeIdToken(oldMember02Token).sessionVersion, sessionVersion, 'the pre-reset ID token must not carry the current session version');
+  assert.equal(decodeIdToken(member02Token).sessionVersion, sessionVersion, 'a new sign-in must receive the current session version');
   const member02User = await auth.getUser((await auth.getUserByEmail('member02@agrogami-shromik-samity.firebaseapp.com')).uid);
   assert.equal(member02User.customClaims.mustChangePassword, true, 'a reset member must be flagged to change password');
   const forcedChange = await callFunction('completeMemberPasswordChange', member02Token);
@@ -215,8 +218,8 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   const member02AfterChange = await auth.getUser(member02User.uid);
   assert.equal(member02AfterChange.customClaims?.mustChangePassword, undefined, 'member may clear only their own forced-change flag');
 
-  // The client must sign in again after the password update so auth_time is newer
-  // than the reset cutoff; the newly authenticated session can then read data.
+  // The client signs in again after password update; the new token carries
+  // the current session version and no longer has the forced-change claim.
   const newPassword = 'Member02-New-Private!123';
   const passwordUpdate = await fetch(
     `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=${API_KEY}`,
@@ -227,12 +230,8 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
     }
   );
   assert.equal(passwordUpdate.ok, true, await passwordUpdate.text());
-  // Firebase auth_time has one-second precision. Wait until the next second
-  // after the server cutoff before simulating the member's fresh sign-in.
-  const waitForFreshAuthTimeMs = Math.max(0, ((revokeTime + 1) * 1000) - Date.now() + 100);
-  await new Promise(resolve => setTimeout(resolve, waitForFreshAuthTimeMs));
   const freshMember02Token = await signIn(member02Email, newPassword);
-  assert.ok(decodeIdToken(freshMember02Token).auth_time > revokeTime, 'fresh sign-in must be after the revocation cutoff');
+  assert.equal(decodeIdToken(freshMember02Token).sessionVersion, sessionVersion, 'fresh sign-in must carry the current server session version');
 
   const storedMappings = JSON.stringify({
     uidMap: (await db.ref(`${V2_PATH}/memberUidMap`).get()).val(),
@@ -283,7 +282,7 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(
     oldSharedRead.ok,
     false,
-    `a pre-reset ID token must not read populated shared member records; auth_time=${decodeIdToken(oldMember02Token).auth_time}; revokeTime=${revokeTime}; HTTP ${oldSharedRead.status}; body=${oldSharedBody.slice(0, 300)}`
+    `a pre-reset ID token must not read populated shared member records; auth_time=${decodeIdToken(oldMember02Token).auth_time}; sessionVersion=${sessionVersion}; HTTP ${oldSharedRead.status}; body=${oldSharedBody.slice(0, 300)}`
   );
   assert.equal(
     oldPrivateRead.ok,
