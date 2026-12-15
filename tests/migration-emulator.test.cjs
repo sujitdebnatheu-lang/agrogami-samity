@@ -62,6 +62,13 @@ async function readRtdbWithoutToken(path) {
   });
 }
 
+async function readActiveRules() {
+  const response = await fetch(`http://127.0.0.1:9000/.settings/rules.json?ns=${PROJECT_ID}`, {
+    signal: AbortSignal.timeout(30000)
+  });
+  return { status: response.status, body: await response.text() };
+}
+
 async function callFunction(name, idToken, data = {}) {
   const response = await fetch(`${FUNCTION_BASE}/${name}`, {
     method: 'POST',
@@ -288,6 +295,7 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(serverVersionAfterMigration, sessionVersion, 'migration must preserve server-side session metadata');
   assert.equal(decodeIdToken(oldMember02Token).user_id, member02Uid, 'the saved pre-reset token must belong to member02');
   assert.notEqual(decodeIdToken(oldMember02Token).user_id, ADMIN_UID, 'the saved pre-reset token must not be an admin token');
+  const activeRules = await readActiveRules();
   const unauthenticatedSharedRead = await readRtdbWithoutToken(`${V2_PATH}/shared/members`);
   const unauthenticatedSharedBody = await unauthenticatedSharedRead.text();
   const oldSharedRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, oldMember02Token);
@@ -296,7 +304,7 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(
     oldSharedRead.ok,
     false,
-    `a pre-reset ID token must not read populated shared member records; auth_time=${decodeIdToken(oldMember02Token).auth_time}; oldTokenVersion=${decodeIdToken(oldMember02Token).sessionVersion ?? 'none'}; serverVersion=${serverVersionAfterMigration}; unauthHTTP=${unauthenticatedSharedRead.status}; unauthBody=${unauthenticatedSharedBody.slice(0, 120)}; oldHTTP=${oldSharedRead.status}; oldBody=${oldSharedBody.slice(0, 300)}`
+    `a pre-reset ID token must not read populated shared member records; auth_time=${decodeIdToken(oldMember02Token).auth_time}; oldTokenVersion=${decodeIdToken(oldMember02Token).sessionVersion ?? 'none'}; serverVersion=${serverVersionAfterMigration}; activeRulesHTTP=${activeRules.status}; activeRules=${activeRules.body.slice(0, 500)}; unauthHTTP=${unauthenticatedSharedRead.status}; unauthBody=${unauthenticatedSharedBody.slice(0, 120)}; oldHTTP=${oldSharedRead.status}; oldBody=${oldSharedBody.slice(0, 300)}`
   );
   assert.equal(
     oldPrivateRead.ok,
