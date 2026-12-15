@@ -301,8 +301,10 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
       body: JSON.stringify({ idToken: member02Token, password: newPassword, returnSecureToken: true })
     }
   );
-  assert.equal(passwordUpdate.ok, true, await passwordUpdate.text());
-  const forcedChange = await callFunction('completeMemberPasswordChange', member02Token);
+  assert.equal(passwordUpdate.ok, true, await passwordUpdate.clone().text());
+  const passwordUpdateBody = await passwordUpdate.json();
+  assert.equal(typeof passwordUpdateBody.idToken, 'string', 'Auth Emulator must return a fresh ID token after password update');
+  const forcedChange = await callFunction('completeMemberPasswordChange', passwordUpdateBody.idToken);
   assert.equal(forcedChange.response.ok, true, JSON.stringify(forcedChange.body));
   const member02AfterChange = await auth.getUser(member02User.uid);
   assert.equal(member02AfterChange.customClaims?.mustChangePassword, undefined, 'member may clear only their own forced-change flag');
