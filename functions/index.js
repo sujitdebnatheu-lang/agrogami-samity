@@ -238,7 +238,11 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
   if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
   }
-  const passwordResetAt = Number.isFinite(passwordUpdatedAt) ? passwordUpdatedAt : Date.now();
+  // Keep the reset marker slightly before the confirmed password update time.
+  // completeMemberPasswordChange requires passwordUpdatedAt > passwordResetAt.
+  const passwordResetAt = Number.isFinite(passwordUpdatedAt)
+    ? Math.max(0, passwordUpdatedAt - 1000)
+    : Math.max(0, Date.now() - 1000);
   await auth.setCustomUserClaims(uid, {
     ...(updatedUser.customClaims || {}),
     mustChangePassword: true,
