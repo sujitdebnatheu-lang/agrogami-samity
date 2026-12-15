@@ -276,6 +276,8 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
 
   // Verify revocation only after migration has populated real protected records.
   const member02Uid = (await auth.getUserByEmail(member02Email)).uid;
+  assert.equal(decodeIdToken(oldMember02Token).user_id, member02Uid, 'the saved pre-reset token must belong to member02');
+  assert.notEqual(decodeIdToken(oldMember02Token).user_id, ADMIN_UID, 'the saved pre-reset token must not be an admin token');
   const oldSharedRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, oldMember02Token);
   const oldPrivateRead = await readRtdbWithToken(`${V2_PATH}/privateData/${member02Uid}`, oldMember02Token);
   const [oldSharedBody, oldPrivateBody] = await Promise.all([oldSharedRead.text(), oldPrivateRead.text()]);
