@@ -208,13 +208,6 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   const revokeTime = (await db.ref(`${V2_PATH}/sessionMetadata/${(await auth.getUserByEmail(member02Email)).uid}/revokeTime`).get()).val();
   assert.ok(Number.isSafeInteger(revokeTime) && revokeTime > 0, 'password reset must persist a server-side session cutoff');
   assert.ok(decodeIdToken(oldMember02Token).auth_time <= revokeTime, 'the pre-reset ID token must be older than the cutoff');
-  const oldSessionRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, oldMember02Token);
-  const oldSessionBody = await oldSessionRead.text();
-  assert.equal(
-    oldSessionRead.ok,
-    false,
-    `a previously issued ID token must lose RTDB access immediately after reset; auth_time=${decodeIdToken(oldMember02Token).auth_time}; revokeTime=${revokeTime}; HTTP ${oldSessionRead.status}; body=${oldSessionBody.slice(0, 500)}`
-  );
   const member02User = await auth.getUser((await auth.getUserByEmail('member02@agrogami-shromik-samity.firebaseapp.com')).uid);
   assert.equal(member02User.customClaims.mustChangePassword, true, 'a reset member must be flagged to change password');
   const forcedChange = await callFunction('completeMemberPasswordChange', member02Token);
@@ -236,8 +229,6 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(passwordUpdate.ok, true, await passwordUpdate.text());
   const freshMember02Token = await signIn(member02Email, newPassword);
   assert.ok(decodeIdToken(freshMember02Token).auth_time > revokeTime, 'fresh sign-in must be after the revocation cutoff');
-  const freshSessionRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, freshMember02Token);
-  assert.equal(freshSessionRead.ok, true, 'a fresh post-reset sign-in should regain member access');
 
   const storedMappings = JSON.stringify({
     uidMap: (await db.ref(`${V2_PATH}/memberUidMap`).get()).val(),
@@ -279,6 +270,24 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(summary.totalRentDue, 25);
   assert.deepEqual(private01.months, { apr25: 200 }, 'current and future months must not be imported');
   assert.equal(private01.loginId, 'member01');
+
+  // Verify revocation only after migration has populated real protected records.
+  const member02Uid = (await auth.getUserByEmail(member02Email)).uid;
+  const oldSharedRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, oldMember02Token);
+  const oldPrivateRead = await readRtdbWithToken(`${V2_PATH}/privateData/${member02Uid}`, oldMember02Token);
+  const [oldSharedBody, oldPrivateBody] = await Promise.all([oldSharedRead.text(), oldPrivateRead.text()]);
+  assert.equal(
+    oldSharedRead.ok,
+    false,
+    `a pre-reset ID token must not read populated shared member records; auth_time=${decodeIdToken(oldMember02Token).auth_time}; revokeTime=${revokeTime}; HTTP ${oldSharedRead.status}; body=${oldSharedBody.slice(0, 300)}`
+  );
+  assert.equal(
+    oldPrivateRead.ok,
+    false,
+    `a pre-reset ID token must not read the member's private record; HTTP ${oldPrivateRead.status}; body=${oldPrivateBody.slice(0, 300)}`
+  );
+  const freshSessionRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, freshMember02Token);
+  assert.equal(freshSessionRead.ok, true, 'a fresh post-reset sign-in should regain access to populated member records');
 
   assert.ok(nowDhaka.month >= 1 && nowDhaka.month <= 12);
   assert.equal((await db.ref(`${V2_PATH}/migration/status`).get()).val(), 'complete');
