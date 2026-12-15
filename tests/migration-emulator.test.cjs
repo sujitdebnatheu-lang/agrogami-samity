@@ -227,6 +227,10 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
     }
   );
   assert.equal(passwordUpdate.ok, true, await passwordUpdate.text());
+  // Firebase auth_time has one-second precision. Wait until the next second
+  // after the server cutoff before simulating the member's fresh sign-in.
+  const waitForFreshAuthTimeMs = Math.max(0, ((revokeTime + 1) * 1000) - Date.now() + 100);
+  await new Promise(resolve => setTimeout(resolve, waitForFreshAuthTimeMs));
   const freshMember02Token = await signIn(member02Email, newPassword);
   assert.ok(decodeIdToken(freshMember02Token).auth_time > revokeTime, 'fresh sign-in must be after the revocation cutoff');
 
