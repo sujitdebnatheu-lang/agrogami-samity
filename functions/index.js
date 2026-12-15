@@ -307,7 +307,8 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     };
   } finally {
     await releasePasswordResetLock();
-  }});
+  }
+});
 
 // The signed-in member may clear the forced-change flag only after Firebase confirms
 // their password was updated after this reset, and only for their own account.
