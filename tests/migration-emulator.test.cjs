@@ -46,6 +46,14 @@ async function signIn(email, password) {
   return body.idToken;
 }
 
+function decodeIdToken(token) {
+  return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+}
+
+async function readRtdbWithToken(path, idToken) {
+  return fetch(`http://127.0.0.1:9000/${path}.json?ns=${PROJECT_ID}&auth=${encodeURIComponent(idToken)}`);
+}
+
 async function callFunction(name, idToken, data = {}) {
   const response = await fetch(`${FUNCTION_BASE}/${name}`, {
     method: 'POST',
@@ -161,6 +169,11 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(uidMap.member01, MEMBER01_UID);
   assert.equal(new Set(Object.values(uidMap)).size, 27);
 
+  // Keep a previously issued ID token so the next reset can prove it is blocked.
+  const member02Email = 'member02@agrogami-shromik-samity.firebaseapp.com';
+  const initialMember02Password = provisionResult.results.find(item => item.loginId === 'member02').temporaryPassword;
+  const oldMember02Token = await signIn(member02Email, initialMember02Password);
+
   // A lost password response can be recovered safely by issuing a fresh password.
   const resetDenied = await callFunction('resetMemberPassword', memberToken, { loginId: 'member02' });
   assert.equal(resetDenied.response.ok, false, 'a normal member must not reset another account password');
@@ -190,14 +203,36 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
     }
   );
   assert.equal(oldPasswordAttempt.ok, false, 'the previous reset password must stop working');
-  const member02Token = await signIn('member02@agrogami-shromik-samity.firebaseapp.com', secondTemporaryPassword);
+  const member02Token = await signIn(member02Email, secondTemporaryPassword);
   assert.ok(member02Token.length > 0);
+  const revokeTime = (await db.ref(`${V2_PATH}/sessionMetadata/${(await auth.getUserByEmail(member02Email)).uid}/revokeTime`).get()).val();
+  assert.ok(Number.isSafeInteger(revokeTime) && revokeTime > 0, 'password reset must persist a server-side session cutoff');
+  assert.ok(decodeIdToken(oldMember02Token).auth_time <= revokeTime, 'the pre-reset ID token must be older than the cutoff');
+  const oldSessionRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, oldMember02Token);
+  assert.equal(oldSessionRead.ok, false, 'a previously issued ID token must lose RTDB access immediately after reset');
   const member02User = await auth.getUser((await auth.getUserByEmail('member02@agrogami-shromik-samity.firebaseapp.com')).uid);
   assert.equal(member02User.customClaims.mustChangePassword, true, 'a reset member must be flagged to change password');
   const forcedChange = await callFunction('completeMemberPasswordChange', member02Token);
   assert.equal(forcedChange.response.ok, true, JSON.stringify(forcedChange.body));
   const member02AfterChange = await auth.getUser(member02User.uid);
   assert.equal(member02AfterChange.customClaims?.mustChangePassword, undefined, 'member may clear only their own forced-change flag');
+
+  // The client must sign in again after the password update so auth_time is newer
+  // than the reset cutoff; the newly authenticated session can then read data.
+  const newPassword = 'Member02-New-Private!123';
+  const passwordUpdate = await fetch(
+    `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=${API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ idToken: member02Token, password: newPassword, returnSecureToken: true })
+    }
+  );
+  assert.equal(passwordUpdate.ok, true, await passwordUpdate.text());
+  const freshMember02Token = await signIn(member02Email, newPassword);
+  assert.ok(decodeIdToken(freshMember02Token).auth_time > revokeTime, 'fresh sign-in must be after the revocation cutoff');
+  const freshSessionRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, freshMember02Token);
+  assert.equal(freshSessionRead.ok, true, 'a fresh post-reset sign-in should regain member access');
 
   const storedMappings = JSON.stringify({
     uidMap: (await db.ref(`${V2_PATH}/memberUidMap`).get()).val(),
