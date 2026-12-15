@@ -202,7 +202,7 @@ exports.provisionMembers = onCall({ region: 'us-central1', enforceAppCheck: fals
 
 // Admin-only, repeatable password reset. Plaintext is returned only in this callable response
 // and is never written to Realtime Database or logs. Retrying issues a fresh password.
-exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: false }, async (request) => {
+exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: false, timeoutSeconds: 120 }, async (request) => {
   requireAdmin(request);
   const loginId = request.data && request.data.loginId;
   if (typeof loginId !== 'string' || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
@@ -231,49 +231,74 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
     throw new HttpsError('failed-precondition', 'সদস্যের লগইন ইমেইল মেলেনি; পাসওয়ার্ড পরিবর্তন করা হয়নি।');
   }
 
-  // Persist a fresh server-side session version before changing credentials.
-  // Previously issued ID tokens lack this version and fail RTDB rules immediately.
-  const sessionMetaRef = db.ref(`${V2_PATH}/sessionMetadata/${uid}`);
-  const sessionVersion = randomBytes(16).toString('hex');
-  const preliminaryRevokeTime = Math.floor(Date.now() / 1000);
-  await sessionMetaRef.child('sessionVersion').set(sessionVersion);
-  await sessionMetaRef.child('revokeTime').set(preliminaryRevokeTime);
-
-  const temporaryPassword = randomBytes(24).toString('base64url');
-  await auth.updateUser(uid, { password: temporaryPassword });
-  await auth.revokeRefreshTokens(uid);
-  const revokedUser = await auth.getUser(uid);
-  const tokensValidAfterMs = Date.parse(revokedUser.tokensValidAfterTime);
-  if (!Number.isFinite(tokensValidAfterMs)) {
-    throw new HttpsError('internal', 'পুরোনো লগইন সেশন বাতিলের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+  // Serialize resets for this member. The lease exceeds this callable's 120-second
+  // maximum runtime, so a concurrent invocation cannot interleave Auth mutations.
+  // If an invocation is terminated, the lease expires and an admin can retry.
+  const lockRef = db.ref(`${V2_PATH}/passwordResetLocks/${uid}`);
+  const lockOwner = randomBytes(16).toString('hex');
+  const lockLeaseMs = 5 * 60 * 1000;
+  const lockResult = await lockRef.transaction((current) => {
+    const now = Date.now();
+    if (current && Number(current.leaseUntil) > now) return;
+    return { owner: lockOwner, leaseUntil: now + lockLeaseMs };
+  }, undefined, false);
+  if (!lockResult.committed) {
+    throw new HttpsError('aborted', 'এই সদস্যের পাসওয়ার্ড পরিবর্তনের কাজ ইতিমধ্যে চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
   }
-  const revokeTime = Math.max(preliminaryRevokeTime, Math.floor(tokensValidAfterMs / 1000));
-  await sessionMetaRef.child('revokeTime').set(revokeTime);
 
-  const updatedUser = await auth.getUser(uid);
-  const passwordUpdatedAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
-  // Auth Emulator may not populate passwordUpdatedAt; production must.
-  if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
-    throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+  try {
+    // Persist a fresh server-side session version before changing credentials.
+    // Previously issued ID tokens lack this version and fail RTDB rules immediately.
+    const sessionMetaRef = db.ref(`${V2_PATH}/sessionMetadata/${uid}`);
+    const sessionVersion = randomBytes(16).toString('hex');
+    const preliminaryRevokeTime = Math.floor(Date.now() / 1000);
+    await sessionMetaRef.child('sessionVersion').set(sessionVersion);
+    await sessionMetaRef.child('revokeTime').set(preliminaryRevokeTime);
+
+    const temporaryPassword = randomBytes(24).toString('base64url');
+    await auth.updateUser(uid, { password: temporaryPassword });
+    await auth.revokeRefreshTokens(uid);
+    const revokedUser = await auth.getUser(uid);
+    const tokensValidAfterMs = Date.parse(revokedUser.tokensValidAfterTime);
+    if (!Number.isFinite(tokensValidAfterMs)) {
+      throw new HttpsError('internal', 'পুরোনো লগইন সেশন বাতিলের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+    }
+    const revokeTime = Math.max(preliminaryRevokeTime, Math.floor(tokensValidAfterMs / 1000));
+    await sessionMetaRef.child('revokeTime').set(revokeTime);
+
+    const updatedUser = await auth.getUser(uid);
+    const passwordUpdatedAt = Date.parse(updatedUser.metadata.passwordUpdatedAt);
+    // Auth Emulator may not populate passwordUpdatedAt; production must.
+    if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+      throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
+    }
+    // The reset cutoff must be at or after the temporary password was set.
+    // A member cannot clear the forced-change flag using the temporary password's timestamp.
+    const passwordResetAt = Number.isFinite(passwordUpdatedAt)
+      ? Math.max(passwordUpdatedAt, Date.now())
+      : Date.now();
+    await auth.setCustomUserClaims(uid, {
+      ...(updatedUser.customClaims || {}),
+      mustChangePassword: true,
+      sessionVersion,
+      passwordResetAt
+    });
+    return {
+      success: true,
+      loginId,
+      temporaryPassword,
+      passwordChangeRequired: true,
+      note: 'নির্বাচিত সদস্যের জন্য আলাদা অস্থায়ী পাসওয়ার্ড তৈরি হয়েছে। প্রথম লগইনেই ব্যক্তিগত পাসওয়ার্ড না বদলানো পর্যন্ত ড্যাশবোর্ডে প্রবেশ করা যাবে না।'
+    };
+  } finally {
+    // Release only our own lock; never clear a lock acquired by a later invocation.
+    // A failed release is safe: the short lease expires automatically.
+    try {
+      await lockRef.transaction((current) => current && current.owner === lockOwner ? null : undefined, undefined, false);
+    } catch (_) {
+      // Do not hide the reset result; the lease remains as a fail-closed backstop.
+    }
   }
-  // The reset cutoff must be at or after the temporary password was set.
-  // A member cannot clear the forced-change flag using the temporary password's timestamp.
-  const passwordResetAt = Number.isFinite(passwordUpdatedAt)
-    ? Math.max(passwordUpdatedAt, Date.now())
-    : Date.now();
-  await auth.setCustomUserClaims(uid, {
-    ...(updatedUser.customClaims || {}),
-    mustChangePassword: true,
-    sessionVersion,
-    passwordResetAt
-  });
-  return {
-    success: true,
-    loginId,
-    temporaryPassword,
-    passwordChangeRequired: true,
-    note: 'নির্বাচিত সদস্যের জন্য আলাদা অস্থায়ী পাসওয়ার্ড তৈরি হয়েছে। প্রথম লগইনেই ব্যক্তিগত পাসওয়ার্ড না বদলানো পর্যন্ত ড্যাশবোর্ডে প্রবেশ করা যাবে না।'
-  };
 });
 
 // The signed-in member may clear the forced-change flag only after Firebase confirms
