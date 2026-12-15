@@ -5,7 +5,7 @@ const rules = JSON.parse(read('database.rules.json'));
 const functions = read('functions/index.js');
 const stageFunction = functions.split('exports.stageLegacyBackup')[1]?.split('// Creates missing accounts only')[0] || '';
 const resetFunction = functions.split('exports.resetMemberPassword')[1]?.split('// One-time, admin-only migration')[0] || '';
-const resetWriteCalls = [...resetFunction.matchAll(/([A-Za-z_$][\\w$]*)\\.set\\(([^)]*)\\)/g)];
+const resetWriteCalls = [...resetFunction.matchAll(/([A-Za-z_$][\w$]*)\.set\(([^)]*)\)/g)];
 const resetWritesOnlySessionCutoff = resetWriteCalls.length === 2 && resetWriteCalls.every(match => match[1] === 'sessionMetaRef' && ['preliminaryRevokeTime', 'revokeTime'].includes(match[2].trim()));
 const accounting = read('functions/accounting.js');
 const officeLedger = read('functions/office-ledger.js');
