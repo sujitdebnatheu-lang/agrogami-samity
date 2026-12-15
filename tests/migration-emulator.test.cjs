@@ -12,8 +12,8 @@ const { getDatabase } = require('firebase-admin/database');
 const { buildCompletedMonths, dhakaYearMonth, expectedPerMember } = require('../functions/accounting');
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT;
-// The RTDB Emulator's default instance is named <project-id>-default-rtdb.
-const DATABASE_INSTANCE = `${PROJECT_ID}-default-rtdb`;
+// Match the namespace used by functions/index.js in the emulator.
+const DATABASE_INSTANCE = PROJECT_ID;
 const ADMIN_UID = 'YdEMR2gv1GMOrSHwQBb4AiupwXp1';
 const MEMBER01_UID = 'l6FoNN6fSuc2cPhXwi6rO9dSNSk2';
 const ROOT = 'agrogami_shromik_samity';
