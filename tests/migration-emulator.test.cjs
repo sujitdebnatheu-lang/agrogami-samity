@@ -247,13 +247,14 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   assert.equal(decodeIdToken(member02Token).sessionVersion, sessionVersion, 'a new sign-in must receive the current session version');
   const member02User = await auth.getUser((await auth.getUserByEmail('member02@agrogami-shromik-samity.firebaseapp.com')).uid);
   assert.equal(member02User.customClaims.mustChangePassword, true, 'a reset member must be flagged to change password');
-  const forcedChange = await callFunction('completeMemberPasswordChange', member02Token);
-  assert.equal(forcedChange.response.ok, true, JSON.stringify(forcedChange.body));
-  const member02AfterChange = await auth.getUser(member02User.uid);
-  assert.equal(member02AfterChange.customClaims?.mustChangePassword, undefined, 'member may clear only their own forced-change flag');
 
-  // The client signs in again after password update; the new token carries
-  // the current session version and no longer has the forced-change claim.
+  const forcedSharedRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, member02Token);
+  assert.equal(forcedSharedRead.ok, false, 'a reset member must not read shared data before changing their password');
+  const forcedPrivateRead = await readRtdbWithToken(`${V2_PATH}/privateData/${member02UidForVersion}`, member02Token);
+  assert.equal(forcedPrivateRead.ok, false, 'a reset member must not read private data before changing their password');
+
+  // Match the real client flow: update the password first, then ask the
+  // callable to clear the forced-change claim using the signed-in ID token.
   const newPassword = 'Member02-New-Private!123';
   const passwordUpdate = await fetch(
     `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=${API_KEY}`,
@@ -264,6 +265,13 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
     }
   );
   assert.equal(passwordUpdate.ok, true, await passwordUpdate.text());
+  const forcedChange = await callFunction('completeMemberPasswordChange', member02Token);
+  assert.equal(forcedChange.response.ok, true, JSON.stringify(forcedChange.body));
+  const member02AfterChange = await auth.getUser(member02User.uid);
+  assert.equal(member02AfterChange.customClaims?.mustChangePassword, undefined, 'member may clear only their own forced-change flag');
+
+  // The client signs in again after password update; the new token carries
+  // the current session version and no longer has the forced-change claim.
   const freshMember02Token = await signIn(member02Email, newPassword);
   assert.equal(decodeIdToken(freshMember02Token).sessionVersion, sessionVersion, 'fresh sign-in must carry the current server session version');
 
