@@ -58,3 +58,26 @@ test('rejects missing bearer token, mismatched UID, missing timestamp, and Auth 
     /HTTP 401/
   );
 });
+
+test('uses only an Admin-injected timestamp marker in Auth Emulator mode', async (t) => {
+  const originalHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
+  t.after(() => {
+    if (originalHost === undefined) delete process.env.FIREBASE_AUTH_EMULATOR_HOST;
+    else process.env.FIREBASE_AUTH_EMULATOR_HOST = originalHost;
+  });
+
+  const timestamp = await getPasswordUpdatedAtFromAuthRest(
+    'Bearer emulator-id-token',
+    'member-uid',
+    { uid: 'member-uid', customClaims: { emulatorTestPasswordUpdatedAt: 1_800_000_000_123 } }
+  );
+  assert.equal(timestamp, 1_800_000_000_123);
+  await assert.rejects(
+    getPasswordUpdatedAtFromAuthRest('Bearer emulator-id-token', 'member-uid', {
+      uid: 'another-uid',
+      customClaims: { emulatorTestPasswordUpdatedAt: 1_800_000_000_123 }
+    }),
+    /Missing verified Auth Emulator test user/
+  );
+});
