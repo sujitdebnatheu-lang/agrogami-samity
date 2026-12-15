@@ -3,6 +3,7 @@ const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
 const { randomBytes } = require('node:crypto');
+const { isPasswordUpdatedAfterReset } = require('./password-reset-guard');
 
 const databaseURL = process.env.FIREBASE_DATABASE_EMULATOR_HOST
   ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}-default-rtdb`
@@ -255,9 +256,11 @@ exports.resetMemberPassword = onCall({ region: 'us-central1', enforceAppCheck: f
   if (!Number.isFinite(passwordUpdatedAt) && !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তনের সময় যাচাই করা যায়নি; নিরাপত্তার জন্য কাজ থামানো হয়েছে।');
   }
+  // The reset cutoff must be at or after the temporary password was set.
+  // A member cannot clear the forced-change flag using the temporary password's timestamp.
   const passwordResetAt = Number.isFinite(passwordUpdatedAt)
-    ? Math.max(0, passwordUpdatedAt - 1000)
-    : Math.max(0, Date.now() - 1000);
+    ? Math.max(passwordUpdatedAt, Date.now())
+    : Date.now();
   await auth.setCustomUserClaims(uid, {
     ...(updatedUser.customClaims || {}),
     mustChangePassword: true,
@@ -288,7 +291,7 @@ exports.completeMemberPasswordChange = onCall({ region: 'us-central1', enforceAp
     Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST) && !Number.isFinite(passwordUpdatedAt);
   if (claims.mustChangePassword !== true || !Number.isFinite(resetAt) ||
       (!emulatorWithoutPasswordTimestamp &&
-       (!Number.isFinite(passwordUpdatedAt) || passwordUpdatedAt <= resetAt))) {
+       !isPasswordUpdatedAfterReset(passwordUpdatedAt, resetAt))) {
     throw new HttpsError('failed-precondition', 'নতুন ব্যক্তিগত পাসওয়ার্ড আগে সংরক্ষণ করতে হবে।');
   }
   delete claims.mustChangePassword;
