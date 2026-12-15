@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { restorePasswordResetSessionMetadata } = require('../functions/password-reset-session');
+const { isDefinitePasswordUpdateRejection, restorePasswordResetSessionMetadata } = require('../functions/password-reset-session');
 
 function makeRef(initialValue) {
   let value = initialValue == null ? null : structuredClone(initialValue);
@@ -35,4 +35,12 @@ test('refuses to roll back a newer reset session version', async () => {
     /refusing to overwrite/
   );
   assert.deepEqual(ref.value(), { sessionVersion: 'newer-version', revokeTime: 300 });
+});
+
+test('only explicit Firebase validation rejections permit session rollback', () => {
+  assert.equal(isDefinitePasswordUpdateRejection({ code: 'auth/invalid-password' }), true);
+  assert.equal(isDefinitePasswordUpdateRejection({ code: 'auth/invalid-argument' }), true);
+  assert.equal(isDefinitePasswordUpdateRejection({ code: 'auth/internal-error' }), false);
+  assert.equal(isDefinitePasswordUpdateRejection({ code: 'auth/network-request-failed' }), false);
+  assert.equal(isDefinitePasswordUpdateRejection(new Error('connection timed out')), false);
 });
