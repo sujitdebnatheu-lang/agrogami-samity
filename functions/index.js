@@ -41,11 +41,10 @@ async function acquirePasswordResetLock(db, uid) {
   }
   return async () => {
     try {
-      await lockRef.transaction(
-        current => current && current.owner === lockOwner ? null : undefined,
-        undefined,
-        false
-      );
+      // This callable cannot run longer than 120 seconds and the lease lasts
+      // 5 minutes, so no replacement owner can acquire the lock before release.
+      const current = (await lockRef.get()).val();
+      if (current && current.owner === lockOwner) await lockRef.remove();
     } catch (_) {
       // A failed release is fail-closed; the lease expires automatically.
     }
