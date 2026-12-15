@@ -5,7 +5,7 @@ const { getDatabase } = require('firebase-admin/database');
 const { randomBytes } = require('node:crypto');
 
 const databaseURL = process.env.FIREBASE_DATABASE_EMULATOR_HOST
-  ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}`
+  ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${process.env.GCLOUD_PROJECT}-default-rtdb`
   : 'https://agrogami-shromik-samity-default-rtdb.firebaseio.com';
 initializeApp({ databaseURL });
 
