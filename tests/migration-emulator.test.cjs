@@ -380,6 +380,22 @@ test('full Auth + RTDB migration flow works safely in local emulators', { timeou
   const freshPrivateRead = await readRtdbWithToken(`${V2_PATH}/privateData/${member02Uid}`, freshMember02Token);
   assert.equal(freshPrivateRead.ok, true, 'a fresh post-reset sign-in should regain access to the member\'s own private record');
 
+  // Existing accounts that were not password-reset keep legacy-compatible access.
+  // Their UID is mapped during provisioning, but no sessionVersion metadata is created.
+  assert.equal((await db.ref(`${V2_PATH}/sessionMetadata/${MEMBER01_UID}/sessionVersion`).get()).exists(), false,
+    'an untouched existing member must remain without reset session metadata');
+  assert.equal(decodeIdToken(memberToken).sessionVersion, undefined,
+    'the pre-existing member token must not require a sessionVersion claim');
+  const existingMemberSharedRead = await readRtdbWithToken(`${V2_PATH}/shared/members`, memberToken);
+  assert.equal(existingMemberSharedRead.ok, true,
+    'an existing member with no session metadata must retain shared-data access after migration');
+  const existingMemberPrivateRead = await readRtdbWithToken(`${V2_PATH}/privateData/${MEMBER01_UID}`, memberToken);
+  assert.equal(existingMemberPrivateRead.ok, true,
+    'an existing member with no session metadata must retain own private-data access after migration');
+  const existingMemberMapRead = await readRtdbWithToken(`${V2_PATH}/userMap/${MEMBER01_UID}`, memberToken);
+  assert.equal(existingMemberMapRead.ok, true,
+    'an existing member with no session metadata must read only their own user mapping');
+
   assert.ok(nowDhaka.month >= 1 && nowDhaka.month <= 12);
   assert.equal((await db.ref(`${V2_PATH}/migration/status`).get()).val(), 'complete');
 
