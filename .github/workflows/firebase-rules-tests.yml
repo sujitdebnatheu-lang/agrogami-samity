@@ -26,8 +26,11 @@ jobs:
         run: |
           node --check functions/index.js
           node --check functions/password-reset-guard.js
+          node --check functions/auth-password-updated-at.js
       - name: Test forced password reset timestamp guard
         run: node --test tests/password-reset-guard.test.cjs
+      - name: Test Firebase Auth password timestamp lookup
+        run: node --test tests/auth-password-updated-at.test.cjs
       - name: Test Bangladesh-time accounting periods
         run: node --test tests/accounting.test.cjs
       - name: Test separate office expense and arrears ledger
