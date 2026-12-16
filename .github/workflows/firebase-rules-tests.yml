@@ -28,6 +28,10 @@ jobs:
           node --check functions/password-reset-guard.js
           node --check functions/auth-password-updated-at.js
           node --check functions/password-reset-session.js
+          node --check functions-staging/index.js
+          node --check functions-staging/guards.js
+      - name: Test isolated staging password reset guards
+        run: node --test functions-staging/guards.test.cjs
       - name: Test forced password reset timestamp guard
         run: node --test tests/password-reset-guard.test.cjs
       - name: Test Firebase Auth password timestamp lookup
@@ -79,6 +83,8 @@ jobs:
         run: npm install --no-save --no-audit --no-fund firebase-tools @firebase/rules-unit-testing firebase
       - name: Install Cloud Functions dependencies
         run: npm install --prefix functions --no-audit --no-fund
+      - name: Install isolated staging Function dependencies
+        run: npm install --prefix functions-staging --no-audit --no-fund
       - name: Validate isolated staging rules configuration
         run: node preflight-staging-rules.js
       - name: Run staging database rules tests in emulator
