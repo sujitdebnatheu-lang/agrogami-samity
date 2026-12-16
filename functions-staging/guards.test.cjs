@@ -19,10 +19,14 @@ test('project guard accepts only the staging Firebase project', () => {
   assert.equal(isAllowedProject(undefined), false);
 });
 
-test('admin guard accepts only the known staging admin UID', () => {
-  assert.equal(isAuthorizedAdmin({ auth: { uid: STAGING_ADMIN_UID } }), true);
-  assert.equal(isAuthorizedAdmin({ auth: { uid: 'production-admin-uid' } }), false);
-  assert.equal(isAuthorizedAdmin({}), false);
+test('admin guard requires the exact staging UID and fresh authentication', () => {
+  const now = 1_800_000_000;
+  assert.equal(isAuthorizedAdmin({ auth: { uid: STAGING_ADMIN_UID, token: { auth_time: now - 60 } } }, now), true);
+  assert.equal(isAuthorizedAdmin({ auth: { uid: 'production-admin-uid', token: { auth_time: now - 60 } } }, now), false);
+  assert.equal(isAuthorizedAdmin({ auth: { uid: STAGING_ADMIN_UID, token: { auth_time: now - 901 } } }, now), false);
+  assert.equal(isAuthorizedAdmin({ auth: { uid: STAGING_ADMIN_UID, token: { auth_time: now + 61 } } }, now), false);
+  assert.equal(isAuthorizedAdmin({ auth: { uid: STAGING_ADMIN_UID } }, now), false);
+  assert.equal(isAuthorizedAdmin({}, now), false);
 });
 
 test('login ID guard accepts only member01 through member27', () => {
