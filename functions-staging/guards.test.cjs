@@ -1,0 +1,45 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  STAGING_PROJECT_ID,
+  STAGING_ADMIN_UID,
+  STAGING_MEMBER01_UID,
+  isAllowedProject,
+  isAuthorizedAdmin,
+  isValidLoginId,
+  isExpectedMemberIdentity,
+  isDefinitePasswordUpdateRejection
+} = require('./guards');
+
+test('project guard accepts only the staging Firebase project', () => {
+  assert.equal(isAllowedProject(STAGING_PROJECT_ID), true);
+  assert.equal(isAllowedProject('agrogami-shromik-samity'), false);
+  assert.equal(isAllowedProject(undefined), false);
+});
+
+test('admin guard accepts only the known staging admin UID', () => {
+  assert.equal(isAuthorizedAdmin({ auth: { uid: STAGING_ADMIN_UID } }), true);
+  assert.equal(isAuthorizedAdmin({ auth: { uid: 'production-admin-uid' } }), false);
+  assert.equal(isAuthorizedAdmin({}), false);
+});
+
+test('login ID guard accepts only member01 through member27', () => {
+  for (const id of ['member01', 'member09', 'member10', 'member27']) assert.equal(isValidLoginId(id), true);
+  for (const id of ['member00', 'member28', 'member1', 'admin', '../member01', null]) assert.equal(isValidLoginId(id), false);
+});
+
+test('member identity guard pins member01 and requires staging email domain', () => {
+  assert.equal(isExpectedMemberIdentity('member01', STAGING_MEMBER01_UID, 'member01@agrogami-test.firebaseapp.com'), true);
+  assert.equal(isExpectedMemberIdentity('member01', 'other-uid', 'member01@agrogami-test.firebaseapp.com'), false);
+  assert.equal(isExpectedMemberIdentity('member02', 'member02-uid', 'member02@agrogami-test.firebaseapp.com'), true);
+  assert.equal(isExpectedMemberIdentity('member02', 'member02-uid', 'member02@agrogami-shromik-samity.firebaseapp.com'), false);
+});
+
+test('only explicit password validation errors are treated as definite rejections', () => {
+  assert.equal(isDefinitePasswordUpdateRejection({ code: 'auth/invalid-password' }), true);
+  assert.equal(isDefinitePasswordUpdateRejection({ code: 'auth/invalid-argument' }), true);
+  assert.equal(isDefinitePasswordUpdateRejection({ code: 'auth/internal-error' }), false);
+  assert.equal(isDefinitePasswordUpdateRejection(new Error('timeout')), false);
+});
