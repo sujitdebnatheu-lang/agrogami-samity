@@ -25,6 +25,11 @@ function isExpectedMemberIdentity(loginId, uid, email) {
   return email === `${loginId}@agrogami-test.firebaseapp.com`;
 }
 
+function isMatchingMemberMap(userMap, loginId) {
+  if (!isValidLoginId(loginId) || !userMap || typeof userMap !== 'object' || Array.isArray(userMap)) return false;
+  return Number(userMap.memberId) === Number(loginId.slice(6)) && userMap.loginId === loginId;
+}
+
 function isDefinitePasswordUpdateRejection(error) {
   return ['auth/invalid-password', 'auth/invalid-argument'].includes(error && error.code);
 }
@@ -37,5 +42,6 @@ module.exports = {
   isAuthorizedAdmin,
   isValidLoginId,
   isExpectedMemberIdentity,
+  isMatchingMemberMap,
   isDefinitePasswordUpdateRejection
 };
