@@ -41,8 +41,11 @@ async function acquireLock(db, uid) {
   }
   return async () => {
     try {
-      const current = (await ref.get()).val();
-      if (current && current.owner === owner) await ref.remove();
+      // Release atomically: a read followed by remove could delete a newer owner's lock.
+      await ref.transaction((current) => {
+        if (!current || current.owner !== owner) return;
+        return null;
+      }, undefined, false);
     } catch (_) {
       // The lease expires automatically; never remove another operation's lock.
     }
