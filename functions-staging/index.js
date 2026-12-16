@@ -54,6 +54,7 @@ async function acquireLock(db, uid) {
 
 exports.resetStagingMemberPassword = onCall({
   region: 'us-central1',
+  serviceAccount: 'agrogami-test-worker@agrogami-test.iam.gserviceaccount.com',
   enforceAppCheck: false,
   timeoutSeconds: FUNCTION_TIMEOUT_SECONDS
 }, async (request) => {
