@@ -11,9 +11,10 @@
 - পাসওয়ার্ড Realtime Database-এ বা log-এ লেখা হয় না; অস্থায়ী পাসওয়ার্ড শুধু অনুমোদিত callable response-এ ফেরত যায়।
 - reset lock, sessionVersion rotation, refresh-token revocation এবং `mustChangePassword` claim ব্যবহার করে।
 - Function source নিজেই `GCLOUD_PROJECT` `agrogami-test` না হলে initialize হতে অস্বীকার করে।
+- Runtime service account হিসেবে নির্দিষ্ট `agrogami-test-worker@agrogami-test.iam.gserviceaccount.com` ব্যবহার করে; Compute default service account অনুপস্থিত বলে default identity-র ওপর নির্ভর করে না।
 
 ## Deploy অবস্থা
 
 এই ফাইলগুলো কেবল Draft PR-এর source। কোনো Function deploy করা হয়নি, Firebase rules publish করা হয়নি এবং কোনো সদস্যের পাসওয়ার্ড পরিবর্তন করা হয়নি।
 
-Deploy করার আগে Firebase Functions runtime service identity-র Authentication Admin ও Realtime Database access যাচাই করতে হবে। প্রয়োজন হলে সর্বনিম্ন অনুমতি নির্ধারণ করে আলাদা অনুমোদন নিতে হবে। Worker-কে এই callable endpoint-এ সংযুক্ত করার পরিবর্তনও আলাদা করে পরীক্ষা করতে হবে।
+বর্তমান `agrogami-test-worker` service account-এর `Firebase Authentication Admin` role আছে, কিন্তু `Firebase Realtime Database Admin` role নেই। Function deploy করার আগে শুধু এই Staging service account-এ Realtime Database access role যোগ করার অনুমোদন প্রয়োজন; এখনো কোনো IAM role যোগ করা হয়নি। Worker-কে এই callable endpoint-এ সংযুক্ত করার পরিবর্তন আলাদা Draft PR-এ আছে এবং সেটিও deploy করা হয়নি।
