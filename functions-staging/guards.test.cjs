@@ -10,6 +10,7 @@ const {
   isAuthorizedAdmin,
   isValidLoginId,
   isExpectedMemberIdentity,
+  isMatchingMemberMap,
   isDefinitePasswordUpdateRejection
 } = require('./guards');
 
@@ -39,6 +40,16 @@ test('member identity guard pins member01 and requires staging email domain', ()
   assert.equal(isExpectedMemberIdentity('member01', 'other-uid', 'member01@agrogami-test.firebaseapp.com'), false);
   assert.equal(isExpectedMemberIdentity('member02', 'member02-uid', 'member02@agrogami-test.firebaseapp.com'), true);
   assert.equal(isExpectedMemberIdentity('member02', 'member02-uid', 'member02@agrogami-shromik-samity.firebaseapp.com'), false);
+});
+
+
+test('member map must match both login ID and member number', () => {
+  assert.equal(isMatchingMemberMap({ loginId: 'member01', memberId: 1 }, 'member01'), true);
+  assert.equal(isMatchingMemberMap({ loginId: 'member01', memberId: 2 }, 'member01'), false);
+  assert.equal(isMatchingMemberMap({ loginId: 'member02', memberId: 2 }, 'member01'), false);
+  assert.equal(isMatchingMemberMap({ loginId: 'member02', memberId: 2 }, 'member02'), true);
+  assert.equal(isMatchingMemberMap(null, 'member02'), false);
+  assert.equal(isMatchingMemberMap({ loginId: 'member28', memberId: 28 }, 'member28'), false);
 });
 
 test('only explicit password validation errors are treated as definite rejections', () => {
