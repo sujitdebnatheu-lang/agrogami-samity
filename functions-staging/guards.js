@@ -8,8 +8,11 @@ function isAllowedProject(projectId) {
   return projectId === STAGING_PROJECT_ID;
 }
 
-function isAuthorizedAdmin(request) {
-  return Boolean(request && request.auth && request.auth.uid === STAGING_ADMIN_UID);
+function isAuthorizedAdmin(request, nowSeconds = Date.now() / 1000, maxAgeSeconds = 15 * 60) {
+  if (!request || !request.auth || request.auth.uid !== STAGING_ADMIN_UID) return false;
+  const authTime = request.auth.token && request.auth.token.auth_time;
+  return Number.isFinite(authTime) && Number.isFinite(nowSeconds) &&
+    authTime <= nowSeconds + 60 && authTime >= nowSeconds - maxAgeSeconds;
 }
 
 function isValidLoginId(loginId) {
