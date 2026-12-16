@@ -11,6 +11,7 @@ const {
   isAuthorizedAdmin,
   isValidLoginId,
   isExpectedMemberIdentity,
+  isMatchingMemberMap,
   isDefinitePasswordUpdateRejection
 } = require('./guards');
 
@@ -76,6 +77,10 @@ exports.resetStagingMemberPassword = onCall({
   const uid = uidSnapshot.val();
   if (typeof uid !== 'string' || !uid.trim()) {
     throw new HttpsError('failed-precondition', 'Staging সদস্য UID ম্যাপ পাওয়া যায়নি।');
+  }
+  const userMapSnapshot = await db.ref(`${ROOT}/userMap/${uid}`).get();
+  if (!isMatchingMemberMap(userMapSnapshot.val(), loginId)) {
+    throw new HttpsError('failed-precondition', 'Staging সদস্যের UID ও login ID mapping মেলেনি।');
   }
 
   let user;
