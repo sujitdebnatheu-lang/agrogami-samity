@@ -83,6 +83,10 @@ jobs:
         run: npm install --no-save --no-audit --no-fund firebase-tools @firebase/rules-unit-testing firebase
       - name: Install Cloud Functions dependencies
         run: npm install --prefix functions --no-audit --no-fund
+      - name: Check Staging password reset Function JavaScript syntax
+        run: node --check functions-staging/index.js && node --check functions-staging/guards.js
+      - name: Test Staging password reset Function guards
+        run: node --test functions-staging/guards.test.cjs
       - name: Install isolated staging Function dependencies
         run: npm install --prefix functions-staging --no-audit --no-fund
       - name: Validate isolated staging rules configuration
