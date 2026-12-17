@@ -7,15 +7,17 @@
 const { isValidIdentity, canAdvanceState, validateEncryptedOperation, mayAcknowledge } = require('./recovery-contract');
 
 const RECOVERY_TTL_MS = 24 * 60 * 60 * 1000;
-const IMMUTABLE_FIELDS = ['projectId', 'uid', 'loginId', 'operationId', 'ciphertext', 'keyVersion', 'createdAt', 'expiresAt'];
+const IMMUTABLE_FIELDS = ['projectId', 'uid', 'loginId', 'operationId', 'ciphertext', 'keyVersion', 'createdAt', 'expiresAt', 'sessionVersion'];
 
-function preservesOperation(record, updated) {
-  return IMMUTABLE_FIELDS.every(key => updated[key] === record[key]);
+function preservesOperation(record, updated, next, extra) {
+  return IMMUTABLE_FIELDS.every(key => key === 'sessionVersion' && record[key] === undefined && next === 'session_rotated'
+    ? typeof extra?.sessionVersion === 'string' && updated[key] === extra.sessionVersion && /^[a-f0-9]{32}$/.test(updated[key])
+    : updated[key] === record[key]);
 }
 
 function assertAdapters(adapters) {
   const required = [
-    'load', 'encrypt', 'decrypt', 'createIfAbsent', 'markNeedsReview',
+    'load', 'encrypt', 'decrypt', 'createIfAbsent', 'markNeedsReview', 'rotateSessionVersion',
     'updatePassword', 'revokeRefreshTokens', 'getTokensValidAfterTime',
     'storeRevokeTime', 'setForcedPasswordChangeClaims', 'advance',
     'deleteEncryptedCredential'
@@ -31,7 +33,7 @@ async function advanceChecked(adapters, expected, record, next, extra) {
   }
   const updated = await adapters.advance(expected, record, next, extra);
   if (!validateEncryptedOperation(updated, expected) || updated.state !== next ||
-      !preservesOperation(record, updated)) {
+      !preservesOperation(record, updated, next, extra)) {
     throw new Error('Recovery state update was not durably verified.');
   }
   return updated;
@@ -105,7 +107,7 @@ async function runPasswordResetRecovery({
     record = await advanceChecked(adapters, expected, record, 'sessions_revoked');
   }
   if (record.state === 'sessions_revoked') {
-    await adapters.setForcedPasswordChangeClaims(expected.uid, expected.operationId);
+    await adapters.setForcedPasswordChangeClaims(expected.uid, expected.operationId, record.sessionVersion);
     record = await advanceChecked(adapters, expected, record, 'completed', { completedAt: now });
   }
 
