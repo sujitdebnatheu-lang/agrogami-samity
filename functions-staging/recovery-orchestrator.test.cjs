@@ -40,7 +40,8 @@ function fixture({ failOnceAt } = {}) {
     },
     async advance(_expected, previous, state, extra = {}) {
       const allowed = {
-        prepared: 'password_updated',
+        prepared: 'session_rotated',
+        session_rotated: 'password_updated',
         password_updated: 'sessions_revoked',
         sessions_revoked: 'completed'
       };
@@ -50,6 +51,7 @@ function fixture({ failOnceAt } = {}) {
       return { ...record };
     },
     async markNeedsReview() { record = { ...record, state: 'needs_review' }; },
+    async rotateSessionVersion(_uid, opId) { step('rotateSessionVersion'); assert.equal(opId, operationId); return 'b'.repeat(32); },
     async updatePassword() { step('updatePassword'); },
     async revokeRefreshTokens() { step('revokeRefreshTokens'); },
     async getTokensValidAfterTime() { step('getTokensValidAfterTime'); return 5000; },
@@ -65,18 +67,21 @@ test('persists encrypted password before any Firebase password mutation', async 
   await runPasswordResetRecovery({
     identity, operationId, now: 1000, generatePassword: () => password, adapters: f.adapters
   });
-  assert.ok(f.calls.indexOf('encrypt') < f.calls.indexOf('updatePassword'));
+  assert.ok(f.calls.indexOf('encrypt') < f.calls.indexOf('rotateSessionVersion'));
+  assert.ok(f.calls.indexOf('rotateSessionVersion') < f.calls.indexOf('updatePassword'));
   assert.equal(f.record.state, 'completed');
 });
 
 test('retry after password update succeeded but state write failed reuses same credential', async () => {
-  const f = fixture({ failOnceAt: 'advance:password_updated' });
+  const f = fixture({ failOnceAt: 'advance:session_rotated' });
   const args = { identity, operationId, now: 1000, generatePassword: () => password, adapters: f.adapters };
   await assert.rejects(runPasswordResetRecovery(args), /injected failure/);
   const result = await runPasswordResetRecovery(args);
   assert.equal(result.temporaryPassword, password);
   assert.equal(f.calls.filter(x => x === 'encrypt').length, 1);
-  assert.equal(f.calls.filter(x => x === 'updatePassword').length, 2);
+  assert.equal(f.calls.filter(x => x === 'rotateSessionVersion').length, 2);
+  assert.equal(f.calls.filter(x => x === 'rotateSessionVersion').length, 1);
+  assert.equal(f.calls.filter(x => x === 'updatePassword').length, 1);
   assert.equal(f.record.state, 'completed');
 });
 
