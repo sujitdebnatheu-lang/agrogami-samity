@@ -27,9 +27,10 @@ const validRecord = {
   completedAt: 2000
 };
 
-test('operation IDs accept only 32-byte base64url-shaped identifiers', () => {
+test('operation IDs must be canonical 32-byte base64url identifiers', () => {
   assert.equal(isValidOperationId('A'.repeat(43)), true);
-  for (const bad of ['', 'A'.repeat(42), 'A'.repeat(44), 'A'.repeat(42) + '=', '../' + 'A'.repeat(40), null]) {
+  for (const bad of ['', 'A'.repeat(42), 'A'.repeat(44), 'A'.repeat(42) + '=', '../' + 'A'.repeat(40), null,
+    'B'.repeat(43), 'A'.repeat(42) + 'B']) {
     assert.equal(isValidOperationId(bad), false);
   }
 });
@@ -45,6 +46,7 @@ test('AAD is stable, ordered, versioned, and bound to the staging identity', () 
   assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, projectId: 'production' }), TypeError);
   assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, loginId: 'member28' }), TypeError);
   assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, operationId: 'short' }), TypeError);
+  assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, uid: ' ' }), TypeError);
 });
 
 test('state machine allows only monotonic forward transitions', () => {
@@ -58,20 +60,25 @@ test('state machine allows only monotonic forward transitions', () => {
   assert.equal(canAdvanceState('prepared', 'needs_review'), true);
 });
 
-test('encrypted record must match project, member, operation and KMS key scope', () => {
+test('encrypted record must match project, member, operation and complete KMS key resource', () => {
   assert.equal(validateEncryptedOperation(validRecord, identity), true);
   assert.equal(validateEncryptedOperation({ ...validRecord, uid: 'other' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, projectId: 'production' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, keyVersion: 'projects/production/locations/global/keyRings/x/cryptoKeys/y/cryptoKeyVersions/1' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, keyVersion: 'projects/agrogami-test/locations/global/cryptoKeys/password-reset' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, keyVersion: 'projects/agrogami-test/locations/global/keyRings/staging/cryptoKeys/password-reset/cryptoKeyVersions/0' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, ciphertext: '' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, temporaryPassword: 'do-not-store' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, password: 'do-not-store' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, expiresAt: 999 }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, completedAt: 9500 }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, state: 'sessions_revoked' }, identity), false);
+  assert.equal(validateEncryptedOperation(validRecord, { ...identity, uid: 'other' }), false);
 });
 
 test('only a completed, matching encrypted operation may be acknowledged', () => {
   assert.equal(mayAcknowledge(validRecord, identity), true);
-  assert.equal(mayAcknowledge({ ...validRecord, state: 'sessions_revoked' }, identity), false);
+  assert.equal(mayAcknowledge({ ...validRecord, state: 'sessions_revoked', completedAt: undefined }, identity), false);
   assert.equal(mayAcknowledge({ ...validRecord, completedAt: undefined }, identity), false);
   assert.equal(mayAcknowledge({ ...validRecord, operationId: 'B'.repeat(43) }, identity), false);
 });
