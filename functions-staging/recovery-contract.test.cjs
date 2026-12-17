@@ -86,3 +86,14 @@ test('only a completed, matching encrypted operation may be acknowledged', () =>
   assert.equal(mayAcknowledge({ ...validRecord, completedAt: undefined }, identity), false);
   assert.equal(mayAcknowledge({ ...validRecord, operationId: 'B'.repeat(43) }, identity), false);
 });
+
+test('acknowledged completed operations retain a valid tombstone without ciphertext', () => {
+  const tombstone = { ...validRecord, acknowledgedAt: 3000 };
+  delete tombstone.ciphertext;
+  delete tombstone.keyVersion;
+  assert.equal(validateEncryptedOperation(tombstone, identity), true);
+  assert.equal(mayAcknowledge(tombstone, identity), true);
+  assert.equal(validateEncryptedOperation({ ...tombstone, ciphertext: 'unexpected' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...tombstone, state: 'prepared' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...tombstone, acknowledgedAt: 1500 }, identity), false);
+});
