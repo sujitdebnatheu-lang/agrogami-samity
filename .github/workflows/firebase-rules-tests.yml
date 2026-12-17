@@ -87,6 +87,10 @@ jobs:
         run: node --check functions-staging/index.js && node --check functions-staging/guards.js
       - name: Test Staging password reset Function guards
         run: node --test functions-staging/guards.test.cjs
+      - name: Check staging password reset recovery contract syntax
+        run: node --check functions-staging/recovery-contract.js
+      - name: Test staging password reset recovery contract
+        run: node --test functions-staging/recovery-contract.test.cjs
       - name: Install isolated staging Function dependencies
         run: npm install --prefix functions-staging --no-audit --no-fund
       - name: Validate isolated staging rules configuration
