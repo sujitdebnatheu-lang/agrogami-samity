@@ -1,0 +1,77 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  STATES,
+  isValidOperationId,
+  makeAdditionalAuthenticatedData,
+  canAdvanceState,
+  validateEncryptedOperation,
+  mayAcknowledge
+} = require('./recovery-contract');
+
+const identity = {
+  projectId: 'agrogami-test',
+  uid: 'staging-member-uid',
+  loginId: 'member07',
+  operationId: 'A'.repeat(43)
+};
+const validRecord = {
+  ...identity,
+  state: 'completed',
+  ciphertext: 'kms-ciphertext-base64',
+  keyVersion: 'projects/agrogami-test/locations/global/keyRings/staging/cryptoKeys/password-reset/cryptoKeyVersions/1',
+  createdAt: 1000,
+  expiresAt: 9000,
+  completedAt: 2000
+};
+
+test('operation IDs accept only 32-byte base64url-shaped identifiers', () => {
+  assert.equal(isValidOperationId('A'.repeat(43)), true);
+  for (const bad of ['', 'A'.repeat(42), 'A'.repeat(44), 'A'.repeat(42) + '=', '../' + 'A'.repeat(40), null]) {
+    assert.equal(isValidOperationId(bad), false);
+  }
+});
+
+test('AAD is stable, ordered, versioned, and bound to the staging identity', () => {
+  const first = makeAdditionalAuthenticatedData(identity);
+  const second = makeAdditionalAuthenticatedData({ ...identity });
+  assert.deepEqual(first, second);
+  assert.deepEqual(JSON.parse(first.toString('utf8')), [
+    'agrogami-staging-password-reset', 1, 'agrogami-test',
+    'staging-member-uid', 'member07', 'A'.repeat(43)
+  ]);
+  assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, projectId: 'production' }), TypeError);
+  assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, loginId: 'member28' }), TypeError);
+  assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, operationId: 'short' }), TypeError);
+});
+
+test('state machine allows only monotonic forward transitions', () => {
+  assert.deepEqual(STATES, ['prepared', 'password_updated', 'sessions_revoked', 'completed', 'needs_review']);
+  assert.equal(canAdvanceState('prepared', 'password_updated'), true);
+  assert.equal(canAdvanceState('password_updated', 'sessions_revoked'), true);
+  assert.equal(canAdvanceState('sessions_revoked', 'completed'), true);
+  assert.equal(canAdvanceState('prepared', 'completed'), false);
+  assert.equal(canAdvanceState('completed', 'prepared'), false);
+  assert.equal(canAdvanceState('needs_review', 'completed'), false);
+  assert.equal(canAdvanceState('prepared', 'needs_review'), true);
+});
+
+test('encrypted record must match project, member, operation and KMS key scope', () => {
+  assert.equal(validateEncryptedOperation(validRecord, identity), true);
+  assert.equal(validateEncryptedOperation({ ...validRecord, uid: 'other' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, projectId: 'production' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, keyVersion: 'projects/production/locations/global/keyRings/x/cryptoKeys/y/cryptoKeyVersions/1' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, ciphertext: '' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, temporaryPassword: 'do-not-store' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, password: 'do-not-store' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, expiresAt: 999 }, identity), false);
+});
+
+test('only a completed, matching encrypted operation may be acknowledged', () => {
+  assert.equal(mayAcknowledge(validRecord, identity), true);
+  assert.equal(mayAcknowledge({ ...validRecord, state: 'sessions_revoked' }, identity), false);
+  assert.equal(mayAcknowledge({ ...validRecord, completedAt: undefined }, identity), false);
+  assert.equal(mayAcknowledge({ ...validRecord, operationId: 'B'.repeat(43) }, identity), false);
+});
