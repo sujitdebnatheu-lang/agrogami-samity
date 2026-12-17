@@ -84,3 +84,19 @@ Test each boundary with a fake Auth, database, and KMS adapter:
 - Run unit tests, failure-injection tests, emulator rules tests, and Worker contract tests.
 - Do not deploy, grant IAM roles, publish Firebase rules, or change any member password without separate explicit approval.
 - Production repositories, Firebase project, accounting data, and existing member credentials remain untouched.
+
+
+## Implemented isolated KMS adapter (not wired or deployed)
+
+The branch now includes `kms-password-adapter.js` and fake-client tests. The adapter:
+- accepts only a CryptoKey resource under `projects/agrogami-test`;
+- binds encryption and decryption to the versioned operation AAD;
+- supplies CRC32C checksums for plaintext/ciphertext and AAD, then verifies the KMS response integrity flags and returned checksums;
+- persists ciphertext as base64 plus the exact CryptoKeyVersion resource name;
+- rejects cross-project keys, malformed ciphertext, identity mismatch, and integrity-check failures.
+
+The isolated Functions package uses `@google-cloud/kms` 5.x with Node 20 and `fast-crc32c`. The 6.x KMS client line requires Node 22, so it is not selected for this Node 20 Functions runtime. The official KMS Node sample documents the client, CRC32C and AAD request fields.
+
+Before wiring this adapter into the callable Function, the staging CryptoKey must exist and the staging runtime service account must receive only the required role on that single key. The documented least-privilege role is `roles/cloudkms.cryptoKeyEncrypterDecrypter`, grantable directly on a CryptoKey. No IAM permission has been granted by this work.
+
+This adapter has only been tested with a fake KMS client in CI. It has not called Google Cloud KMS, and it does not prove that the staging project, key, API enablement, billing, or IAM permissions are configured.
