@@ -20,6 +20,7 @@ const identity = {
 const validRecord = {
   ...identity,
   state: 'completed',
+  sessionVersion: 'a'.repeat(32),
   ciphertext: 'kms-ciphertext-base64',
   keyVersion: 'projects/agrogami-test/locations/global/keyRings/staging/cryptoKeys/password-reset/cryptoKeyVersions/1',
   createdAt: 1000,
@@ -50,10 +51,12 @@ test('AAD is stable, ordered, versioned, and bound to the staging identity', () 
 });
 
 test('state machine allows only monotonic forward transitions', () => {
-  assert.deepEqual(STATES, ['prepared', 'password_updated', 'sessions_revoked', 'completed', 'needs_review']);
-  assert.equal(canAdvanceState('prepared', 'password_updated'), true);
+  assert.deepEqual(STATES, ['prepared', 'session_rotated', 'password_updated', 'sessions_revoked', 'completed', 'needs_review']);
+  assert.equal(canAdvanceState('prepared', 'session_rotated'), true);
+  assert.equal(canAdvanceState('session_rotated', 'password_updated'), true);
   assert.equal(canAdvanceState('password_updated', 'sessions_revoked'), true);
   assert.equal(canAdvanceState('sessions_revoked', 'completed'), true);
+  assert.equal(canAdvanceState('prepared', 'password_updated'), false);
   assert.equal(canAdvanceState('prepared', 'completed'), false);
   assert.equal(canAdvanceState('completed', 'prepared'), false);
   assert.equal(canAdvanceState('needs_review', 'completed'), false);
@@ -73,6 +76,7 @@ test('encrypted record must match project, member, operation and complete KMS ke
   assert.equal(validateEncryptedOperation({ ...validRecord, expiresAt: 999 }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, completedAt: 9500 }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, state: 'sessions_revoked' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, sessionVersion: 'bad' }, identity), false);
   assert.equal(validateEncryptedOperation(validRecord, { ...identity, uid: 'other' }), false);
 });
 
