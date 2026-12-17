@@ -115,3 +115,26 @@ test('failure after token revocation can safely resume remaining idempotent stag
   assert.equal(f.calls.filter(x => x === 'updatePassword').length, 1);
   assert.equal(f.calls.filter(x => x === 'revokeRefreshTokens').length, 2);
 });
+
+
+test('rejects a state adapter that changes immutable encrypted operation metadata', async () => {
+  const f = fixture();
+  const advance = f.adapters.advance;
+  f.adapters.advance = async (...args) => {
+    const updated = await advance(...args);
+    return { ...updated, ciphertext: 'substituted-ciphertext' };
+  };
+  await assert.rejects(runPasswordResetRecovery({
+    identity, operationId, now: 1000, generatePassword: () => password, adapters: f.adapters
+  }), /durably verified/);
+  assert.equal(f.calls.includes('revokeRefreshTokens'), false);
+});
+
+test('rejects invalid identity before touching recovery storage', async () => {
+  const f = fixture();
+  await assert.rejects(runPasswordResetRecovery({
+    identity: { ...identity, projectId: 'production' },
+    operationId, now: 1000, generatePassword: () => password, adapters: f.adapters
+  }), /Invalid recovery orchestration/);
+  assert.equal(f.calls.length, 0);
+});
