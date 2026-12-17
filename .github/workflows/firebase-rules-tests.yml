@@ -91,12 +91,14 @@ jobs:
         run: node --check functions-staging/recovery-contract.js
       - name: Test staging password reset recovery contract
         run: node --test functions-staging/recovery-contract.test.cjs
-      - name: Check staging password reset recovery orchestrator
-        run: node --check functions-staging/recovery-orchestrator.js
+      - name: Check staging password reset recovery orchestrator and KMS adapter
+        run: node --check functions-staging/recovery-orchestrator.js && node --check functions-staging/kms-password-adapter.js
       - name: Test staging password reset recovery orchestration and retries
         run: node --test functions-staging/recovery-orchestrator.test.cjs
       - name: Install isolated staging Function dependencies
         run: npm install --prefix functions-staging --no-audit --no-fund
+      - name: Test staging Cloud KMS adapter integrity and identity binding
+        run: node --test functions-staging/kms-password-adapter.test.cjs
       - name: Validate isolated staging rules configuration
         run: node preflight-staging-rules.js
       - name: Run staging database rules tests in emulator
