@@ -94,6 +94,7 @@ function mayAcknowledge(record, expected) {
 module.exports = {
   STATES,
   isValidOperationId,
+  isValidIdentity,
   makeAdditionalAuthenticatedData,
   canAdvanceState,
   validateEncryptedOperation,
