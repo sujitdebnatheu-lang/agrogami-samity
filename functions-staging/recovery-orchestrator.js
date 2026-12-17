@@ -4,7 +4,14 @@
 // Production adapters must provide atomic persistence, KMS AAD binding, and
 // idempotent Firebase operations. No plaintext credential is persisted here.
 
-const { canAdvanceState, validateEncryptedOperation, mayAcknowledge } = require('./recovery-contract');
+const { isValidIdentity, canAdvanceState, validateEncryptedOperation, mayAcknowledge } = require('./recovery-contract');
+
+const RECOVERY_TTL_MS = 24 * 60 * 60 * 1000;
+const IMMUTABLE_FIELDS = ['projectId', 'uid', 'loginId', 'operationId', 'ciphertext', 'keyVersion', 'createdAt', 'expiresAt'];
+
+function preservesOperation(record, updated) {
+  return IMMUTABLE_FIELDS.every(key => updated[key] === record[key]);
+}
 
 function assertAdapters(adapters) {
   const required = [
@@ -23,7 +30,8 @@ async function advanceChecked(adapters, expected, record, next, extra) {
     throw new Error('Invalid password-reset recovery state transition.');
   }
   const updated = await adapters.advance(expected, record, next, extra);
-  if (!validateEncryptedOperation(updated, expected) || updated.state !== next) {
+  if (!validateEncryptedOperation(updated, expected) || updated.state !== next ||
+      !preservesOperation(record, updated)) {
     throw new Error('Recovery state update was not durably verified.');
   }
   return updated;
@@ -34,6 +42,8 @@ async function runPasswordResetRecovery({
 }) {
   const expected = { ...identity, operationId };
   if (!Number.isSafeInteger(now) || now <= 0 ||
+      !isValidIdentity(expected) ||
+      !Number.isSafeInteger(now + RECOVERY_TTL_MS) ||
       typeof generatePassword !== 'function') {
     throw new TypeError('Invalid recovery orchestration dependencies.');
   }
@@ -56,7 +66,7 @@ async function runPasswordResetRecovery({
       ciphertext: encrypted.ciphertext,
       keyVersion: encrypted.keyVersion,
       createdAt: now,
-      expiresAt: now + 24 * 60 * 60 * 1000
+      expiresAt: now + RECOVERY_TTL_MS
     };
     // Must be atomic create-if-absent. A concurrent loser reloads the winner.
     const created = await adapters.createIfAbsent(candidate);
