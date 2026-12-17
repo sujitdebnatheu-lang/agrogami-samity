@@ -1,19 +1,43 @@
 'use strict';
 
-// Adapter-driven recovery orchestration. Production integrations must provide
-// atomic persistence, KMS encryption/decryption, and idempotent Firebase steps.
-// The same operation ID always reuses the same encrypted temporary password.
+// Adapter-driven recovery orchestration. This is NOT wired into index.js yet.
+// Production adapters must provide atomic persistence, KMS AAD binding, and
+// idempotent Firebase operations. No plaintext credential is persisted here.
 
 const { canAdvanceState, validateEncryptedOperation, mayAcknowledge } = require('./recovery-contract');
+
+function assertAdapters(adapters) {
+  const required = [
+    'load', 'encrypt', 'decrypt', 'createIfAbsent', 'markNeedsReview',
+    'updatePassword', 'revokeRefreshTokens', 'getTokensValidAfterTime',
+    'storeRevokeTime', 'setForcedPasswordChangeClaims', 'advance',
+    'deleteEncryptedCredential'
+  ];
+  if (!adapters || required.some(name => typeof adapters[name] !== 'function')) {
+    throw new TypeError('Recovery adapters are incomplete.');
+  }
+}
+
+async function advanceChecked(adapters, expected, record, next, extra) {
+  if (!canAdvanceState(record.state, next)) {
+    throw new Error('Invalid password-reset recovery state transition.');
+  }
+  const updated = await adapters.advance(expected, record, next, extra);
+  if (!validateEncryptedOperation(updated, expected) || updated.state !== next) {
+    throw new Error('Recovery state update was not durably verified.');
+  }
+  return updated;
+}
 
 async function runPasswordResetRecovery({
   identity, operationId, now, generatePassword, adapters
 }) {
   const expected = { ...identity, operationId };
-  if (!adapters || !Number.isSafeInteger(now) || now <= 0 ||
+  if (!Number.isSafeInteger(now) || now <= 0 ||
       typeof generatePassword !== 'function') {
     throw new TypeError('Invalid recovery orchestration dependencies.');
   }
+  assertAdapters(adapters);
 
   let record = await adapters.load(expected);
   if (!record) {
@@ -23,7 +47,7 @@ async function runPasswordResetRecovery({
     }
     const encrypted = await adapters.encrypt(temporaryPassword, expected);
     if (!encrypted || typeof encrypted.ciphertext !== 'string' ||
-        typeof encrypted.keyVersion !== 'string') {
+        !encrypted.ciphertext || typeof encrypted.keyVersion !== 'string') {
       throw new Error('KMS encryption did not return a valid encrypted credential.');
     }
     const candidate = {
@@ -34,7 +58,7 @@ async function runPasswordResetRecovery({
       createdAt: now,
       expiresAt: now + 24 * 60 * 60 * 1000
     };
-    // Must be create-if-absent; concurrent requests cannot replace an operation.
+    // Must be atomic create-if-absent. A concurrent loser reloads the winner.
     const created = await adapters.createIfAbsent(candidate);
     record = created || await adapters.load(expected);
   }
@@ -50,16 +74,16 @@ async function runPasswordResetRecovery({
     throw new Error('Recovery operation expired and requires administrator review.');
   }
 
-  // Decrypt only after validating project, member, operation and KMS key scope.
+  // Decrypt only after validating identity, project and complete KMS key resource.
   const temporaryPassword = await adapters.decrypt(record, expected);
   if (typeof temporaryPassword !== 'string' || temporaryPassword.length < 16) {
     throw new Error('KMS did not recover a valid temporary credential.');
   }
 
   if (record.state === 'prepared') {
-    // Reapplying the same password on retry is intentional and idempotent.
+    // Retry deliberately reapplies the exact same encrypted operation credential.
     await adapters.updatePassword(expected.uid, temporaryPassword);
-    record = await adapters.advance(expected, record, 'password_updated');
+    record = await advanceChecked(adapters, expected, record, 'password_updated');
   }
   if (record.state === 'password_updated') {
     await adapters.revokeRefreshTokens(expected.uid);
@@ -68,11 +92,11 @@ async function runPasswordResetRecovery({
       throw new Error('Firebase token revocation time could not be verified.');
     }
     await adapters.storeRevokeTime(expected.uid, validAfter);
-    record = await adapters.advance(expected, record, 'sessions_revoked');
+    record = await advanceChecked(adapters, expected, record, 'sessions_revoked');
   }
   if (record.state === 'sessions_revoked') {
     await adapters.setForcedPasswordChangeClaims(expected.uid, expected.operationId);
-    record = await adapters.advance(expected, record, 'completed', { completedAt: now });
+    record = await advanceChecked(adapters, expected, record, 'completed', { completedAt: now });
   }
 
   if (!mayAcknowledge(record, expected)) {
@@ -83,6 +107,7 @@ async function runPasswordResetRecovery({
 
 async function acknowledgePasswordReset({ identity, operationId, adapters }) {
   const expected = { ...identity, operationId };
+  assertAdapters(adapters);
   const record = await adapters.load(expected);
   if (!mayAcknowledge(record, expected)) {
     throw new Error('Only a matching completed operation can be acknowledged.');
