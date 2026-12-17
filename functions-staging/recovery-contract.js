@@ -17,16 +17,29 @@ const NEXT = Object.freeze({
   completed: [],
   needs_review: []
 });
+const KEY_VERSION_PATTERN =
+  /^projects\/agrogami-test\/locations\/[a-z0-9-]+\/keyRings\/[A-Za-z0-9_-]+\/cryptoKeys\/[A-Za-z0-9_-]+\/cryptoKeyVersions\/[1-9][0-9]*$/;
 
 function isValidOperationId(value) {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(value)) return false;
+  try {
+    const decoded = Buffer.from(value, 'base64url');
+    return decoded.length === 32 && decoded.toString('base64url') === value;
+  } catch (_) {
+    return false;
+  }
+}
+
+function isValidIdentity(identity) {
+  return Boolean(identity &&
+    identity.projectId === 'agrogami-test' &&
+    typeof identity.uid === 'string' && identity.uid.trim().length > 0 &&
+    /^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(identity.loginId) &&
+    isValidOperationId(identity.operationId));
 }
 
 function makeAdditionalAuthenticatedData({ projectId, uid, loginId, operationId }) {
-  if (projectId !== 'agrogami-test' ||
-      typeof uid !== 'string' || !uid ||
-      !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId) ||
-      !isValidOperationId(operationId)) {
+  if (!isValidIdentity({ projectId, uid, loginId, operationId })) {
     throw new TypeError('Invalid staging password-reset operation identity.');
   }
   // Array encoding is deliberately ordered and versioned to avoid object-key ambiguity.
@@ -45,30 +58,37 @@ function canAdvanceState(current, next) {
 }
 
 function validateEncryptedOperation(record, expected) {
-  if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
-  if (record.projectId !== 'agrogami-test' ||
+  if (!record || typeof record !== 'object' || Array.isArray(record) ||
+      !isValidIdentity(expected)) return false;
+  if (record.projectId !== expected.projectId ||
       record.uid !== expected.uid ||
       record.loginId !== expected.loginId ||
       record.operationId !== expected.operationId ||
       !STATES.includes(record.state) ||
       typeof record.ciphertext !== 'string' ||
       record.ciphertext.length < 1 ||
-      typeof record.keyVersion !== 'string' ||
-      !record.keyVersion.startsWith('projects/agrogami-test/locations/')) return false;
+      !KEY_VERSION_PATTERN.test(record.keyVersion || '')) return false;
 
   // Explicitly reject common accidental plaintext fields in persisted records.
   for (const key of ['temporaryPassword', 'password', 'plaintext', 'secret']) {
     if (Object.prototype.hasOwnProperty.call(record, key)) return false;
   }
-  return Number.isSafeInteger(record.createdAt) &&
-    Number.isSafeInteger(record.expiresAt) &&
-    record.expiresAt > record.createdAt;
+
+  if (!Number.isSafeInteger(record.createdAt) || record.createdAt <= 0 ||
+      !Number.isSafeInteger(record.expiresAt) ||
+      record.expiresAt <= record.createdAt) return false;
+
+  if (record.state === 'completed') {
+    return Number.isSafeInteger(record.completedAt) &&
+      record.completedAt >= record.createdAt &&
+      record.completedAt <= record.expiresAt;
+  }
+  return record.completedAt === undefined;
 }
 
 function mayAcknowledge(record, expected) {
   return validateEncryptedOperation(record, expected) &&
-    record.state === 'completed' &&
-    Number.isSafeInteger(record.completedAt);
+    record.state === 'completed';
 }
 
 module.exports = {
