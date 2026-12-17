@@ -20,7 +20,7 @@ function assertAdapters(adapters) {
     'load', 'encrypt', 'decrypt', 'createIfAbsent', 'markNeedsReview', 'rotateSessionVersion',
     'updatePassword', 'revokeRefreshTokens', 'getTokensValidAfterTime',
     'storeRevokeTime', 'setForcedPasswordChangeClaims', 'advance',
-    'deleteEncryptedCredential'
+    'acknowledgeEncryptedCredential'
   ];
   if (!adapters || required.some(name => typeof adapters[name] !== 'function')) {
     throw new TypeError('Recovery adapters are incomplete.');
@@ -78,6 +78,9 @@ async function runPasswordResetRecovery({
   if (!validateEncryptedOperation(record, expected)) {
     throw new Error('Stored recovery operation failed identity or integrity validation.');
   }
+  if (record.acknowledgedAt !== undefined) {
+    throw new Error('Recovery operation was already acknowledged; use a new operation ID.');
+  }
   if (record.state === 'needs_review') {
     throw new Error('Recovery operation requires administrator review.');
   }
@@ -125,15 +128,25 @@ async function runPasswordResetRecovery({
   return { success: true, loginId: expected.loginId, temporaryPassword, passwordChangeRequired: true };
 }
 
-async function acknowledgePasswordReset({ identity, operationId, adapters }) {
+async function acknowledgePasswordReset({ identity, operationId, now, adapters }) {
   const expected = { ...identity, operationId };
+  if (!isValidIdentity(expected) || !Number.isSafeInteger(now) || now <= 0) {
+    throw new TypeError('Invalid recovery acknowledgement request.');
+  }
   assertAdapters(adapters);
   const record = await adapters.load(expected);
+  if (validateEncryptedOperation(record, expected) && record.acknowledgedAt !== undefined) {
+    return { success: true, alreadyAcknowledged: true };
+  }
   if (!mayAcknowledge(record, expected)) {
     throw new Error('Only a matching completed operation can be acknowledged.');
   }
-  await adapters.deleteEncryptedCredential(expected, record);
-  return { success: true };
+  const tombstone = await adapters.acknowledgeEncryptedCredential(expected, record, now);
+  if (!validateEncryptedOperation(tombstone, expected) ||
+      tombstone.acknowledgedAt !== now || tombstone.ciphertext !== undefined || tombstone.keyVersion !== undefined) {
+    throw new Error('Encrypted credential acknowledgement was not durably verified.');
+  }
+  return { success: true, alreadyAcknowledged: false };
 }
 
 module.exports = { runPasswordResetRecovery, acknowledgePasswordReset };
