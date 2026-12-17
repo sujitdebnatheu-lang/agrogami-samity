@@ -93,6 +93,14 @@ async function runPasswordResetRecovery({
   }
 
   if (record.state === 'prepared') {
+    // Must be idempotent: the same operation ID always returns the same session version.
+    const sessionVersion = await adapters.rotateSessionVersion(expected.uid, expected.operationId);
+    if (typeof sessionVersion !== 'string' || !/^[a-f0-9]{32}$/.test(sessionVersion)) {
+      throw new Error('Session version rotation could not be verified.');
+    }
+    record = await advanceChecked(adapters, expected, record, 'session_rotated', { sessionVersion });
+  }
+  if (record.state === 'session_rotated') {
     // Retry deliberately reapplies the exact same encrypted operation credential.
     await adapters.updatePassword(expected.uid, temporaryPassword);
     record = await advanceChecked(adapters, expected, record, 'password_updated');
