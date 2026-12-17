@@ -35,7 +35,7 @@ Use Cloud KMS Additional Authenticated Data (AAD) containing a canonical encodin
 2. It rotates sessionVersion first (fail closed), then applies the exact same generated password to Auth. A retry for the same operation decrypts and re-applies that same password; it must never generate a different password for an existing operation.
 3. It retries refresh-token revocation and custom claims idempotently, advancing the state only after each confirmed step.
 4. When all steps are complete, it returns the same temporary password and operation ID for that operation.
-5. The admin UI must show the password with an explicit copy/save acknowledgement. A separate admin-only acknowledgement call deletes the ciphertext record. Do not delete it merely because the callable response was sent: network delivery can fail.
+5. The admin UI must show the password with an explicit copy/save acknowledgement. A separate admin-only acknowledgement call deletes only the ciphertext and key-version fields while retaining a minimal completed-operation tombstone. Do not delete the whole operation record or delete it merely because the callable response was sent: network delivery can fail, and a full deletion could let a replayed operation ID generate a second password.
 6. An expiry cleanup process removes stale encrypted records after a conservative recovery window. Expiry must not silently unlock old sessions or revert a password. Expired incomplete operations become `needs_review` and require a fresh controlled reset.
 
 ## Concurrency and integrity
@@ -100,3 +100,14 @@ The isolated Functions package uses `@google-cloud/kms` 5.x with Node 20 and `fa
 Before wiring this adapter into the callable Function, the staging CryptoKey must exist and the staging runtime service account must receive only the required role on that single key. The documented least-privilege role is `roles/cloudkms.cryptoKeyEncrypterDecrypter`, grantable directly on a CryptoKey. No IAM permission has been granted by this work.
 
 This adapter has only been tested with a fake KMS client in CI. It has not called Google Cloud KMS, and it does not prove that the staging project, key, API enablement, billing, or IAM permissions are configured.
+
+
+## Replay-safe acknowledgement
+
+The recovery contract now treats acknowledgement as a terminal tombstone:
+- the completed record keeps project/UID/login ID/operation ID, timestamps, session version and `acknowledgedAt`;
+- the ciphertext and key-version fields are removed after the admin confirms they have copied/saved the password;
+- a repeated acknowledgement is idempotent;
+- the same acknowledged operation ID is rejected for another password reset, preventing a deleted record from being mistaken for a new operation.
+
+The RTDB adapter must implement this as one transaction and preserve the tombstone. It must not remove the entire operation node.
