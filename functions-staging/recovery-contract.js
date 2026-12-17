@@ -5,13 +5,15 @@
 
 const STATES = Object.freeze([
   'prepared',
+  'session_rotated',
   'password_updated',
   'sessions_revoked',
   'completed',
   'needs_review'
 ]);
 const NEXT = Object.freeze({
-  prepared: ['password_updated', 'needs_review'],
+  prepared: ['session_rotated', 'needs_review'],
+  session_rotated: ['password_updated', 'needs_review'],
   password_updated: ['sessions_revoked', 'needs_review'],
   sessions_revoked: ['completed', 'needs_review'],
   completed: [],
@@ -77,6 +79,10 @@ function validateEncryptedOperation(record, expected) {
   if (!Number.isSafeInteger(record.createdAt) || record.createdAt <= 0 ||
       !Number.isSafeInteger(record.expiresAt) ||
       record.expiresAt <= record.createdAt) return false;
+
+  if (['session_rotated', 'password_updated', 'sessions_revoked', 'completed'].includes(record.state) &&
+      (typeof record.sessionVersion !== 'string' || !/^[a-f0-9]{32}$/.test(record.sessionVersion))) return false;
+  if (record.state === 'prepared' && record.sessionVersion !== undefined) return false;
 
   if (record.state === 'completed') {
     return Number.isSafeInteger(record.completedAt) &&
