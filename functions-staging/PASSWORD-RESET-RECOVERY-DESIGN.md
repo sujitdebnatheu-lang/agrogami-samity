@@ -25,9 +25,9 @@ Never persist plaintext temporary passwords, ID tokens, passwords in logs, or pa
 
 ## Password protection
 
-The temporary password is short enough for direct Cloud KMS symmetric encryption (well below the Cloud KMS 64 KiB plaintext limit). Encrypt it before writing the operation record; store only ciphertext and the KMS key version. Decrypt only inside the staging callable after re-checking the exact staging admin UID and fresh authentication. The runtime service account receives only the minimum Cloud KMS encrypt/decrypt permission on a key in the `agrogami-test` project. Do not put key material in source code, Firebase, GitHub, or environment variables.
+The temporary password is short enough for direct Cloud KMS symmetric encryption (well below the documented 64 KiB plaintext limit for software-protected keys). Encrypt it before writing the operation record; store only ciphertext and the exact CryptoKey resource name/version. Decrypt only inside the staging callable after re-checking the exact staging admin UID and fresh authentication. The runtime service account receives `roles/cloudkms.cryptoKeyEncrypterDecrypter` on this one CryptoKey only (not project-wide); if the implementation can cleanly separate calls, prefer separate encrypt-only and decrypt-only roles. Do not put key material in source code, Firebase, GitHub, or environment variables.
 
-Use authenticated operation metadata (project ID, UID, login ID, operation ID, purpose/version) as additional authenticated context if the selected KMS API supports it. Validate all metadata again before decrypting.
+Use Cloud KMS Additional Authenticated Data (AAD) containing a canonical encoding of project ID, UID, login ID, operation ID, purpose, and schema version. Supply exactly the same AAD for decryption. Validate all metadata again before decrypting. Pin the key resource to `agrogami-test` and reject any key name outside that project. Verify CRC32C integrity fields when using the Cloud KMS client library.
 
 ## Retry and acknowledgement behavior
 
