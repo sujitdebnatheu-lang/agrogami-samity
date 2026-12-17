@@ -1,0 +1,76 @@
+# Staging Password Reset Recovery Design (Review Required)
+
+Status: design only; not deployed and not yet integrated into the callable Function.
+
+## Problem
+
+The current callable Function changes the Firebase Auth password before completing refresh-token revocation and custom-claim updates. If a later step fails, the caller receives an error and the newly generated password is lost. The member can be locked out while the old sessions remain blocked.
+
+## Proposed recovery contract
+
+Use a client-generated, cryptographically random operation ID (at least 128 bits, hex/base64url) and require the caller to reuse that same ID when retrying the same reset. A new reset must use a new ID.
+
+For each member, keep one active operation under an admin-only path such as:
+
+`agrogami_shromik_samity/secure_v2/passwordResetOperations/{uid}/{operationId}`
+
+Persist only:
+- operation ID, target UID/login ID, creation/expiry timestamps;
+- state: `prepared`, `password_updated`, `sessions_revoked`, `completed`, or `needs_review`;
+- KMS ciphertext and key version/resource identifier;
+- the sessionVersion chosen for this operation;
+- non-secret error stage/code for diagnosis.
+
+Never persist plaintext temporary passwords, ID tokens, passwords in logs, or passwords in GitHub Actions artifacts.
+
+## Password protection
+
+The temporary password is short enough for direct Cloud KMS symmetric encryption (well below the Cloud KMS 64 KiB plaintext limit). Encrypt it before writing the operation record; store only ciphertext and the KMS key version. Decrypt only inside the staging callable after re-checking the exact staging admin UID and fresh authentication. The runtime service account receives only the minimum Cloud KMS encrypt/decrypt permission on a key in the `agrogami-test` project. Do not put key material in source code, Firebase, GitHub, or environment variables.
+
+Use authenticated operation metadata (project ID, UID, login ID, operation ID, purpose/version) as additional authenticated context if the selected KMS API supports it. Validate all metadata again before decrypting.
+
+## Retry and acknowledgement behavior
+
+1. First request validates admin, member mapping, and operation ID; it creates and stores the encrypted credential record before changing Auth.
+2. It rotates sessionVersion first (fail closed), then applies the exact same generated password to Auth. A retry for the same operation decrypts and re-applies that same password; it must never generate a different password for an existing operation.
+3. It retries refresh-token revocation and custom claims idempotently, advancing the state only after each confirmed step.
+4. When all steps are complete, it returns the same temporary password and operation ID for that operation.
+5. The admin UI must show the password with an explicit copy/save acknowledgement. A separate admin-only acknowledgement call deletes the ciphertext record. Do not delete it merely because the callable response was sent: network delivery can fail.
+6. An expiry cleanup process removes stale encrypted records after a conservative recovery window. Expiry must not silently unlock old sessions or revert a password. Expired incomplete operations become `needs_review` and require a fresh controlled reset.
+
+## Concurrency and integrity
+
+- Transactionally enforce one active operation per member; retain the existing per-UID lock as an additional guard.
+- Reject reuse of an operation ID for a different UID/login ID.
+- Reject a different operation ID while a non-expired operation is incomplete or awaiting acknowledgement.
+- Never roll back sessionVersion after an ambiguous Auth outcome.
+- Do not expose operation records to members or ordinary clients; only the pinned staging admin callable can read/decrypt/acknowledge them.
+- Add App Check before any real deployment if the client supports it; admin UID and fresh auth remain mandatory.
+- Rate-limit attempts and audit metadata only (never secrets).
+
+## Required automated failure-injection tests
+
+Test each boundary with a fake Auth, database, and KMS adapter:
+- KMS encrypt fails before any Auth change: no password change and no plaintext persistence.
+- operation record write fails: no Auth change.
+- process stops after record creation: retry reuses the same decrypted password.
+- sessionVersion write fails: no Auth password change.
+- Auth password update succeeds but response is simulated as lost: retry safely applies the same password and continues.
+- refresh-token revocation fails once: retry completes without generating a new password.
+- getUser/tokensValidAfterTime read fails once: retry completes and does not unlock old sessions.
+- revokeTime write fails once: retry completes safely.
+- custom-claims write fails once: retry completes and still returns the same password.
+- callable response is lost after completion: retry returns the same password.
+- acknowledgement deletes ciphertext only for the same authenticated admin and matching completed operation.
+- wrong admin, stale auth, wrong project, wrong UID/login mapping, malformed operation ID, expired operation, and cross-member operation-ID reuse are rejected.
+- concurrent distinct operation IDs for one member cannot both proceed.
+- logs and thrown errors never include plaintext password or ciphertext.
+- expiry cleanup never changes Auth password or restores old sessions.
+
+## Deployment gates
+
+- Keep all changes confined to the isolated `agrogami-test` project and staging branches.
+- Verify the exact KMS API/library and IAM permission names against current Google Cloud documentation before implementation.
+- Run unit tests, failure-injection tests, emulator rules tests, and Worker contract tests.
+- Do not deploy, grant IAM roles, publish Firebase rules, or change any member password without separate explicit approval.
+- Production repositories, Firebase project, accounting data, and existing member credentials remain untouched.
