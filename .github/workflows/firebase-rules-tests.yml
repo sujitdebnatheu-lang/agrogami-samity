@@ -91,6 +91,10 @@ jobs:
         run: node --check functions-staging/recovery-contract.js
       - name: Test staging password reset recovery contract
         run: node --test functions-staging/recovery-contract.test.cjs
+      - name: Check staging password reset recovery orchestrator
+        run: node --check functions-staging/recovery-orchestrator.js
+      - name: Test staging password reset recovery orchestration and retries
+        run: node --test functions-staging/recovery-orchestrator.test.cjs
       - name: Install isolated staging Function dependencies
         run: npm install --prefix functions-staging --no-audit --no-fund
       - name: Validate isolated staging rules configuration
