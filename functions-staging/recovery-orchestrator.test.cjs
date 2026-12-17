@@ -72,7 +72,7 @@ test('persists encrypted password before any Firebase password mutation', async 
   assert.equal(f.record.state, 'completed');
 });
 
-test('retry after password update succeeded but state write failed reuses same credential', async () => {
+test('retry after session rotation succeeded but state write failed reuses the same version and credential', async () => {
   const f = fixture({ failOnceAt: 'advance:session_rotated' });
   const args = { identity, operationId, now: 1000, generatePassword: () => password, adapters: f.adapters };
   await assert.rejects(runPasswordResetRecovery(args), /injected failure/);
@@ -80,8 +80,8 @@ test('retry after password update succeeded but state write failed reuses same c
   assert.equal(result.temporaryPassword, password);
   assert.equal(f.calls.filter(x => x === 'encrypt').length, 1);
   assert.equal(f.calls.filter(x => x === 'rotateSessionVersion').length, 2);
-  assert.equal(f.calls.filter(x => x === 'rotateSessionVersion').length, 1);
   assert.equal(f.calls.filter(x => x === 'updatePassword').length, 1);
+  assert.equal(f.record.sessionVersion, 'b'.repeat(32));
   assert.equal(f.record.state, 'completed');
 });
 
