@@ -66,9 +66,14 @@ function validateEncryptedOperation(record, expected) {
       record.uid !== expected.uid ||
       record.loginId !== expected.loginId ||
       record.operationId !== expected.operationId ||
-      !STATES.includes(record.state) ||
-      typeof record.ciphertext !== 'string' ||
-      record.ciphertext.length < 1 ||
+      !STATES.includes(record.state)) return false;
+
+  const acknowledged = record.acknowledgedAt !== undefined;
+  if (acknowledged) {
+    if (record.state !== 'completed' || !Number.isSafeInteger(record.acknowledgedAt) ||
+        !Number.isSafeInteger(record.completedAt) || record.acknowledgedAt < record.completedAt ||
+        record.ciphertext !== undefined || record.keyVersion !== undefined) return false;
+  } else if (typeof record.ciphertext !== 'string' || record.ciphertext.length < 1 ||
       !KEY_VERSION_PATTERN.test(record.keyVersion || '')) return false;
 
   // Explicitly reject common accidental plaintext fields in persisted records.
@@ -89,7 +94,7 @@ function validateEncryptedOperation(record, expected) {
       record.completedAt >= record.createdAt &&
       record.completedAt <= record.expiresAt;
   }
-  return record.completedAt === undefined;
+  return record.completedAt === undefined && record.acknowledgedAt === undefined;
 }
 
 function mayAcknowledge(record, expected) {
