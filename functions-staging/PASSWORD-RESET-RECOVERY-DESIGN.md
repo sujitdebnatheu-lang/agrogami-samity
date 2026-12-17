@@ -48,6 +48,16 @@ Use Cloud KMS Additional Authenticated Data (AAD) containing a canonical encodin
 - Add App Check before any real deployment if the client supports it; admin UID and fresh auth remain mandatory.
 - Rate-limit attempts and audit metadata only (never secrets).
 
+## Required Worker and admin-page contract changes
+
+The current staging Worker sends only `{ loginId }`, and its staging admin page does not provide an operation ID, retry/resume action, copy control, or acknowledgement. The recovery design is not complete until the Worker and page are updated together:
+- Worker creates a cryptographically random operation ID once per user-initiated reset and reuses it on network timeout/retry; it must not silently create a new ID when retrying.
+- Callable request and response both bind the operation ID to the exact member UID/login ID.
+- Admin page clearly distinguishes a new reset from retrying an existing operation, shows the same recovered password after retry, and provides a copy/save acknowledgement.
+- Acknowledgement invokes a separate authenticated endpoint/callable and clears the page's password display only after success.
+- Worker response headers remain `no-store`; no password or ciphertext may enter logs, analytics, error text, Durable Object state, or browser storage.
+- If the user closes the page before acknowledgement, the admin must be able to resume the same operation ID after a fresh login during the recovery window. The operation ID itself is not a credential, but must not be exposed in logs or URLs.
+
 ## Required automated failure-injection tests
 
 Test each boundary with a fake Auth, database, and KMS adapter:
