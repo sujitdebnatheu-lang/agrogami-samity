@@ -57,7 +57,15 @@ function fixture({ failOnceAt } = {}) {
     async getTokensValidAfterTime() { step('getTokensValidAfterTime'); return 5000; },
     async storeRevokeTime() { step('storeRevokeTime'); },
     async setForcedPasswordChangeClaims() { step('setForcedPasswordChangeClaims'); },
-    async deleteEncryptedCredential() { step('deleteEncryptedCredential'); encryptedDeleted = true; }
+    async acknowledgeEncryptedCredential(_expected, _previous, now) {
+      step('acknowledgeEncryptedCredential');
+      const tombstone = { ...record, acknowledgedAt: now };
+      delete tombstone.ciphertext;
+      delete tombstone.keyVersion;
+      record = tombstone;
+      encryptedDeleted = true;
+      return { ...record };
+    }
   };
   return { adapters, calls, get record() { return record; }, get encryptedDeleted() { return encryptedDeleted; } };
 }
@@ -99,15 +107,23 @@ test('retry after completed response loss returns the same credential without re
 test('acknowledgement deletes encrypted credential only after completion', async () => {
   const f = fixture();
   await assert.rejects(
-    acknowledgePasswordReset({ identity, operationId, adapters: f.adapters }),
+    acknowledgePasswordReset({ identity, operationId, now: 2000, adapters: f.adapters }),
     /completed operation/
   );
   assert.equal(f.encryptedDeleted, false);
   await runPasswordResetRecovery({
     identity, operationId, now: 1000, generatePassword: () => password, adapters: f.adapters
   });
-  await acknowledgePasswordReset({ identity, operationId, adapters: f.adapters });
+  await acknowledgePasswordReset({ identity, operationId, now: 3000, adapters: f.adapters });
   assert.equal(f.encryptedDeleted, true);
+  assert.equal(f.record.acknowledgedAt, 3000);
+  assert.equal(f.record.ciphertext, undefined);
+  await assert.rejects(runPasswordResetRecovery({
+    identity, operationId, now: 4000, generatePassword: () => password, adapters: f.adapters
+  }), /already acknowledged/);
+  const ackAgain = await acknowledgePasswordReset({ identity, operationId, now: 4000, adapters: f.adapters });
+  assert.equal(ackAgain.alreadyAcknowledged, true);
+  assert.equal(f.calls.filter(x => x === 'encrypt').length, 1);
 });
 
 test('failure after token revocation can safely resume remaining idempotent stages', async () => {
