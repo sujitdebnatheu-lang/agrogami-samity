@@ -65,7 +65,7 @@ function canAdvanceState(current, next) {
 
 function validateEncryptedOperation(record, expected) {
   if (!record || typeof record !== 'object' || Array.isArray(record) ||
-      !isValidIdentity(expected)) return false;
+      !isValidIdentity(expected) || Object.keys(record).some(key => !ALLOWED_RECORD_FIELDS.includes(key))) return false;
   if (record.projectId !== expected.projectId ||
       record.uid !== expected.uid ||
       record.loginId !== expected.loginId ||
