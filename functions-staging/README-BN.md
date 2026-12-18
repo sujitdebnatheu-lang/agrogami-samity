@@ -17,7 +17,7 @@
 
 এই ফাইলগুলো কেবল Draft PR-এর source। কোনো Function deploy করা হয়নি, Firebase rules publish করা হয়নি এবং কোনো সদস্যের পাসওয়ার্ড পরিবর্তন করা হয়নি।
 
-বর্তমান `agrogami-test-worker` service account-এর `Firebase Authentication Admin` role আছে, কিন্তু `Firebase Realtime Database Admin` role নেই। Function deploy করার আগে শুধু এই Staging service account-এ Realtime Database access role যোগ করার অনুমোদন প্রয়োজন; এখনো কোনো IAM role যোগ করা হয়নি। Worker PR #3-এ canonical `operationId`, একই ID দিয়ে retry/resume, আলাদা acknowledgement route এবং copy/save confirmation UI যুক্ত হয়েছে। সর্বশেষ Worker push ও pull-request CI উভয়ই সফল; এতে protocol tests, browser-script syntax এবং Wrangler dry-run আছে। deployed callable-এর সঙ্গে live end-to-end পরীক্ষা এখনো বাকি। PR-টি Draft এবং deploy করা হয়নি।
+বর্তমান `agrogami-test-worker` service account-এর `Firebase Authentication Admin` role আছে, কিন্তু `Firebase Realtime Database Admin` role নেই। Function deploy করার আগে শুধু এই Staging service account-এ Realtime Database access role যোগ করার অনুমোদন প্রয়োজন; এখনো কোনো IAM role যোগ করা হয়নি। Worker PR #3-এ canonical `operationId`, একই ID দিয়ে retry/resume, আলাদা acknowledgement route, copy/save confirmation UI এবং reset থেকে পৃথক acknowledgement rate limiter যুক্ত হয়েছে। সর্বশেষ Worker commit `52c4051e68685773f0d9795c11f667ca0b65f6e4`-এর Push ও Pull Request CI উভয়ই সফল; validation tests, JavaScript syntax এবং Wrangler dry-run পাস করেছে। Worker এখন incoming `X-Firebase-AppCheck` header callable-এ forward করার প্রস্তুতি রাখে; কিন্তু browser client এখনো App Check token সংগ্রহ/পাঠায় না। deployed callable-এর সঙ্গে live end-to-end পরীক্ষা এখনো বাকি। PR-টি Draft এবং deploy করা হয়নি।
 
 
 ## Staging RTDB/KMS recovery (wired into callable source, not deployed)
@@ -35,11 +35,11 @@
 ## বর্তমান নিরাপত্তা-পর্যালোচনা (২০২৬-১২-১৯)
 
 - Firebase Function PR #33-এর সর্বশেষ commit `801d5e11aeeba2bb053387ff70cb3d06f13ee17d`-এ GitHub Actions run `50355922100` সফল হয়েছে। এতে Staging Rules Emulator, recovery orchestration, fake KMS/RTDB/Auth integration এবং Auth/Migration emulator tests অন্তর্ভুক্ত।
-- Worker PR #3-এর সর্বশেষ commit `f4def1f08ba1fd035df56d1b294df95e2656485b`-এর push ও pull-request checks সফল হয়েছে। Wrangler dry-run deploy করে না।
+- Worker PR #3-এর commit `52c4051e68685773f0d9795c11f667ca0b65f6e4`-এর Push ও Pull Request checks সফল হয়েছে। Wrangler dry-run deploy করে না।
 - উভয় PR এখনো Draft; কোনো live end-to-end reset test বা deployment হয়নি।
-- **App Check এখনো বন্ধ:** উভয় callable-এ `enforceAppCheck: false`। Worker-এর server-side ID-token verification, admin UID pin এবং fresh-auth check আছে; তবু App Check-কে deployment gate হিসেবে আলাদা করে সমাধান/অনুমোদন করতে হবে। Worker-mediated client থেকে App Check token নিরাপদে forward করা যাবে কি না তা যাচাই ছাড়া `enforceAppCheck: true` করে দেওয়া যাবে না।
+- **App Check এখনো বন্ধ:** উভয় callable-এ `enforceAppCheck: false`। Worker server-side ID-token verification, admin UID pin এবং fresh-auth check করে; incoming `X-Firebase-AppCheck` header থাকলে callable-এ forward করতে পারে। কিন্তু admin browser page-এ App Check SDK/token acquisition ও header পাঠানো এখনো যুক্ত হয়নি। Firebase Console-এর registered Staging Web App/App ID এবং reCAPTCHA Enterprise site key ছাড়া client integration সম্পূর্ণ করা যাবে না। বাস্তব token flow পরীক্ষা না করে `enforceAppCheck: true` করা যাবে না।
 - Staging rules-এ recovery operation/lock paths-এর জন্য কোনো client read/write grant নেই; এগুলো Admin SDK service account দিয়ে পরিচালিত হবে। সে কারণে নির্দিষ্ট runtime service account-এর RTDB IAM permission বাস্তবে পরীক্ষা করা আবশ্যক।
-- Worker-এর acknowledgement route-এ Worker rate-limit binding reset route-এর মতো প্রয়োগ করা হয়নি; callable-এর fresh-auth, admin UID, operation ID, RTDB lock ও idempotent tombstone checks আছে। Live deploy-এর আগে acknowledgement abuse/rate-limit আচরণ আলাদা করে পর্যালোচনা করতে হবে।
+- Worker-এর acknowledgement route-এ reset route থেকে পৃথক `MEMBER_PASSWORD_ACK_LIMITER` binding আছে (staging ও preview-এ আলাদা namespace); quota অতিক্রম করলে acknowledgement route fail-closed ভাবে 429 দেয়। এটি abuse control-এর একটি স্তর; live traffic-এ quota/ retry আচরণ পর্যবেক্ষণ এখনো হয়নি।
 
 ## Staging প্রস্তুতির ক্রম (কোনো secret এখানে পাঠাবেন না)
 
@@ -62,6 +62,6 @@ Firebase-এর official documentation অনুযায়ী custom/Worker-media
 4. Worker header-টি allowlist করে একই header হিসেবে সংশ্লিষ্ট callable request-এ forward করবে; callable-এ enforceAppCheck: true হবে। Reset এবং acknowledgement—দুই callable-ই একইভাবে enforce করবে।
 5. Emulator/fake tests ছাড়াও বাস্তব Staging Web App থেকে valid token, missing token, expired/invalid token—এই তিন অবস্থার end-to-end পরীক্ষা করতে হবে।
 
-এটি এখনো design note মাত্র; কোনো App Check provider, site key, token flow বা enforcement পরিবর্তন করা হয়নি। Site key/registered App ID না জেনে source code-এ অনুমানভিত্তিক মান বসানো যাবে না। Official references: https://firebase.google.com/docs/app-check/web/custom-resource ; https://firebase.google.com/docs/functions/callable-reference ; https://firebase.google.com/docs/app-check/cloud-functions ।
+এটি এখনো আংশিক প্রস্তুতি: Worker header forwarding যোগ হয়েছে, কিন্তু browser App Check SDK, registered App ID/site key, fresh token acquisition এবং real-token verification এখনো করা হয়নি; callable enforcement-ও বন্ধ। Site key/registered App ID না জেনে source code-এ অনুমানভিত্তিক মান বসানো যাবে না। Official references: https://firebase.google.com/docs/app-check/web/custom-resource ; https://firebase.google.com/docs/functions/callable-reference ; https://firebase.google.com/docs/app-check/cloud-functions ।
 
 Acknowledgement route-এর জন্য reset limiter-কে অন্ধভাবে reuse করা ঠিক হবে না: reset quota শেষ হলে password-save acknowledgement আটকে যেতে পারে। আলাদা acknowledgement abuse policy/Cloudflare limiter namespace নির্ধারণ করে, retry/idempotency বজায় রেখে test না করা পর্যন্ত deployment gate বহাল থাকবে।
