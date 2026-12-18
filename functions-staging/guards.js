@@ -20,7 +20,7 @@ function isValidLoginId(loginId) {
 }
 
 function isExpectedMemberIdentity(loginId, uid, email) {
-  if (!isValidLoginId(loginId) || typeof uid !== 'string' || !uid) return false;
+  if (!isValidLoginId(loginId) || typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return false;
   if (loginId === 'member01' && uid !== STAGING_MEMBER01_UID) return false;
   return email === `${loginId}@agrogami-test.firebaseapp.com`;
 }
