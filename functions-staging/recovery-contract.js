@@ -19,7 +19,11 @@ const NEXT = Object.freeze({
   completed: [],
   needs_review: []
 });
-const ALLOWED_RECORD_FIELDS = Object.freeze([\n  'projectId', 'uid', 'loginId', 'operationId', 'state', 'ciphertext', 'keyVersion',\n  'createdAt', 'expiresAt', 'sessionVersion', 'completedAt', 'acknowledgedAt'\n]);\nconst KEY_VERSION_PATTERN =
+const ALLOWED_RECORD_FIELDS = Object.freeze([
+  'projectId', 'uid', 'loginId', 'operationId', 'state', 'ciphertext', 'keyVersion',
+  'createdAt', 'expiresAt', 'sessionVersion', 'completedAt', 'acknowledgedAt'
+]);
+const KEY_VERSION_PATTERN =
   /^projects\/agrogami-test\/locations\/[a-z0-9-]+\/keyRings\/[A-Za-z0-9_-]+\/cryptoKeys\/[A-Za-z0-9_-]+\/cryptoKeyVersions\/[1-9][0-9]*$/;
 
 function isValidOperationId(value) {
