@@ -44,8 +44,7 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
       typeof randomBytesFn !== 'function' || typeof now !== 'function') {
     throw new TypeError('Invalid Staging RTDB recovery adapter dependencies.');
   }
-  if (typeof db.app?.options?.databaseURL === 'string' &&
-      db.app.options.databaseURL !== STAGING_DATABASE_URL) {
+  if (db.app?.options?.databaseURL !== STAGING_DATABASE_URL) {
     throw new TypeError('RTDB adapter refuses a non-Staging database URL.');
   }
 
