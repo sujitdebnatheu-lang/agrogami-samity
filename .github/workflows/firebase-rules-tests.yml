@@ -103,6 +103,13 @@ jobs:
         run: npm install --prefix functions-staging --no-audit --no-fund
       - name: Test staging Cloud KMS adapter integrity and identity binding
         run: node --test functions-staging/kms-password-adapter.test.cjs
+      - name: Load Staging callable exports with project pin enforced
+        run: |
+          GCLOUD_PROJECT=agrogami-test node -e "const f=require('./functions-staging/index.js'); if (typeof f.resetStagingMemberPassword !== 'function' || typeof f.acknowledgeStagingMemberPasswordReset !== 'function') process.exit(1)"
+          if GCLOUD_PROJECT=production node -e "require('./functions-staging/index.js')" >/dev/null 2>&1; then
+            echo "Staging Function unexpectedly loaded outside agrogami-test"
+            exit 1
+          fi
       - name: Test integrated Staging RTDB, KMS and Firebase recovery flow
         run: node --test functions-staging/recovery-integration.test.cjs
       - name: Validate isolated staging rules configuration
