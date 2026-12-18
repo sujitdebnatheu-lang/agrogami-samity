@@ -48,6 +48,7 @@ test('AAD is stable, ordered, versioned, and bound to the staging identity', () 
   assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, loginId: 'member28' }), TypeError);
   assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, operationId: 'short' }), TypeError);
   assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, uid: ' ' }), TypeError);
+  assert.throws(() => makeAdditionalAuthenticatedData({ ...identity, uid: 'uid/child' }), TypeError);
 });
 
 test('state machine allows only monotonic forward transitions', () => {
@@ -66,6 +67,7 @@ test('state machine allows only monotonic forward transitions', () => {
 test('encrypted record must match project, member, operation and complete KMS key resource', () => {
   assert.equal(validateEncryptedOperation(validRecord, identity), true);
   assert.equal(validateEncryptedOperation({ ...validRecord, uid: 'other' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, uid: 'uid/child' }, { ...identity, uid: 'uid/child' }), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, projectId: 'production' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, keyVersion: 'projects/production/locations/global/keyRings/x/cryptoKeys/y/cryptoKeyVersions/1' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, keyVersion: 'projects/agrogami-test/locations/global/cryptoKeys/password-reset' }, identity), false);
