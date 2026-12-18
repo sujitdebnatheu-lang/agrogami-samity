@@ -26,7 +26,7 @@ function sameIdentity(record, expected) {
     record.operationId === expected.operationId;
 }
 
-function sameImmutableFields(current, previous) {
+function hasOnlyOperationFields(record) {\n  const allowed = new Set([\n    'projectId', 'uid', 'loginId', 'operationId', 'state', 'ciphertext',\n    'keyVersion', 'createdAt', 'expiresAt', 'sessionVersion', 'completedAt', 'acknowledgedAt'\n  ]);\n  return isPlainObject(record) && Object.keys(record).every((key) => allowed.has(key));\n}\n\nfunction sameImmutableFields(current, previous) {
   const fields = [
     'projectId', 'uid', 'loginId', 'operationId', 'ciphertext',
     'keyVersion', 'createdAt', 'expiresAt', 'sessionVersion'
@@ -60,7 +60,7 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
   }
 
   async function createIfAbsent(candidate) {
-    if (!isValidIdentity(candidate) || !validateEncryptedOperation(candidate, candidate)) {
+    if (!isValidIdentity(candidate) || !hasOnlyOperationFields(candidate) || !validateEncryptedOperation(candidate, candidate)) {
       throw new TypeError('Invalid encrypted Staging recovery record.');
     }
     const ref = operationRef(candidate);
