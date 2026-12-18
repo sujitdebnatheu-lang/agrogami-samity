@@ -119,7 +119,7 @@ The concrete RTDB adapter now claims `secure_v2/passwordResetActiveOperations/{u
 
 This is deliberately fail-closed: an expired or `needs_review` operation keeps the active slot until an administrator resolves it through a separately reviewed recovery procedure. The active slot and operation record are two sequential RTDB transactions, not one cross-path atomic transaction; if the second write fails, the slot remains claimed so a retry with the same operation ID can resume, while a different operation ID cannot start.
 
-The latest CI run (`#647`, commit `36eed3bd0c64830caf00af5c60aa99d815b75699`) passed the staging callable syntax/guard tests, RTDB adapter tests, recovery contract/orchestrator tests, KMS fake-client tests, combined fake RTDB/KMS/Firebase integration test, Staging Rules emulator, database Rules emulator, and full Auth/Migration emulator tests. This is emulator/fake-client verification only; no live Firebase or Cloud KMS call has been made.
+The latest CI run (`#652`, commit `ede6bef6954a8eddc24e3c64ef9302f289682e87`) passed the staging callable syntax/guard tests, callable module-load test with a negative wrong-project check, RTDB adapter tests, recovery contract/orchestrator tests, KMS fake-client tests, combined fake RTDB/KMS/Firebase integration test, Staging Rules emulator, database Rules emulator, and full Auth/Migration emulator tests. This is emulator/fake-client verification only; no live Firebase or Cloud KMS call has been made.
 
 
 ## Callable source wiring (not deployed)
