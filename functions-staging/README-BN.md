@@ -29,4 +29,4 @@
 - Acknowledgement ciphertext ও key-version মুছে, completed tombstone রেখে এবং matching active slot release করে; retry-তে slot release আবার চেষ্টা হয়। পুরোনো operation ID দিয়ে নতুন password তৈরি করা যায় না।
 - `index.js`-এর `resetStagingMemberPassword` ও `acknowledgeStagingMemberPasswordReset` callable এখন recovery orchestrator, RTDB adapter এবং KMS adapter ব্যবহার করে। Reset request-এ canonical 32-byte base64url `operationId` বাধ্যতামূলক; retry-তে একই ID দিতে হবে।
 - Runtime configuration-এ `STAGING_PASSWORD_RESET_KMS_KEY` নামে শুধু Staging CryptoKey resource path দিতে হবে (এটি key material নয়)। Key/API/IAM প্রস্তুত না থাকলে callable fail-closed থাকে।
-- Fake RTDB/Auth/KMS ও combined integration tests যোগ হয়েছে। GitHub Actions Run #647 সফল; বাস্তব Firebase বা KMS-এ কোনো কল করা হয়নি।
+- Fake RTDB/Auth/KMS ও combined integration tests যোগ হয়েছে। GitHub Actions Run #652 সফল; callable module load ও wrong-project rejection test-ও সফল; বাস্তব Firebase বা KMS-এ কোনো কল করা হয়নি।
