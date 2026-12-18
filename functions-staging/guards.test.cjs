@@ -39,6 +39,7 @@ test('member identity guard pins member01 and requires staging email domain', ()
   assert.equal(isExpectedMemberIdentity('member01', STAGING_MEMBER01_UID, 'member01@agrogami-test.firebaseapp.com'), true);
   assert.equal(isExpectedMemberIdentity('member01', 'other-uid', 'member01@agrogami-test.firebaseapp.com'), false);
   assert.equal(isExpectedMemberIdentity('member02', 'member02-uid', 'member02@agrogami-test.firebaseapp.com'), true);
+  assert.equal(isExpectedMemberIdentity('member02', 'member02/child', 'member02@agrogami-test.firebaseapp.com'), false);
   assert.equal(isExpectedMemberIdentity('member02', 'member02-uid', 'member02@agrogami-shromik-samity.firebaseapp.com'), false);
 });
 
