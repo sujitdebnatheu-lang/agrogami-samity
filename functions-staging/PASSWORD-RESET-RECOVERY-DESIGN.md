@@ -111,3 +111,12 @@ The recovery contract now treats acknowledgement as a terminal tombstone:
 - the same acknowledged operation ID is rejected for another password reset, preventing a deleted record from being mistaken for a new operation.
 
 The RTDB adapter must implement this as one transaction and preserve the tombstone. It must not remove the entire operation node.
+
+
+## Implemented per-member active-operation slot (not deployed)
+
+The concrete RTDB adapter now claims `secure_v2/passwordResetActiveOperations/{uid}` transactionally before creating the encrypted operation record. The slot binds the staging project, member UID, login ID and operation ID. A different operation ID for that member is rejected while the slot exists, including while a completed password is awaiting acknowledgement. The slot is released only after the completed record is converted to its replay-preventing tombstone. If the tombstone write succeeds but slot release fails, repeating the acknowledgement safely retries the release. A stale operation ID cannot rotate session metadata while another operation owns the slot.
+
+This is deliberately fail-closed: an expired or `needs_review` operation keeps the active slot until an administrator resolves it through a separately reviewed recovery procedure. The active slot and operation record are two sequential RTDB transactions, not one cross-path atomic transaction; if the second write fails, the slot remains claimed so a retry with the same operation ID can resume, while a different operation ID cannot start.
+
+The latest CI run (`#636`, commit `4135a700cae0e3f4d2eb45cc6830dc048831f76a`) passed the RTDB adapter tests, combined fake RTDB/KMS/Firebase integration test, Staging Rules emulator, database Rules emulator, and full Auth/Migration emulator tests. This is emulator/fake-client verification only; no live Firebase or Cloud KMS call has been made.
