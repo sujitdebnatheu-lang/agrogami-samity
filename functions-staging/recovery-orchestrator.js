@@ -97,7 +97,7 @@ async function runPasswordResetRecovery({
 
   if (record.state === 'prepared') {
     // Must be idempotent: the same operation ID always returns the same session version.
-    const sessionVersion = await adapters.rotateSessionVersion(expected.uid, expected.operationId);
+    const sessionVersion = await adapters.rotateSessionVersion(expected.uid, expected.operationId, expected.loginId);
     if (typeof sessionVersion !== 'string' || !/^[a-f0-9]{32}$/.test(sessionVersion)) {
       throw new Error('Session version rotation could not be verified.');
     }
@@ -114,11 +114,11 @@ async function runPasswordResetRecovery({
     if (!Number.isSafeInteger(validAfter) || validAfter <= 0) {
       throw new Error('Firebase token revocation time could not be verified.');
     }
-    await adapters.storeRevokeTime(expected.uid, validAfter, expected.operationId, record.sessionVersion);
+    await adapters.storeRevokeTime(expected.uid, validAfter, expected.operationId, record.sessionVersion, expected.loginId);
     record = await advanceChecked(adapters, expected, record, 'sessions_revoked');
   }
   if (record.state === 'sessions_revoked') {
-    await adapters.setForcedPasswordChangeClaims(expected.uid, expected.operationId, record.sessionVersion);
+    await adapters.setForcedPasswordChangeClaims(expected.uid, expected.operationId, record.sessionVersion, expected.loginId);
     record = await advanceChecked(adapters, expected, record, 'completed', { completedAt: now });
   }
 
