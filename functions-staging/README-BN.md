@@ -51,3 +51,17 @@
 6. KMS key resource path-টি non-secret Function configuration `STAGING_PASSWORD_RESET_KMS_KEY` হিসেবে বসাতে হবে। এটি এখনো configure করা হয়নি।
 7. App Check flow এবং acknowledgement rate limiting সমাধান/পর্যালোচনা না হওয়া পর্যন্ত deploy নয়।
 8. সব IAM/configuration পরিবর্তন আলাদা করে অনুমোদিত ও যাচাই হওয়ার পরই Staging deploy এবং পরীক্ষামূলক member01 end-to-end test বিবেচনা করা যাবে। Production-এ কোনো পদক্ষেপ নয়।
+
+## App Check flow — official protocol review
+
+Firebase-এর official documentation অনুযায়ী custom/Worker-mediated backend-এ client-কে App Check token সংগ্রহ করে request header-এ পাঠাতে হয়; backend-কে token যাচাই করতে হয়। Callable protocol-এ X-Firebase-AppCheck header পাঠালে Firebase callable নিজেই token যাচাই করে। তাই এই প্রকল্পে সম্ভাব্য নিরাপদ flow হবে:
+
+1. Staging web client-এ Firebase App Check Web SDK ও অনুমোদিত reCAPTCHA Enterprise provider initialize করতে হবে; Firebase Console-এ Staging Web App/App ID ও site key সঠিকভাবে register/configure করতে হবে।
+2. Reset এবং acknowledgement request-এর আগে client SDK থেকে fresh App Check token নিতে হবে (getToken); token URL, sessionStorage, logs বা Durable Object state-এ রাখা যাবে না।
+3. Client token-টি শুধু X-Firebase-AppCheck header-এ Worker-এ পাঠাবে।
+4. Worker header-টি allowlist করে একই header হিসেবে সংশ্লিষ্ট callable request-এ forward করবে; callable-এ enforceAppCheck: true হবে। Reset এবং acknowledgement—দুই callable-ই একইভাবে enforce করবে।
+5. Emulator/fake tests ছাড়াও বাস্তব Staging Web App থেকে valid token, missing token, expired/invalid token—এই তিন অবস্থার end-to-end পরীক্ষা করতে হবে।
+
+এটি এখনো design note মাত্র; কোনো App Check provider, site key, token flow বা enforcement পরিবর্তন করা হয়নি। Site key/registered App ID না জেনে source code-এ অনুমানভিত্তিক মান বসানো যাবে না। Official references: https://firebase.google.com/docs/app-check/web/custom-resource ; https://firebase.google.com/docs/functions/callable-reference ; https://firebase.google.com/docs/app-check/cloud-functions ।
+
+Acknowledgement route-এর জন্য reset limiter-কে অন্ধভাবে reuse করা ঠিক হবে না: reset quota শেষ হলে password-save acknowledgement আটকে যেতে পারে। আলাদা acknowledgement abuse policy/Cloudflare limiter namespace নির্ধারণ করে, retry/idempotency বজায় রেখে test না করা পর্যন্ত deployment gate বহাল থাকবে।
