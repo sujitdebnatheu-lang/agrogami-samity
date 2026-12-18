@@ -79,6 +79,20 @@ function fixture(databaseURL) {
   return { db, auth, authCalls, adapter };
 }
 
+async function createPrepared(adapter, overrides = {}) {
+  const record = {
+    ...identity,
+    state: 'prepared',
+    ciphertext: 'encrypted-only',
+    keyVersion,
+    createdAt: 1000,
+    expiresAt: 90000,
+    ...overrides
+  };
+  await adapter.createIfAbsent(record);
+  return record;
+}
+
 async function createCompleted(adapter) {
   const record = {
     ...identity,
