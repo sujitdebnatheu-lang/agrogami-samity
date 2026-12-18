@@ -142,15 +142,37 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
 
   async function markNeedsReview(expected, previous) {
     if (!isValidIdentity(expected) || !sameIdentity(previous, expected) ||
-        !canAdvanceState(previous.state, 'needs_review')) {
+        !canAdvanceState(previous.state, 'needs_review') ||
+        !validateEncryptedOperation(previous, expected)) {
       throw new TypeError('Invalid Staging recovery review request.');
     }
     const ref = operationRef(expected);
-    await ref.transaction((current) => {
-      if (!sameIdentity(current, expected) || !hasOnlyOperationFields(current) ||
-          current.state !== previous.state || !sameImmutableFields(current, previous)) return;
+    let conflict = false;
+    const result = await ref.transaction((current) => {
+      if (!sameIdentity(current, expected) || !hasOnlyOperationFields(current)) {
+        conflict = true;
+        return;
+      }
+      // A retry after a successful transaction is harmless.
+      if (current.state === 'needs_review') {
+        if (sameImmutableFields(current, previous) && validateEncryptedOperation(current, expected)) return current;
+        conflict = true;
+        return;
+      }
+      if (current.state !== previous.state || !sameImmutableFields(current, previous) ||
+          !validateEncryptedOperation(current, expected)) {
+        conflict = true;
+        return;
+      }
       return { ...current, state: 'needs_review' };
     }, undefined, false);
+    const saved = result.snapshot.val();
+    if (!saved || conflict || saved.state !== 'needs_review' ||
+        !sameIdentity(saved, expected) || !sameImmutableFields(saved, previous) ||
+        !validateEncryptedOperation(saved, expected)) {
+      throw new Error('Staging recovery review state was not durably stored.');
+    }
+    return saved;
   }
 
   async function rotateSessionVersion(uid, operationId) {
