@@ -228,7 +228,7 @@ test('revoke-time write is bound to the exact operation and session version', as
   await f.adapter.storeRevokeTime(identity.uid, 5000, identity.operationId, version, identity.loginId);
   await assert.rejects(
     f.adapter.storeRevokeTime(identity.uid, 6000, 'B'.repeat(43), version, identity.loginId),
-    /not durably stored/
+    /active member reset slot/
   );
   await assert.rejects(
     f.adapter.storeRevokeTime(identity.uid, 6000, identity.operationId, 'c'.repeat(32), identity.loginId),
@@ -267,6 +267,6 @@ test('Firebase Auth actions and claims preserve existing claims and enforce oper
   assert.equal(claimCall[2].sessionVersion, version);
   await assert.rejects(
     f.adapter.setForcedPasswordChangeClaims(identity.uid, 'B'.repeat(43), version, identity.loginId),
-    /does not match/
+    /active member reset slot/
   );
 });
