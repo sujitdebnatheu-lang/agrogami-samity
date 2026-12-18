@@ -103,7 +103,7 @@ jobs:
         run: npm install --prefix functions-staging --no-audit --no-fund
       - name: Test staging Cloud KMS adapter integrity and identity binding
         run: node --test functions-staging/kms-password-adapter.test.cjs
-      - name: Validate isolated staging rules configuration
+      - name: Test integrated Staging RTDB, KMS and Firebase recovery flow\n        run: node --test functions-staging/recovery-integration.test.cjs\n      - name: Validate isolated staging rules configuration
         run: node preflight-staging-rules.js
       - name: Run staging database rules tests in emulator
         run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "RTDB_TEST_ADMIN_UID=atR4dDcwKbOwdIBmu1MbA7jRQhs2 RTDB_RULES_FILE=database.rules.staging.json node --test tests/database.rules.test.mjs"
