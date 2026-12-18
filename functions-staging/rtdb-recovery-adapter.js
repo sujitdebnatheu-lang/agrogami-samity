@@ -13,6 +13,7 @@ const {
 const STAGING_DATABASE_URL = 'https://agrogami-test-default-rtdb.firebaseio.com';
 const STAGING_ROOT = 'agrogami_shromik_samity/secure_v2';
 const RECOVERY_ROOT = STAGING_ROOT + '/passwordResetOperations';
+const ACTIVE_RECOVERY_ROOT = STAGING_ROOT + '/passwordResetActiveOperations';
 
 function isPlainObject(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -56,6 +57,38 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
     throw new TypeError('RTDB adapter refuses a non-Staging database URL.');
   }
 
+  function activeOperationRef(uid) {
+    if (typeof uid !== 'string' || !uid.trim()) throw new TypeError('Invalid Staging active-operation UID.');
+    return db.ref(`${ACTIVE_RECOVERY_ROOT}/${uid}`);
+  }
+
+  async function assertActiveOperation(identity) {
+    const current = (await activeOperationRef(identity.uid).get()).val();
+    if (!isPlainObject(current) || current.projectId !== 'agrogami-test' ||
+        current.uid !== identity.uid || current.loginId !== identity.loginId ||
+        current.operationId !== identity.operationId) {
+      throw new Error('Staging recovery operation does not own the active member reset slot.');
+    }
+  }
+
+  async function releaseActiveOperation(identity) {
+    const ref = activeOperationRef(identity.uid);
+    let conflict = false;
+    const result = await ref.transaction((current) => {
+      if (current === null || current === undefined) return null;
+      if (!isPlainObject(current) || current.projectId !== 'agrogami-test' ||
+          current.uid !== identity.uid || current.loginId !== identity.loginId ||
+          current.operationId !== identity.operationId) {
+        conflict = true;
+        return;
+      }
+      return null;
+    }, undefined, false);
+    if (conflict || (!result.committed && result.snapshot.val() !== null)) {
+      throw new Error('Staging active recovery slot could not be safely released.');
+    }
+  }
+
   function operationRef(identity) {
     if (!isValidIdentity(identity)) throw new TypeError('Invalid Staging recovery identity.');
     return db.ref(`${RECOVERY_ROOT}/${identity.uid}/${identity.operationId}`);
@@ -71,6 +104,31 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
     if (!isValidIdentity(candidate) || !hasOnlyOperationFields(candidate) || !validateEncryptedOperation(candidate, candidate)) {
       throw new TypeError('Invalid encrypted Staging recovery record.');
     }
+    const activeRef = activeOperationRef(candidate.uid);
+    let activeConflict = false;
+    const activeResult = await activeRef.transaction((current) => {
+      if (current !== null && current !== undefined) {
+        if (isPlainObject(current) && current.projectId === 'agrogami-test' &&
+            current.uid === candidate.uid && current.loginId === candidate.loginId &&
+            current.operationId === candidate.operationId) return current;
+        activeConflict = true;
+        return;
+      }
+      return {
+        projectId: candidate.projectId,
+        uid: candidate.uid,
+        loginId: candidate.loginId,
+        operationId: candidate.operationId,
+        createdAt: candidate.createdAt,
+        expiresAt: candidate.expiresAt
+      };
+    }, undefined, false);
+    const active = activeResult.snapshot.val();
+    if (activeConflict || !active || active.operationId !== candidate.operationId ||
+        active.loginId !== candidate.loginId || active.uid !== candidate.uid) {
+      throw new Error('Another Staging password-reset operation is active for this member.');
+    }
+
     const ref = operationRef(candidate);
     const result = await ref.transaction((current) => {
       if (current !== null && current !== undefined) return;
@@ -175,11 +233,15 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
     return saved;
   }
 
-  async function rotateSessionVersion(uid, operationId) {
+  async function rotateSessionVersion(uid, operationId, loginId) {
     if (typeof uid !== 'string' || !uid.trim() ||
         typeof operationId !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(operationId)) {
       throw new TypeError('Invalid Staging session-version rotation identity.');
     }
+    if (typeof loginId !== 'string' || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
+      throw new TypeError('Invalid Staging session-version login ID.');
+    }
+    await assertActiveOperation({ uid, loginId, operationId });
     const ref = db.ref(`${STAGING_ROOT}/sessionMetadata/${uid}`);
     const proposed = randomBytesFn(16).toString('hex');
     const result = await ref.transaction((current) => {
@@ -217,12 +279,16 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
     return Math.floor(parsed / 1000);
   }
 
-  async function storeRevokeTime(uid, validAfter, operationId, sessionVersion) {
+  async function storeRevokeTime(uid, validAfter, operationId, sessionVersion, loginId) {
     if (typeof uid !== 'string' || !uid || !Number.isSafeInteger(validAfter) || validAfter <= 0 ||
         typeof operationId !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(operationId) ||
         typeof sessionVersion !== 'string' || !/^[a-f0-9]{32}$/.test(sessionVersion)) {
       throw new TypeError('Invalid Staging revoke-time update.');
     }
+    if (typeof loginId !== 'string' || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
+      throw new TypeError('Invalid Staging revoke-time login ID.');
+    }
+    await assertActiveOperation({ uid, loginId, operationId });
     const ref = db.ref(`${STAGING_ROOT}/sessionMetadata/${uid}`);
     const result = await ref.transaction((current) => {
       if (!isPlainObject(current) || current.sessionOperationId !== operationId ||
@@ -236,12 +302,16 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
     }
   }
 
-  async function setForcedPasswordChangeClaims(uid, operationId, sessionVersion) {
+  async function setForcedPasswordChangeClaims(uid, operationId, sessionVersion, loginId) {
     if (typeof uid !== 'string' || !uid ||
         typeof operationId !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(operationId) ||
         typeof sessionVersion !== 'string' || !/^[a-f0-9]{32}$/.test(sessionVersion)) {
       throw new TypeError('Invalid Staging forced-password-change claim request.');
     }
+    if (typeof loginId !== 'string' || !/^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(loginId)) {
+      throw new TypeError('Invalid Staging forced-password-change login ID.');
+    }
+    await assertActiveOperation({ uid, loginId, operationId });
     const metadata = (await db.ref(`${STAGING_ROOT}/sessionMetadata/${uid}`).get()).val();
     if (!metadata || metadata.sessionOperationId !== operationId ||
         metadata.sessionVersion !== sessionVersion) {
@@ -283,6 +353,7 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
         !sameIdentity(saved, expected)) {
       throw new Error('Staging credential tombstone was not durably stored.');
     }
+    await releaseActiveOperation(expected);
     return saved;
   }
 
@@ -307,5 +378,6 @@ module.exports = {
   STAGING_DATABASE_URL,
   STAGING_ROOT,
   RECOVERY_ROOT,
+  ACTIVE_RECOVERY_ROOT,
   createRtdbRecoveryAdapter
 };
