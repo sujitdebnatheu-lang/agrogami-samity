@@ -1,7 +1,7 @@
 'use strict';
 
 // Concrete Firebase Admin RTDB adapter for the agrogami-test recovery flow.
-// This module is deliberately not wired into the callable Function yet.
+// This module is wired only by functions-staging/index.js and remains Staging-only.
 
 const { randomBytes } = require('node:crypto');
 const {
