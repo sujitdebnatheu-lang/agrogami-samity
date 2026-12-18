@@ -72,7 +72,7 @@ test('encrypted record must match project, member, operation and complete KMS ke
   assert.equal(validateEncryptedOperation({ ...validRecord, keyVersion: 'projects/agrogami-test/locations/global/keyRings/staging/cryptoKeys/password-reset/cryptoKeyVersions/0' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, ciphertext: '' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, temporaryPassword: 'do-not-store' }, identity), false);
-  assert.equal(validateEncryptedOperation({ ...validRecord, password: 'do-not-store' }, identity), false);
+  assert.equal(validateEncryptedOperation({ ...validRecord, password: 'do-not-store' }, identity), false);\n  assert.equal(validateEncryptedOperation({ ...validRecord, unexpectedMetadata: 'not-allowed' }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, expiresAt: 999 }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, completedAt: 9500 }, identity), false);
   assert.equal(validateEncryptedOperation({ ...validRecord, state: 'sessions_revoked' }, identity), false);
