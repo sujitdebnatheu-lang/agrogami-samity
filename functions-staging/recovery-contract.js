@@ -39,7 +39,7 @@ function isValidOperationId(value) {
 function isValidIdentity(identity) {
   return Boolean(identity &&
     identity.projectId === 'agrogami-test' &&
-    typeof identity.uid === 'string' && identity.uid.trim().length > 0 &&
+    typeof identity.uid === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(identity.uid) &&
     /^member(?:0[1-9]|1[0-9]|2[0-7])$/.test(identity.loginId) &&
     isValidOperationId(identity.operationId));
 }
