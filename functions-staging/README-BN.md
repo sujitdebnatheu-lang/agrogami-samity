@@ -18,3 +18,14 @@
 এই ফাইলগুলো কেবল Draft PR-এর source। কোনো Function deploy করা হয়নি, Firebase rules publish করা হয়নি এবং কোনো সদস্যের পাসওয়ার্ড পরিবর্তন করা হয়নি।
 
 বর্তমান `agrogami-test-worker` service account-এর `Firebase Authentication Admin` role আছে, কিন্তু `Firebase Realtime Database Admin` role নেই। Function deploy করার আগে শুধু এই Staging service account-এ Realtime Database access role যোগ করার অনুমোদন প্রয়োজন; এখনো কোনো IAM role যোগ করা হয়নি। Worker-কে এই callable endpoint-এ সংযুক্ত করার পরিবর্তন আলাদা Draft PR-এ আছে এবং সেটিও deploy করা হয়নি।
+
+
+## Staging RTDB recovery adapter (implemented, not connected)
+
+- `rtdb-recovery-adapter.js` কেবল নির্দিষ্ট `agrogami-test` RTDB URL গ্রহণ করে।
+- Recovery operation রেকর্ড `secure_v2/passwordResetOperations/{uid}/{operationId}` পথে transaction দিয়ে create-if-absent হয়।
+- State পরিবর্তনে compare-and-set ব্যবহার হয়; identity, ciphertext, KMS key version, expiry এবং session version অপরিবর্তিত থাকে।
+- Session version একই operation ID-তে পুনরায় চেষ্টা করলে একই মান ফেরত দেয়; revoke-time update-ও একই operation ID ও session version-এর সঙ্গে বাঁধা।
+- Acknowledgement ciphertext ও key-version মুছে, কিন্তু completed tombstone রেখে দেয়—তাই পুরোনো operation ID দিয়ে নতুন password তৈরি করা যায় না।
+- Firebase Auth update/revoke/claims এবং KMS encrypt/decrypt adapter-এর সঙ্গে যুক্ত করার interface আছে; কিন্তু এই adapter এখনো `index.js`-এ wire করা হয়নি।
+- Fake RTDB/Auth/KMS tests যোগ হয়েছে। CI শেষ না হওয়া পর্যন্ত test pass দাবি করা হচ্ছে না; বাস্তব Firebase বা KMS-এ কোনো কল করা হয়নি।
