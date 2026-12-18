@@ -159,6 +159,23 @@ test('compare-and-set refuses stale state and preserves immutable encrypted fiel
   );
 });
 
+test('needs-review transition is durably verified and safely idempotent', async () => {
+  const f = fixture();
+  const prepared = {
+    ...identity, state: 'prepared', ciphertext: 'encrypted-only', keyVersion,
+    createdAt: 1000, expiresAt: 90000
+  };
+  await f.adapter.createIfAbsent(prepared);
+  const first = await f.adapter.markNeedsReview(identity, prepared);
+  assert.equal(first.state, 'needs_review');
+  const repeated = await f.adapter.markNeedsReview(identity, prepared);
+  assert.deepEqual(repeated, first);
+  await assert.rejects(
+    f.adapter.markNeedsReview(identity, { ...prepared, ciphertext: 'tampered' }),
+    /review request/
+  );
+});
+
 test('revoke-time write is bound to the exact operation and session version', async () => {
   const f = fixture();
   const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
