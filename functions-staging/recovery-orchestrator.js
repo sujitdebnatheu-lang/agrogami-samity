@@ -114,7 +114,7 @@ async function runPasswordResetRecovery({
     if (!Number.isSafeInteger(validAfter) || validAfter <= 0) {
       throw new Error('Firebase token revocation time could not be verified.');
     }
-    await adapters.storeRevokeTime(expected.uid, validAfter);
+    await adapters.storeRevokeTime(expected.uid, validAfter, expected.operationId, record.sessionVersion);
     record = await advanceChecked(adapters, expected, record, 'sessions_revoked');
   }
   if (record.state === 'sessions_revoked') {
