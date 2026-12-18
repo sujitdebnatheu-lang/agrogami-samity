@@ -1,8 +1,8 @@
 'use strict';
 
-// Adapter-driven recovery orchestration. This is NOT wired into index.js yet.
-// Production adapters must provide atomic persistence, KMS AAD binding, and
-// idempotent Firebase operations. No plaintext credential is persisted here.
+// Adapter-driven recovery orchestration wired into the isolated Staging callable.
+// The concrete adapters enforce RTDB transaction/CAS semantics, KMS AAD binding,
+// and idempotent Firebase operations. No plaintext credential is persisted here.
 
 const { isValidIdentity, canAdvanceState, validateEncryptedOperation, mayAcknowledge } = require('./recovery-contract');
 
