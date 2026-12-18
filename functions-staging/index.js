@@ -5,20 +5,29 @@ const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
 const { randomBytes } = require('node:crypto');
+const { KeyManagementServiceClient } = require('@google-cloud/kms');
+const crc32c = require('fast-crc32c');
 const {
   STAGING_PROJECT_ID,
   isAllowedProject,
   isAuthorizedAdmin,
   isValidLoginId,
   isExpectedMemberIdentity,
-  isMatchingMemberMap,
-  isDefinitePasswordUpdateRejection
+  isMatchingMemberMap
 } = require('./guards');
+const { isValidOperationId } = require('./recovery-contract');
+const { createKmsPasswordAdapter } = require('./kms-password-adapter');
+const { createRtdbRecoveryAdapter } = require('./rtdb-recovery-adapter');
+const {
+  runPasswordResetRecovery,
+  acknowledgePasswordReset
+} = require('./recovery-orchestrator');
 
 const DATABASE_URL = 'https://agrogami-test-default-rtdb.firebaseio.com';
 const ROOT = 'agrogami_shromik_samity/secure_v2';
 const LOCK_LEASE_MS = 5 * 60 * 1000;
 const FUNCTION_TIMEOUT_SECONDS = 120;
+const KMS_KEY_ENV = 'STAGING_PASSWORD_RESET_KMS_KEY';
 
 // This source is deliberately deployable only to the isolated staging project.
 if (!isAllowedProject(process.env.GCLOUD_PROJECT)) {
@@ -29,6 +38,22 @@ const app = initializeApp({
   projectId: STAGING_PROJECT_ID,
   databaseURL: DATABASE_URL
 }, 'agrogami-staging-password-reset');
+
+let kmsClient;
+
+function getRecoveryAdapters(db, auth) {
+  const keyName = process.env[KMS_KEY_ENV];
+  if (typeof keyName !== 'string' || !keyName.trim()) {
+    throw new HttpsError('failed-precondition', 'Staging Cloud KMS key is not configured.');
+  }
+  try {
+    if (!kmsClient) kmsClient = new KeyManagementServiceClient();
+    const kms = createKmsPasswordAdapter({ client: kmsClient, crc32c, keyName });
+    return createRtdbRecoveryAdapter({ db, auth, kms });
+  } catch (_) {
+    throw new HttpsError('failed-precondition', 'Staging password-reset recovery dependencies are not configured.');
+  }
+}
 
 async function acquireLock(db, uid) {
   const ref = db.ref(`${ROOT}/passwordResetLocks/${uid}`);
@@ -42,7 +67,7 @@ async function acquireLock(db, uid) {
   }
   return async () => {
     try {
-      // Release atomically: a read followed by remove could delete a newer owner's lock.
+      // Release atomically: never delete a newer owner's lock.
       await ref.transaction((current) => {
         if (!current || current.owner !== owner) return;
         return null;
@@ -53,31 +78,13 @@ async function acquireLock(db, uid) {
   };
 }
 
-exports.resetStagingMemberPassword = onCall({
-  region: 'us-central1',
-  serviceAccount: 'agrogami-test-worker@agrogami-test.iam.gserviceaccount.com',
-  enforceAppCheck: false,
-  timeoutSeconds: FUNCTION_TIMEOUT_SECONDS
-}, async (request) => {
-  if (!isAllowedProject(process.env.GCLOUD_PROJECT)) {
-    throw new HttpsError('failed-precondition', 'এই Function শুধু Staging প্রকল্পে চলতে পারবে।');
-  }
-  if (!isAuthorizedAdmin(request)) {
-    throw new HttpsError('permission-denied', 'শুধু Staging অ্যাডমিন এই কাজ করতে পারবেন।');
-  }
-
-  const loginId = request.data && request.data.loginId;
-  if (!isValidLoginId(loginId)) {
-    throw new HttpsError('invalid-argument', 'member01 থেকে member27 পর্যন্ত সঠিক লগইন আইডি দিন।');
-  }
-
-  const auth = getAuth(app);
-  const db = getDatabase(app);
+async function resolveStagingMember(loginId, auth, db) {
   const uidSnapshot = await db.ref(`${ROOT}/memberUidMap/${loginId}`).get();
   const uid = uidSnapshot.val();
   if (typeof uid !== 'string' || !uid.trim()) {
     throw new HttpsError('failed-precondition', 'Staging সদস্য UID ম্যাপ পাওয়া যায়নি।');
   }
+
   const userMapSnapshot = await db.ref(`${ROOT}/userMap/${uid}`).get();
   if (!isMatchingMemberMap(userMapSnapshot.val(), loginId)) {
     throw new HttpsError('failed-precondition', 'Staging সদস্যের UID ও login ID mapping মেলেনি।');
@@ -92,74 +99,91 @@ exports.resetStagingMemberPassword = onCall({
   if (!isExpectedMemberIdentity(loginId, uid, user.email) || user.disabled) {
     throw new HttpsError('failed-precondition', 'সদস্যের Staging পরিচয় বা অ্যাকাউন্টের অবস্থা মেলেনি।');
   }
+  return uid;
+}
 
+function assertResetRequest(request) {
+  if (!isAuthorizedAdmin(request)) {
+    throw new HttpsError('permission-denied', 'শুধু Staging অ্যাডমিন এই কাজ করতে পারবেন।');
+  }
+  const data = request.data && typeof request.data === 'object' ? request.data : {};
+  if (!isValidLoginId(data.loginId)) {
+    throw new HttpsError('invalid-argument', 'member01 থেকে member27 পর্যন্ত সঠিক লগইন আইডি দিন।');
+  }
+  if (!isValidOperationId(data.operationId)) {
+    throw new HttpsError('invalid-argument', 'একটি বৈধ ৩২-বাইট operation ID দিন; retry-তে একই ID ব্যবহার করতে হবে।');
+  }
+  return { loginId: data.loginId, operationId: data.operationId };
+}
+
+exports.resetStagingMemberPassword = onCall({
+  region: 'us-central1',
+  serviceAccount: 'agrogami-test-worker@agrogami-test.iam.gserviceaccount.com',
+  enforceAppCheck: false,
+  timeoutSeconds: FUNCTION_TIMEOUT_SECONDS
+}, async (request) => {
+  if (!isAllowedProject(process.env.GCLOUD_PROJECT)) {
+    throw new HttpsError('failed-precondition', 'এই Function শুধু Staging প্রকল্পে চলতে পারবে।');
+  }
+
+  const { loginId, operationId } = assertResetRequest(request);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+  const uid = await resolveStagingMember(loginId, auth, db);
   const releaseLock = await acquireLock(db, uid);
+
   try {
-    const sessionRef = db.ref(`${ROOT}/sessionMetadata/${uid}`);
-    const previousMetadata = (await sessionRef.get()).val();
-    const sessionVersion = randomBytes(16).toString('hex');
-    const preliminaryRevokeTime = Math.floor(Date.now() / 1000);
-    const sessionWrite = await sessionRef.transaction((current) => ({
-      ...(current || {}),
-      sessionVersion,
-      revokeTime: preliminaryRevokeTime
-    }), undefined, false);
-    if (!sessionWrite.committed) {
-      throw new HttpsError('aborted', 'সেশন নিরাপত্তা তথ্য সংরক্ষণ করা যায়নি।');
-    }
-
-    const temporaryPassword = randomBytes(24).toString('base64url');
-    try {
-      await auth.updateUser(uid, { password: temporaryPassword });
-    } catch (error) {
-      if (isDefinitePasswordUpdateRejection(error)) {
-        const rollback = await sessionRef.transaction((current) => {
-          if (!current || current.sessionVersion !== sessionVersion) return;
-          const restored = { ...current };
-          for (const field of ['sessionVersion', 'revokeTime']) {
-            if (previousMetadata && Object.prototype.hasOwnProperty.call(previousMetadata, field)) {
-              restored[field] = previousMetadata[field];
-            } else {
-              delete restored[field];
-            }
-          }
-          return Object.keys(restored).length ? restored : null;
-        }, undefined, false);
-        if (!rollback.committed) {
-          throw new HttpsError('internal', 'পাসওয়ার্ড পরিবর্তন ব্যর্থ; সেশন rollback নিরাপদে সম্পন্ন হয়নি।');
-        }
-        throw new HttpsError('invalid-argument', 'Firebase পাসওয়ার্ড পরিবর্তন গ্রহণ করেনি; আগের সেশন ফিরিয়ে দেওয়া হয়েছে।');
-      }
-      // An ambiguous network error may mean Firebase already changed the password.
-      // Keep old sessions blocked and require an administrator to verify/retry.
-      throw new HttpsError('unavailable', 'Staging Firebase পাসওয়ার্ড পরিবর্তনের ফল নিশ্চিত করা যায়নি; পুরোনো সেশন চালু করা হয়নি।');
-    }
-
-    await auth.revokeRefreshTokens(uid);
-    const revokedUser = await auth.getUser(uid);
-    const validAfter = Date.parse(revokedUser.tokensValidAfterTime);
-    if (!Number.isFinite(validAfter)) {
-      throw new HttpsError('internal', 'পুরোনো সেশন বাতিলের সময় যাচাই করা যায়নি।');
-    }
-    await sessionRef.child('revokeTime').set(
-      Math.max(preliminaryRevokeTime, Math.floor(validAfter / 1000))
-    );
-
-    const latestUser = await auth.getUser(uid);
-    const passwordResetAt = Date.now();
-    await auth.setCustomUserClaims(uid, {
-      ...(latestUser.customClaims || {}),
-      mustChangePassword: true,
-      sessionVersion,
-      passwordResetAt
+    const adapters = getRecoveryAdapters(db, auth);
+    const result = await runPasswordResetRecovery({
+      identity: { projectId: STAGING_PROJECT_ID, uid, loginId },
+      operationId,
+      now: Date.now(),
+      generatePassword: () => randomBytes(24).toString('base64url'),
+      adapters
     });
+    return { ...result, operationId };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    // Do not return or log any credential on an incomplete/ambiguous operation.
+    throw new HttpsError(
+      'failed-precondition',
+      'Reset operation এখনো সম্পূর্ণ হয়নি। একই operation ID দিয়ে retry করুন; নতুন ID দিয়ে আরেকটি reset শুরু করবেন না।'
+    );
+  } finally {
+    await releaseLock();
+  }
+});
 
-    return {
-      success: true,
-      loginId,
-      temporaryPassword,
-      passwordChangeRequired: true
-    };
+exports.acknowledgeStagingMemberPasswordReset = onCall({
+  region: 'us-central1',
+  serviceAccount: 'agrogami-test-worker@agrogami-test.iam.gserviceaccount.com',
+  enforceAppCheck: false,
+  timeoutSeconds: FUNCTION_TIMEOUT_SECONDS
+}, async (request) => {
+  if (!isAllowedProject(process.env.GCLOUD_PROJECT)) {
+    throw new HttpsError('failed-precondition', 'এই Function শুধু Staging প্রকল্পে চলতে পারবে।');
+  }
+
+  const { loginId, operationId } = assertResetRequest(request);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+  const uid = await resolveStagingMember(loginId, auth, db);
+  const releaseLock = await acquireLock(db, uid);
+
+  try {
+    const adapters = getRecoveryAdapters(db, auth);
+    return await acknowledgePasswordReset({
+      identity: { projectId: STAGING_PROJECT_ID, uid, loginId },
+      operationId,
+      now: Date.now(),
+      adapters
+    });
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    throw new HttpsError(
+      'failed-precondition',
+      'অস্থায়ী পাসওয়ার্ডের acknowledgement সম্পন্ন হয়নি। একই operation ID দিয়ে আবার চেষ্টা করুন।'
+    );
   } finally {
     await releaseLock();
   }
