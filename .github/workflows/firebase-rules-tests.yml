@@ -87,6 +87,10 @@ jobs:
         run: node --check functions-staging/index.js && node --check functions-staging/guards.js
       - name: Test Staging password reset Function guards
         run: node --test functions-staging/guards.test.cjs
+      - name: Check Staging RTDB recovery adapter syntax
+        run: node --check functions-staging/rtdb-recovery-adapter.js
+      - name: Test Staging RTDB recovery adapter transactions and tombstones
+        run: node --test functions-staging/rtdb-recovery-adapter.test.cjs
       - name: Check staging password reset recovery contract syntax
         run: node --check functions-staging/recovery-contract.js
       - name: Test staging password reset recovery contract
