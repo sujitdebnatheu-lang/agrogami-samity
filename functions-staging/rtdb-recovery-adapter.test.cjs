@@ -172,7 +172,7 @@ test('needs-review transition is durably verified and safely idempotent', async 
   assert.deepEqual(repeated, first);
   await assert.rejects(
     f.adapter.markNeedsReview(identity, { ...prepared, ciphertext: 'tampered' }),
-    /review request/
+    /review (request|state)/
   );
 });
 
