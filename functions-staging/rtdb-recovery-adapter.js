@@ -141,13 +141,14 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
   }
 
   async function markNeedsReview(expected, previous) {
-    if (!isValidIdentity(expected) || !sameIdentity(previous, expected)) {
+    if (!isValidIdentity(expected) || !sameIdentity(previous, expected) ||
+        !canAdvanceState(previous.state, 'needs_review')) {
       throw new TypeError('Invalid Staging recovery review request.');
     }
     const ref = operationRef(expected);
     await ref.transaction((current) => {
-      if (!sameIdentity(current, expected) || current.state !== previous.state ||
-          !sameImmutableFields(current, previous) || current.state === 'completed') return;
+      if (!sameIdentity(current, expected) || !hasOnlyOperationFields(current) ||
+          current.state !== previous.state || !sameImmutableFields(current, previous)) return;
       return { ...current, state: 'needs_review' };
     }, undefined, false);
   }
@@ -242,8 +243,8 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
     const ref = operationRef(expected);
     let conflict = false;
     const result = await ref.transaction((current) => {
-      if (!sameIdentity(current, expected) || current.state !== 'completed' ||
-          current.completedAt !== previous.completedAt) {
+      if (!sameIdentity(current, expected) || !hasOnlyOperationFields(current) ||
+          current.state !== 'completed' || current.completedAt !== previous.completedAt) {
         conflict = true;
         return;
       }
