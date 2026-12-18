@@ -146,9 +146,11 @@ test('compare-and-set refuses stale state and preserves immutable encrypted fiel
   const sessionVersion = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
   const rotated = await f.adapter.advance(identity, prepared, 'session_rotated', { sessionVersion });
   assert.equal(rotated.state, 'session_rotated');
+  const repeated = await f.adapter.advance(identity, prepared, 'session_rotated', { sessionVersion });
+  assert.deepEqual(repeated, rotated);
   await assert.rejects(
-    f.adapter.advance(identity, prepared, 'session_rotated', { sessionVersion }),
-    /compare-and-set/
+    f.adapter.advance(identity, prepared, 'session_rotated', { sessionVersion, ciphertext: 'tampered' }),
+    /Invalid Staging recovery state transition/
   );
   const altered = { ...rotated, ciphertext: 'tampered' };
   await assert.rejects(
