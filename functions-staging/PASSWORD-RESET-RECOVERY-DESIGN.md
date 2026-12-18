@@ -1,6 +1,6 @@
 # Staging Password Reset Recovery Design (Review Required)
 
-Status: design only; not deployed and not yet integrated into the callable Function.
+Status: recovery adapters and orchestration are implemented and wired into the Staging callable source; not deployed. Worker operation-ID/retry/acknowledgement integration remains pending.
 
 ## Problem
 
@@ -16,7 +16,7 @@ For each member, keep one active operation under an admin-only path such as:
 
 Persist only:
 - operation ID, target UID/login ID, creation/expiry timestamps;
-- state: `prepared`, `password_updated`, `sessions_revoked`, `completed`, or `needs_review`;
+- state: `prepared`, `session_rotated`, `password_updated`, `sessions_revoked`, `completed`, or `needs_review`;
 - KMS ciphertext and key version/resource identifier;
 - the sessionVersion chosen for this operation;
 - non-secret error stage/code for diagnosis.
@@ -110,7 +110,7 @@ The recovery contract now treats acknowledgement as a terminal tombstone:
 - a repeated acknowledgement is idempotent;
 - the same acknowledged operation ID is rejected for another password reset, preventing a deleted record from being mistaken for a new operation.
 
-The RTDB adapter must implement this as one transaction and preserve the tombstone. It must not remove the entire operation node.
+The RTDB adapter writes the tombstone in one transaction and then releases the per-member active slot in a separate transaction. If slot release fails, a repeated acknowledgement retries it. It must not remove the entire operation node.
 
 
 ## Implemented per-member active-operation slot (not deployed)
@@ -119,4 +119,11 @@ The concrete RTDB adapter now claims `secure_v2/passwordResetActiveOperations/{u
 
 This is deliberately fail-closed: an expired or `needs_review` operation keeps the active slot until an administrator resolves it through a separately reviewed recovery procedure. The active slot and operation record are two sequential RTDB transactions, not one cross-path atomic transaction; if the second write fails, the slot remains claimed so a retry with the same operation ID can resume, while a different operation ID cannot start.
 
-The latest CI run (`#636`, commit `4135a700cae0e3f4d2eb45cc6830dc048831f76a`) passed the RTDB adapter tests, combined fake RTDB/KMS/Firebase integration test, Staging Rules emulator, database Rules emulator, and full Auth/Migration emulator tests. This is emulator/fake-client verification only; no live Firebase or Cloud KMS call has been made.
+The latest CI run (`#647`, commit `36eed3bd0c64830caf00af5c60aa99d815b75699`) passed the staging callable syntax/guard tests, RTDB adapter tests, recovery contract/orchestrator tests, KMS fake-client tests, combined fake RTDB/KMS/Firebase integration test, Staging Rules emulator, database Rules emulator, and full Auth/Migration emulator tests. This is emulator/fake-client verification only; no live Firebase or Cloud KMS call has been made.
+
+
+## Callable source wiring (not deployed)
+
+`functions-staging/index.js` now calls the recovery orchestrator rather than the earlier one-shot password update. Both reset and acknowledgement callables require the exact Staging Admin UID and fresh authentication, validate the member mapping, and acquire the per-UID lease lock. Reset additionally requires a canonical 32-byte base64url operation ID and returns the credential only after the operation reaches `completed`. The acknowledgement callable is separate and removes only encrypted fields after confirmation. The KMS CryptoKey resource name is read from `STAGING_PASSWORD_RESET_KMS_KEY`; no key material is stored in source or RTDB.
+
+The Worker PR is not yet compatible: it currently sends only `loginId`, does not preserve an operation ID across retries, and has no explicit copy/save acknowledgement. Do not deploy the callable or Worker until that contract is implemented and tested end to end.
