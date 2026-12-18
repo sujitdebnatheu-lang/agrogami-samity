@@ -136,6 +136,16 @@ async function acknowledgePasswordReset({ identity, operationId, now, adapters }
   assertAdapters(adapters);
   const record = await adapters.load(expected);
   if (validateEncryptedOperation(record, expected) && record.acknowledgedAt !== undefined) {
+    // Retry the adapter acknowledgement so it can finish releasing the active member slot
+    // if the earlier tombstone write succeeded but the slot-release response was lost.
+    const tombstone = await adapters.acknowledgeEncryptedCredential(
+      expected, record, record.acknowledgedAt
+    );
+    if (!validateEncryptedOperation(tombstone, expected) ||
+        tombstone.acknowledgedAt !== record.acknowledgedAt ||
+        tombstone.ciphertext !== undefined || tombstone.keyVersion !== undefined) {
+      throw new Error('Previously acknowledged recovery operation could not be safely finalized.');
+    }
     return { success: true, alreadyAcknowledged: true };
   }
   if (!mayAcknowledge(record, expected)) {
