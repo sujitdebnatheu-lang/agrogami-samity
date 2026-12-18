@@ -26,6 +26,6 @@
 - Recovery operation রেকর্ড `secure_v2/passwordResetOperations/{uid}/{operationId}` পথে transaction দিয়ে create-if-absent হয়।
 - State পরিবর্তনে compare-and-set ব্যবহার হয়; identity, ciphertext, KMS key version, expiry এবং session version অপরিবর্তিত থাকে।
 - Session version একই operation ID-তে পুনরায় চেষ্টা করলে একই মান ফেরত দেয়; revoke-time update-ও একই operation ID ও session version-এর সঙ্গে বাঁধা।
-- Acknowledgement ciphertext ও key-version মুছে, কিন্তু completed tombstone রেখে দেয়—তাই পুরোনো operation ID দিয়ে নতুন password তৈরি করা যায় না।
+- Acknowledgement ciphertext ও key-version মুছে, completed tombstone রেখে এবং matching active slot release করে; retry-তে slot release আবার চেষ্টা হয়। পুরোনো operation ID দিয়ে নতুন password তৈরি করা যায় না।
 - Firebase Auth update/revoke/claims এবং KMS encrypt/decrypt adapter-এর সঙ্গে যুক্ত করার interface আছে; কিন্তু এই adapter এখনো `index.js`-এ wire করা হয়নি।
-- Fake RTDB/Auth/KMS tests যোগ হয়েছে। CI শেষ না হওয়া পর্যন্ত test pass দাবি করা হচ্ছে না; বাস্তব Firebase বা KMS-এ কোনো কল করা হয়নি।
+- Fake RTDB/Auth/KMS ও combined integration tests যোগ হয়েছে। GitHub Actions Run #636 সফল; বাস্তব Firebase বা KMS-এ কোনো কল করা হয়নি।
