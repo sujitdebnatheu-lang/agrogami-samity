@@ -84,21 +84,33 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
   }
 
   async function advance(expected, previous, nextState, extra = {}) {
+    const allowedExtras = {
+      session_rotated: ['sessionVersion'],
+      password_updated: [],
+      sessions_revoked: [],
+      completed: ['completedAt']
+    };
     if (!isValidIdentity(expected) || !sameIdentity(previous, expected) ||
-        !canAdvanceState(previous.state, nextState) || !isPlainObject(extra)) {
+        !canAdvanceState(previous.state, nextState) || !isPlainObject(extra) ||
+        !Object.keys(extra).every((key) => (allowedExtras[nextState] || []).includes(key))) {
       throw new TypeError('Invalid Staging recovery state transition request.');
     }
     const ref = operationRef(expected);
     let conflict = false;
     const result = await ref.transaction((current) => {
-      if (!sameIdentity(current, expected)) {
+      if (!sameIdentity(current, expected) || !hasOnlyOperationFields(current)) {
         conflict = true;
         return;
       }
       // Idempotent retry after a successful transaction whose response was lost.
       if (current.state === nextState) {
+        const expectedSnapshot = {
+          ...previous,
+          ...(nextState === 'session_rotated' ? { sessionVersion: extra.sessionVersion } : {})
+        };
         const alreadyMatches = Object.entries(extra).every(([key, value]) => current[key] === value) &&
-          sameImmutableFields(current, previous);
+          sameImmutableFields(current, expectedSnapshot) &&
+          validateEncryptedOperation(current, expected);
         if (alreadyMatches) return current;
         conflict = true;
         return;
@@ -108,7 +120,12 @@ function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes,
         return;
       }
       const updated = { ...current, ...extra, state: nextState };
-      if (!validateEncryptedOperation(updated, expected)) {
+      const expectedSnapshot = {
+        ...previous,
+        ...(nextState === 'session_rotated' ? { sessionVersion: extra.sessionVersion } : {})
+      };
+      if (!hasOnlyOperationFields(updated) || !sameImmutableFields(updated, expectedSnapshot) ||
+          !validateEncryptedOperation(updated, expected)) {
         conflict = true;
         return;
       }
