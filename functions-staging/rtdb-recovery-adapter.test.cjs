@@ -89,7 +89,7 @@ async function createCompleted(adapter) {
     expiresAt: 90000
   };
   await adapter.createIfAbsent(record);
-  const sessionVersion = await adapter.rotateSessionVersion(identity.uid, identity.operationId);
+  const sessionVersion = await adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   let current = await adapter.load(identity);
   current = await adapter.advance(identity, current, 'session_rotated', { sessionVersion });
   current = await adapter.advance(identity, current, 'password_updated');
@@ -128,7 +128,7 @@ test('persists encrypted operation atomically and exposes KMS adapter methods', 
 
 test('session version rotation is idempotent for the same operation ID', async () => {
   const f = fixture();
-  const first = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
+  const first = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   const second = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
   assert.equal(first, second);
   const metadata = (await f.db.ref('agrogami_shromik_samity/secure_v2/sessionMetadata/' + identity.uid).get()).val();
@@ -179,13 +179,13 @@ test('needs-review transition is durably verified and safely idempotent', async 
 test('revoke-time write is bound to the exact operation and session version', async () => {
   const f = fixture();
   const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
-  await f.adapter.storeRevokeTime(identity.uid, 5000, identity.operationId, version);
+  await f.adapter.storeRevokeTime(identity.uid, 5000, identity.operationId, version, identity.loginId);
   await assert.rejects(
-    f.adapter.storeRevokeTime(identity.uid, 6000, 'B'.repeat(43), version),
+    f.adapter.storeRevokeTime(identity.uid, 6000, 'B'.repeat(43), version, identity.loginId),
     /not durably stored/
   );
   await assert.rejects(
-    f.adapter.storeRevokeTime(identity.uid, 6000, identity.operationId, 'c'.repeat(32)),
+    f.adapter.storeRevokeTime(identity.uid, 6000, identity.operationId, 'c'.repeat(32), identity.loginId),
     /not durably stored/
   );
 });
@@ -213,13 +213,13 @@ test('Firebase Auth actions and claims preserve existing claims and enforce oper
   await f.adapter.revokeRefreshTokens(identity.uid);
   assert.equal(await f.adapter.getTokensValidAfterTime(identity.uid), 5);
   await f.adapter.storeRevokeTime(identity.uid, 5, identity.operationId, version);
-  await f.adapter.setForcedPasswordChangeClaims(identity.uid, identity.operationId, version);
+  await f.adapter.setForcedPasswordChangeClaims(identity.uid, identity.operationId, version, identity.loginId);
   const claimCall = f.authCalls.find((call) => call[0] === 'setCustomUserClaims');
   assert.equal(claimCall[2].existingClaim, true);
   assert.equal(claimCall[2].mustChangePassword, true);
   assert.equal(claimCall[2].sessionVersion, version);
   await assert.rejects(
-    f.adapter.setForcedPasswordChangeClaims(identity.uid, 'B'.repeat(43), version),
+    f.adapter.setForcedPasswordChangeClaims(identity.uid, 'B'.repeat(43), version, identity.loginId),
     /does not match/
   );
 });
