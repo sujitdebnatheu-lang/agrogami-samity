@@ -26,7 +26,15 @@ function sameIdentity(record, expected) {
     record.operationId === expected.operationId;
 }
 
-function hasOnlyOperationFields(record) {\n  const allowed = new Set([\n    'projectId', 'uid', 'loginId', 'operationId', 'state', 'ciphertext',\n    'keyVersion', 'createdAt', 'expiresAt', 'sessionVersion', 'completedAt', 'acknowledgedAt'\n  ]);\n  return isPlainObject(record) && Object.keys(record).every((key) => allowed.has(key));\n}\n\nfunction sameImmutableFields(current, previous) {
+function hasOnlyOperationFields(record) {
+  const allowed = new Set([
+    'projectId', 'uid', 'loginId', 'operationId', 'state', 'ciphertext',
+    'keyVersion', 'createdAt', 'expiresAt', 'sessionVersion', 'completedAt', 'acknowledgedAt'
+  ]);
+  return isPlainObject(record) && Object.keys(record).every((key) => allowed.has(key));
+}
+
+function sameImmutableFields(current, previous) {
   const fields = [
     'projectId', 'uid', 'loginId', 'operationId', 'ciphertext',
     'keyVersion', 'createdAt', 'expiresAt', 'sessionVersion'
