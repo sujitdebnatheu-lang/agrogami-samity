@@ -159,7 +159,7 @@ test('only one active operation is allowed per member until acknowledgement', as
 test('session version rotation is idempotent for the same operation ID', async () => {
   const f = fixture();
   const first = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
-  const second = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
+  const second = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   assert.equal(first, second);
   const metadata = (await f.db.ref('agrogami_shromik_samity/secure_v2/sessionMetadata/' + identity.uid).get()).val();
   assert.equal(metadata.sessionOperationId, identity.operationId);
@@ -173,7 +173,7 @@ test('compare-and-set refuses stale state and preserves immutable encrypted fiel
     createdAt: 1000, expiresAt: 90000
   };
   await f.adapter.createIfAbsent(prepared);
-  const sessionVersion = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
+  const sessionVersion = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   const rotated = await f.adapter.advance(identity, prepared, 'session_rotated', { sessionVersion });
   assert.equal(rotated.state, 'session_rotated');
   const repeated = await f.adapter.advance(identity, prepared, 'session_rotated', { sessionVersion });
@@ -208,7 +208,7 @@ test('needs-review transition is durably verified and safely idempotent', async 
 
 test('revoke-time write is bound to the exact operation and session version', async () => {
   const f = fixture();
-  const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
+  const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   await f.adapter.storeRevokeTime(identity.uid, 5000, identity.operationId, version, identity.loginId);
   await assert.rejects(
     f.adapter.storeRevokeTime(identity.uid, 6000, 'B'.repeat(43), version, identity.loginId),
@@ -238,11 +238,11 @@ test('acknowledgement atomically removes ciphertext but retains replay-preventin
 
 test('Firebase Auth actions and claims preserve existing claims and enforce operation metadata', async () => {
   const f = fixture();
-  const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId);
+  const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   await f.adapter.updatePassword(identity.uid, 'temporary-password-that-is-long-enough');
   await f.adapter.revokeRefreshTokens(identity.uid);
   assert.equal(await f.adapter.getTokensValidAfterTime(identity.uid), 5);
-  await f.adapter.storeRevokeTime(identity.uid, 5, identity.operationId, version);
+  await f.adapter.storeRevokeTime(identity.uid, 5, identity.operationId, version, identity.loginId);
   await f.adapter.setForcedPasswordChangeClaims(identity.uid, identity.operationId, version, identity.loginId);
   const claimCall = f.authCalls.find((call) => call[0] === 'setCustomUserClaims');
   assert.equal(claimCall[2].existingClaim, true);
