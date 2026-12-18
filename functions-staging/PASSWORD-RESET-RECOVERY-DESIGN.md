@@ -1,6 +1,6 @@
 # Staging Password Reset Recovery Design (Review Required)
 
-Status: recovery adapters and orchestration are implemented and wired into the Staging callable source; not deployed. Worker operation-ID/retry/acknowledgement integration remains pending.
+Status: recovery adapters and orchestration are wired into the Staging callable source, and the companion Worker operation-ID/retry/acknowledgement flow is implemented in Draft PR #3. Both remain undeployed; live Staging end-to-end verification is pending.
 
 ## Problem
 
@@ -50,7 +50,7 @@ Use Cloud KMS Additional Authenticated Data (AAD) containing a canonical encodin
 
 ## Required Worker and admin-page contract changes
 
-The current staging Worker sends only `{ loginId }`, and its staging admin page does not provide an operation ID, retry/resume action, copy control, or acknowledgement. The recovery design is not complete until the Worker and page are updated together:
+The companion Staging Worker PR #3 implements the following contract (still Draft and not deployed):
 - Worker creates a cryptographically random operation ID once per user-initiated reset and reuses it on network timeout/retry; it must not silently create a new ID when retrying.
 - Callable request and response both bind the operation ID to the exact member UID/login ID.
 - Admin page clearly distinguishes a new reset from retrying an existing operation, shows the same recovered password after retry, and provides a copy/save acknowledgement.
@@ -86,7 +86,7 @@ Test each boundary with a fake Auth, database, and KMS adapter:
 - Production repositories, Firebase project, accounting data, and existing member credentials remain untouched.
 
 
-## Implemented isolated KMS adapter (not wired or deployed)
+## Implemented isolated KMS adapter (wired into callable; not deployed)
 
 The branch now includes `kms-password-adapter.js` and fake-client tests. The adapter:
 - accepts only a CryptoKey resource under `projects/agrogami-test`;
@@ -97,7 +97,7 @@ The branch now includes `kms-password-adapter.js` and fake-client tests. The ada
 
 The isolated Functions package uses `@google-cloud/kms` 5.x with Node 20 and `fast-crc32c`. The 6.x KMS client line requires Node 22, so it is not selected for this Node 20 Functions runtime. The official KMS Node sample documents the client, CRC32C and AAD request fields.
 
-Before wiring this adapter into the callable Function, the staging CryptoKey must exist and the staging runtime service account must receive only the required role on that single key. The documented least-privilege role is `roles/cloudkms.cryptoKeyEncrypterDecrypter`, grantable directly on a CryptoKey. No IAM permission has been granted by this work.
+Before deploying the callable, the staging CryptoKey must exist and the staging runtime service account must receive only the required role on that single key. The documented least-privilege role is `roles/cloudkms.cryptoKeyEncrypterDecrypter`, grantable directly on a CryptoKey. No IAM permission has been granted by this work.
 
 This adapter has only been tested with a fake KMS client in CI. It has not called Google Cloud KMS, and it does not prove that the staging project, key, API enablement, billing, or IAM permissions are configured.
 
@@ -126,4 +126,4 @@ The latest CI runs (`#655` and `#656`, commit `11fa2aa93967b4abea43e0769224bb3ed
 
 `functions-staging/index.js` now calls the recovery orchestrator rather than the earlier one-shot password update. Both reset and acknowledgement callables require the exact Staging Admin UID and fresh authentication, validate the member mapping, and acquire the per-UID lease lock. Reset additionally requires a canonical 32-byte base64url operation ID and returns the credential only after the operation reaches `completed`. The acknowledgement callable is separate and removes only encrypted fields after confirmation. The KMS CryptoKey resource name is read from `STAGING_PASSWORD_RESET_KMS_KEY`; no key material is stored in source or RTDB.
 
-The Worker PR #3 now sends and validates the canonical operation ID, retains only that opaque ID in tab-scoped session storage for retry/resume, and provides a separate copy/save acknowledgement flow. Worker protocol and UI contract tests have been added. The Worker and callable remain Draft; a deployed Staging end-to-end test is still required before either is deployed or used.
+The Worker PR #3 sends and validates the canonical operation ID, retains only that opaque ID in tab-scoped session storage for retry/resume, and provides a separate copy/save acknowledgement flow. Its latest push and pull-request CI runs both succeeded, including tests and Wrangler dry-run. The Worker and callable remain Draft; a deployed Staging end-to-end test is still required before either is deployed or used.
