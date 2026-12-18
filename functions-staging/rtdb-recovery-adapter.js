@@ -34,9 +34,10 @@ function sameImmutableFields(current, previous) {
   return fields.every((field) => current[field] === previous[field]);
 }
 
-function createRtdbRecoveryAdapter({ db, auth, randomBytesFn = randomBytes, now = Date.now }) {
+function createRtdbRecoveryAdapter({ db, auth, kms, randomBytesFn = randomBytes, now = Date.now }) {
   if (!db || typeof db.ref !== 'function' ||
       !auth || typeof auth.updateUser !== 'function' ||
+      !kms || typeof kms.encrypt !== 'function' || typeof kms.decrypt !== 'function' ||
       typeof auth.revokeRefreshTokens !== 'function' ||
       typeof auth.getUser !== 'function' ||
       typeof auth.setCustomUserClaims !== 'function' ||
@@ -128,9 +129,6 @@ function createRtdbRecoveryAdapter({ db, auth, randomBytesFn = randomBytes, now 
   }
 
   async function rotateSessionVersion(uid, operationId) {
-    const identity = { projectId: 'agrogami-test', uid, loginId: 'member01', operationId };
-    // Validate the operation ID/UID independently of login ID by using the exact
-    // identity supplied by the orchestrator's already-validated operation context.
     if (typeof uid !== 'string' || !uid.trim() ||
         typeof operationId !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(operationId)) {
       throw new TypeError('Invalid Staging session-version rotation identity.');
@@ -172,17 +170,21 @@ function createRtdbRecoveryAdapter({ db, auth, randomBytesFn = randomBytes, now 
     return Math.floor(parsed / 1000);
   }
 
-  async function storeRevokeTime(uid, validAfter) {
-    if (typeof uid !== 'string' || !uid || !Number.isSafeInteger(validAfter) || validAfter <= 0) {
+  async function storeRevokeTime(uid, validAfter, operationId, sessionVersion) {
+    if (typeof uid !== 'string' || !uid || !Number.isSafeInteger(validAfter) || validAfter <= 0 ||
+        typeof operationId !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(operationId) ||
+        typeof sessionVersion !== 'string' || !/^[a-f0-9]{32}$/.test(sessionVersion)) {
       throw new TypeError('Invalid Staging revoke-time update.');
     }
     const ref = db.ref(`${STAGING_ROOT}/sessionMetadata/${uid}`);
     const result = await ref.transaction((current) => {
-      if (!isPlainObject(current) || typeof current.sessionOperationId !== 'string' ||
-          !/^[a-f0-9]{32}$/.test(current.sessionVersion)) return;
+      if (!isPlainObject(current) || current.sessionOperationId !== operationId ||
+          current.sessionVersion !== sessionVersion) return;
       return { ...current, revokeTime: Math.max(Number(current.revokeTime) || 0, validAfter) };
     }, undefined, false);
-    if (!result.committed || Number(result.snapshot.val()?.revokeTime) < validAfter) {
+    if (!result.committed || result.snapshot.val()?.sessionOperationId !== operationId ||
+        result.snapshot.val()?.sessionVersion !== sessionVersion ||
+        Number(result.snapshot.val()?.revokeTime) < validAfter) {
       throw new Error('Staging revoke-time metadata was not durably stored.');
     }
   }
@@ -217,12 +219,12 @@ function createRtdbRecoveryAdapter({ db, auth, randomBytesFn = randomBytes, now 
     let conflict = false;
     const result = await ref.transaction((current) => {
       if (!sameIdentity(current, expected) || current.state !== 'completed' ||
-          !sameImmutableFields(current, previous) ||
           current.completedAt !== previous.completedAt) {
         conflict = true;
         return;
       }
-      if (current.acknowledgedAt !== undefined) return current;
+      if (current.acknowledgedAt !== undefined && current.ciphertext === undefined && current.keyVersion === undefined) return current;
+      if (!sameImmutableFields(current, previous)) { conflict = true; return; }
       const tombstone = { ...current, acknowledgedAt };
       delete tombstone.ciphertext;
       delete tombstone.keyVersion;
@@ -238,6 +240,8 @@ function createRtdbRecoveryAdapter({ db, auth, randomBytesFn = randomBytes, now 
   }
 
   return Object.freeze({
+    encrypt: kms.encrypt,
+    decrypt: kms.decrypt,
     load,
     createIfAbsent,
     advance,
