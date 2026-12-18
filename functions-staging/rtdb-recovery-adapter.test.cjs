@@ -172,6 +172,7 @@ test('only one active operation is allowed per member until acknowledgement', as
 
 test('session version rotation is idempotent for the same operation ID', async () => {
   const f = fixture();
+  await createPrepared(f.adapter);
   const first = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   const second = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   assert.equal(first, second);
@@ -222,6 +223,7 @@ test('needs-review transition is durably verified and safely idempotent', async 
 
 test('revoke-time write is bound to the exact operation and session version', async () => {
   const f = fixture();
+  await createPrepared(f.adapter);
   const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   await f.adapter.storeRevokeTime(identity.uid, 5000, identity.operationId, version, identity.loginId);
   await assert.rejects(
@@ -252,6 +254,7 @@ test('acknowledgement atomically removes ciphertext but retains replay-preventin
 
 test('Firebase Auth actions and claims preserve existing claims and enforce operation metadata', async () => {
   const f = fixture();
+  await createPrepared(f.adapter);
   const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
   await f.adapter.updatePassword(identity.uid, 'temporary-password-that-is-long-enough');
   await f.adapter.revokeRefreshTokens(identity.uid);
