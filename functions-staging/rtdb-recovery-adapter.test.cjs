@@ -126,6 +126,36 @@ test('persists encrypted operation atomically and exposes KMS adapter methods', 
   assert.deepEqual(await f.adapter.load(identity), candidate);
 });
 
+test('only one active operation is allowed per member until acknowledgement', async () => {
+  const f = fixture();
+  const first = {
+    ...identity, state: 'prepared', ciphertext: 'first-encrypted', keyVersion,
+    createdAt: 1000, expiresAt: 90000
+  };
+  await f.adapter.createIfAbsent(first);
+  const secondOperationId = Buffer.alloc(32, 1).toString('base64url');
+  const second = {
+    ...identity, operationId: secondOperationId, state: 'prepared',
+    ciphertext: 'second-encrypted', keyVersion, createdAt: 1100, expiresAt: 90100
+  };
+  await assert.rejects(f.adapter.createIfAbsent(second), /Another Staging password-reset operation is active/);
+
+  const version = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
+  let current = await f.adapter.load(identity);
+  current = await f.adapter.advance(identity, current, 'session_rotated', { sessionVersion: version });
+  current = await f.adapter.advance(identity, current, 'password_updated');
+  current = await f.adapter.advance(identity, current, 'sessions_revoked');
+  current = await f.adapter.advance(identity, current, 'completed', { completedAt: 2000 });
+  await f.adapter.acknowledgeEncryptedCredential(identity, current, 3000);
+
+  const created = await f.adapter.createIfAbsent(second);
+  assert.equal(created.state, 'prepared');
+  await assert.rejects(
+    f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId),
+    /does not own the active member reset slot/
+  );
+});
+
 test('session version rotation is idempotent for the same operation ID', async () => {
   const f = fixture();
   const first = await f.adapter.rotateSessionVersion(identity.uid, identity.operationId, identity.loginId);
