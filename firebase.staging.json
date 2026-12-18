@@ -1,4 +1,8 @@
 {
+  "functions": {
+    "source": "functions-staging",
+    "runtime": "nodejs20"
+  },
   "database": {
     "rules": "database.rules.staging.json"
   }
