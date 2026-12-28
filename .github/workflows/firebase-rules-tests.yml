@@ -82,7 +82,7 @@ jobs:
       - name: Validate isolated staging rules configuration
         run: node preflight-staging-rules.js
       - name: Run staging database rules tests in emulator
-        run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "RTDB_TEST_ADMIN_UID=atR4dDcwKbOwdIBmu1MbA7jRQhs2 RTDB_RULES_FILE=database.rules.staging.json node --test tests/database.rules.test.mjs"
+        run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "node --test tests/database.rules.admin-only.test.mjs"
       - name: Run database rules tests
         run: npx firebase emulators:exec --project agrogami-shromik-samity-emulator --only database "node --test tests/database.rules.test.mjs"
       - name: Run full Auth and migration integration tests in emulators
