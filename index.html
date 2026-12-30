@@ -673,13 +673,29 @@
   </div>
 </div>
 
-<!-- Member Edit & Monthly Payment Modal: one month per save -->
+<!-- Member Edit & Monthly Payment Modal: month-by-month contribution and separate profile save -->
 <div class="modal-backdrop" id="memberModal">
   <div class="modal">
-    <h3 id="modalMemberTitle">সদস্যের মাসিক চাঁদা সম্পাদনা</h3>
+    <h3 id="modalMemberTitle">সদস্যের তথ্য ও মাসিক চাঁদা সম্পাদনা</h3>
     <input type="hidden" id="editMemberId" />
     <input type="hidden" id="selectedMonthKey" />
-    <p class="help-text">একবারে একটি মাস নির্বাচন করে শুধু সেই মাসের চাঁদা পরিবর্তন করুন। অন্য মাসের হিসাব অপরিবর্তিত থাকবে।</p>
+    <div class="form-group">
+      <label>সদস্যের নাম</label>
+      <input type="text" id="editMemberName" />
+    </div>
+    <div class="form-group">
+      <label>মোবাইল / ফোন নম্বর</label>
+      <input type="text" id="editMemberPhone" />
+    </div>
+    <div class="form-group">
+      <label>পুরোনো/প্রারম্ভিক অফিস ভাড়া বকেয়া (৳)</label>
+      <input type="number" id="directRentDue" min="0" step="1" />
+      <div class="modal-actions" style="margin-top:8px">
+        <button class="btn-outline btn-sm" type="button" onclick="saveMemberProfileUpdate()">শুধু সদস্যের তথ্য সংরক্ষণ</button>
+      </div>
+    </div>
+    <hr style="margin:14px 0;border:0;border-top:1px solid var(--border)" />
+    <p class="help-text">চাঁদার ক্ষেত্রে একবারে একটি মাস নির্বাচন করুন। অন্য মাসের হিসাব অপরিবর্তিত থাকবে।</p>
     <div class="form-group">
       <label>মাস নির্বাচন করুন</label>
       <div id="monthlyInputsContainer" class="months-grid month-edit-list"></div>
@@ -1985,6 +2001,9 @@
     if (!m) return;
     document.getElementById('editMemberId').value = m.id;
     document.getElementById('modalMemberTitle').textContent = `${m.id}. ${m.name} — মাসভিত্তিক চাঁদা সম্পাদনা`;
+    document.getElementById('editMemberName').value = m.name || '';
+    document.getElementById('editMemberPhone').value = m.phone || '';
+    document.getElementById('directRentDue').value = Number(m.rentDue || 0);
     document.getElementById('selectedMonthKey').value = '';
     document.getElementById('selectedMonthAmount').value = '';
     document.getElementById('selectedMonthAmount').disabled = true;
@@ -2032,6 +2051,44 @@
           !confirm('আপনার পরিবর্তন এখনো সংরক্ষণ হয়নি। ফিরে গেলে এটি বাতিল হবে; আগের হিসাব অক্ষত থাকবে। ফিরে যাবেন?')) return;
     }
     window.closeModal('memberModal');
+  };
+
+  window.saveMemberProfileUpdate = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('নিরাপদ অ্যাডমিন সংযোগ প্রয়োজন।');
+    const id = Number(document.getElementById('editMemberId').value);
+    const m = appData.members.find(x => Number(x.id) === id);
+    if (!m) return;
+    const uid = uidByMemberId[Number(m.id)];
+    if (!uid) return alert(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি; কোনো পরিবর্তন সংরক্ষণ হয়নি।`);
+    const name = document.getElementById('editMemberName').value.trim();
+    const phone = document.getElementById('editMemberPhone').value.trim();
+    const rentDue = Number(document.getElementById('directRentDue').value);
+    if (!name) return alert('সদস্যের নাম ফাঁকা রাখা যাবে না।');
+    if (!Number.isFinite(rentDue) || rentDue < 0) return alert('অফিস ভাড়ার বকেয়া শূন্য বা তার বেশি সঠিক সংখ্যা হতে হবে।');
+    const previous = { name:m.name, phone:m.phone, rentDue:Number(m.rentDue || 0) };
+    if (name === previous.name && phone === previous.phone && rentDue === previous.rentDue) {
+      return alert('সদস্যের তথ্যে কোনো পরিবর্তন হয়নি।');
+    }
+    if (!confirm('শুধু এই সদস্যের নাম, ফোন ও অফিস ভাড়ার বকেয়া সংরক্ষণ করবেন? মাসিক চাঁদার হিসাব পরিবর্তন হবে না।')) return;
+    m.name = name; m.phone = phone; m.rentDue = rentDue;
+    const updates = {
+      [`${ROOT_PATH}/shared/members/${id}/name`]: name,
+      [`${ROOT_PATH}/shared/members/${id}/phone`]: phone,
+      [`${ROOT_PATH}/privateData/${uid}/rentDue`]: rentDue
+    };
+    try {
+      await update(ref(db), updates);
+      renderAll();
+      document.getElementById('modalMemberTitle').textContent = `${m.id}. ${m.name} — মাসভিত্তিক চাঁদা সম্পাদনা`;
+      alert('শুধু সদস্যের তথ্য সংরক্ষণ হয়েছে। চাঁদার হিসাব অপরিবর্তিত আছে।');
+    } catch (error) {
+      m.name = previous.name; m.phone = previous.phone; m.rentDue = previous.rentDue;
+      document.getElementById('editMemberName').value = previous.name;
+      document.getElementById('editMemberPhone').value = previous.phone;
+      document.getElementById('directRentDue').value = previous.rentDue;
+      console.error(error);
+      alert('সদস্যের তথ্য সংরক্ষণ হয়নি। আগের তথ্য অক্ষত আছে।');
+    }
   };
 
   window.saveMemberUpdate = async function() {
