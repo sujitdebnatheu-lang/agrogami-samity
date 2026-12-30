@@ -294,6 +294,11 @@
     .month-box label { font-size: 0.76rem; color: var(--muted); margin-bottom: 2px; }
     .month-box input { padding: 5px 7px; font-size: 0.82rem; }
     .help-text { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+    .month-edit-list { grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); }
+    .month-edit-btn { background:#fff; color:var(--primary); border:1px solid #cbd5e1; padding:9px 7px; min-height:42px; }
+    .month-edit-btn.selected { background:#e0f2fe; border:2px solid var(--accent); color:#115e59; }
+    .month-edit-btn:focus-visible { outline:3px solid #93c5fd; outline-offset:2px; }
+
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
   
 
@@ -668,30 +673,25 @@
   </div>
 </div>
 
-<!-- Member Edit & Monthly Payment Modal -->
+<!-- Member Edit & Monthly Payment Modal: one month per save -->
 <div class="modal-backdrop" id="memberModal">
   <div class="modal">
-    <h3 id="modalMemberTitle">সদস্যের তথ্য Edit ও মাসিক চাঁদা আপডেট</h3>
+    <h3 id="modalMemberTitle">সদস্যের মাসিক চাঁদা সম্পাদনা</h3>
     <input type="hidden" id="editMemberId" />
+    <input type="hidden" id="selectedMonthKey" />
+    <p class="help-text">একবারে একটি মাস নির্বাচন করে শুধু সেই মাসের চাঁদা পরিবর্তন করুন। অন্য মাসের হিসাব অপরিবর্তিত থাকবে।</p>
     <div class="form-group">
-      <label>সদস্যের নাম</label>
-      <input type="text" id="editMemberName" />
+      <label>মাস নির্বাচন করুন</label>
+      <div id="monthlyInputsContainer" class="months-grid month-edit-list"></div>
     </div>
     <div class="form-group">
-      <label>মোবাইল / ফোন নম্বর</label>
-      <input type="text" id="editMemberPhone" />
-    </div>
-    <div class="form-group">
-      <label>মাসিক চাঁদা জমা (৳) — <span id="modalSubInfo" style="font-weight:normal;color:var(--muted)"></span></label>
-      <div id="monthlyInputsContainer" class="months-grid"></div>
-    </div>
-    <div class="form-group">
-      <label>পুরোনো/প্রারম্ভিক অফিস ভাড়া বকেয়া (৳) — <span id="modalRentInfo" style="font-weight:normal;color:var(--muted)"></span></label>
-      <input type="number" id="directRentDue" min="0" />
+      <label id="selectedMonthLabel">প্রথমে একটি মাস নির্বাচন করুন</label>
+      <input type="number" id="selectedMonthAmount" min="0" step="1" disabled />
+      <p class="help-text" id="modalSubInfo">মাস নির্বাচন করলে বর্তমান জমার পরিমাণ দেখা যাবে।</p>
     </div>
     <div class="modal-actions">
-      <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('memberModal')">বাতিল</button>
-      <button class="btn-success" onclick="saveMemberUpdate()">সংরক্ষণ করুন</button>
+      <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeMemberEditModal()">ফিরে যান</button>
+      <button class="btn-success" id="saveMemberMonthBtn" onclick="saveMemberUpdate()" disabled>শুধু এই মাসের হিসাব সংরক্ষণ করুন</button>
     </div>
   </div>
 </div>
@@ -1977,54 +1977,102 @@
     }).join('');
   };
 
+  let selectedMemberMonthOriginal = null;
+
   window.openMemberModal = function(id) {
-    if (session.role !== 'admin') return;
+    if (session.role !== 'admin' || !secureReady) return;
     const m = appData.members.find(x => Number(x.id) === Number(id));
     if (!m) return;
-
     document.getElementById('editMemberId').value = m.id;
-    document.getElementById('modalMemberTitle').textContent = `${m.id}. ${m.name} — তথ্য ও মাসিক চাঁদা আপডেট`;
-    document.getElementById('editMemberName').value = m.name;
-    document.getElementById('editMemberPhone').value = m.phone;
-    document.getElementById('directRentDue').value = Number(m.rentDue || 0);
-
-    const paid = getMemberPaid(m);
-    const subDue = Math.max(0, appData.expectedPerMember - paid);
-    document.getElementById('modalSubInfo').textContent = `মোট জমা: ${fmt(paid)} | চাঁদা বকেয়া: ${fmt(subDue)}`;
-    document.getElementById('modalRentInfo').textContent = `হিসাব অনুযায়ী বর্তমান বকেয়া: ${fmt(getOfficeDueForMember(m))}`;
-
+    document.getElementById('modalMemberTitle').textContent = `${m.id}. ${m.name} — মাসভিত্তিক চাঁদা সম্পাদনা`;
+    document.getElementById('selectedMonthKey').value = '';
+    document.getElementById('selectedMonthAmount').value = '';
+    document.getElementById('selectedMonthAmount').disabled = true;
+    document.getElementById('selectedMonthLabel').textContent = 'প্রথমে একটি মাস নির্বাচন করুন';
+    document.getElementById('modalSubInfo').textContent = 'এখানে শুধু নির্বাচিত মাসের টাকার অঙ্ক পরিবর্তন হবে।';
+    document.getElementById('saveMemberMonthBtn').disabled = true;
+    selectedMemberMonthOriginal = null;
     const grid = document.getElementById('monthlyInputsContainer');
     grid.innerHTML = MONTHS_CONFIG.map(mc => {
       const val = Number((m.months && m.months[mc.key]) || 0);
-      return `
-        <div class="month-box">
-          <label for="m_${mc.key}">${mc.label} (৳${mc.rate})</label>
-          <input type="number" id="m_${mc.key}" min="0" step="50" value="${val}" />
-        </div>
-      `;
+      return `<button type="button" class="month-edit-btn" data-month-key="${mc.key}" onclick="selectMemberMonth('${mc.key}')">${mc.label}<br><small>জমা: ৳${fmt(val)}</small></button>`;
     }).join('');
-
     document.getElementById('memberModal').classList.add('open');
   };
 
-  window.saveMemberUpdate = async function() {
-    if (session.role !== 'admin') return;
+  window.selectMemberMonth = function(key) {
     const id = Number(document.getElementById('editMemberId').value);
     const m = appData.members.find(x => Number(x.id) === id);
-    if (!m) return;
-
-    m.name = document.getElementById('editMemberName').value.trim() || m.name;
-    m.phone = document.getElementById('editMemberPhone').value.trim() || m.phone;
-    m.rentDue = Math.max(0, Number(document.getElementById('directRentDue').value || 0));
-
-    if (!m.months) m.months = {};
-    MONTHS_CONFIG.forEach(mc => {
-      const inp = document.getElementById(`m_${mc.key}`);
-      m.months[mc.key] = Math.max(0, Number(inp ? inp.value : 0));
+    const mc = MONTHS_CONFIG.find(x => x.key === key);
+    if (!m || !mc) return;
+    const currentKey = document.getElementById('selectedMonthKey').value;
+    if (currentKey && currentKey !== key) {
+      const currentValue = Number(document.getElementById('selectedMonthAmount').value);
+      if (Number.isFinite(currentValue) && currentValue !== selectedMemberMonthOriginal &&
+          !confirm('এই মাসের পরিবর্তন এখনো সংরক্ষণ হয়নি। অন্য মাসে গেলে পরিবর্তনটি বাতিল হবে। এগোবেন?')) return;
+    }
+    const amount = Number((m.months && m.months[key]) || 0);
+    document.getElementById('selectedMonthKey').value = key;
+    document.getElementById('selectedMonthAmount').value = amount;
+    document.getElementById('selectedMonthAmount').disabled = false;
+    document.getElementById('selectedMonthLabel').textContent = `${mc.label} — চাঁদা জমা (৳)`;
+    document.getElementById('modalSubInfo').textContent = `বর্তমান জমা: ${fmt(amount)} | এই মাসের নির্ধারিত চাঁদা: ${fmt(mc.rate)}`;
+    document.getElementById('saveMemberMonthBtn').disabled = false;
+    selectedMemberMonthOriginal = amount;
+    document.querySelectorAll('#monthlyInputsContainer .month-edit-btn').forEach(button => {
+      button.classList.toggle('selected', button.dataset.monthKey === key);
     });
+  };
 
+  window.closeMemberEditModal = function() {
+    const key = document.getElementById('selectedMonthKey').value;
+    if (key) {
+      const value = Number(document.getElementById('selectedMonthAmount').value);
+      if (Number.isFinite(value) && value !== selectedMemberMonthOriginal &&
+          !confirm('আপনার পরিবর্তন এখনো সংরক্ষণ হয়নি। ফিরে গেলে এটি বাতিল হবে; আগের হিসাব অক্ষত থাকবে। ফিরে যাবেন?')) return;
+    }
     window.closeModal('memberModal');
-    await saveData();
+  };
+
+  window.saveMemberUpdate = async function() {
+    if (session.role !== 'admin' || !secureReady) return alert('নিরাপদ অ্যাডমিন সংযোগ প্রয়োজন।');
+    const id = Number(document.getElementById('editMemberId').value);
+    const key = document.getElementById('selectedMonthKey').value;
+    const m = appData.members.find(x => Number(x.id) === id);
+    const mc = MONTHS_CONFIG.find(x => x.key === key);
+    if (!m || !mc) return alert('প্রথমে একটি মাস নির্বাচন করুন।');
+    const amount = Number(document.getElementById('selectedMonthAmount').value);
+    if (!Number.isFinite(amount) || amount < 0) return alert('টাকার অঙ্ক শূন্য বা তার বেশি সঠিক সংখ্যা হতে হবে।');
+    const uid = uidByMemberId[Number(m.id)];
+    if (!uid) return alert(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি; কোনো পরিবর্তন সংরক্ষণ হয়নি।`);
+    if (!m.months) m.months = {};
+    const previousAmount = Number(m.months[key] || 0);
+    if (amount === previousAmount) {
+      window.closeModal('memberModal');
+      return alert('কোনো পরিবর্তন হয়নি। আগের হিসাব অপরিবর্তিত আছে।');
+    }
+    if (!confirm(`${mc.label} মাসের চাঁদা ৳${fmt(previousAmount)} থেকে ৳${fmt(amount)} করতে চান? অন্য মাসের হিসাব পরিবর্তন হবে না।`)) return;
+    m.months[key] = amount;
+    const summary = buildAggregateSummary();
+    const updates = {
+      [`${ROOT_PATH}/privateData/${uid}/months/${key}`]: amount,
+      [`${ROOT_PATH}/summary`]: summary
+    };
+    const saveButton = document.getElementById('saveMemberMonthBtn');
+    saveButton.disabled = true;
+    try {
+      await update(ref(db), updates);
+      appData.summary = summary;
+      renderAll();
+      window.closeModal('memberModal');
+      selectedMemberMonthOriginal = null;
+      alert(`${mc.label} মাসের হিসাব সংরক্ষণ হয়েছে। অন্য মাসের হিসাব অপরিবর্তিত রাখা হয়েছে।`);
+    } catch (error) {
+      m.months[key] = previousAmount;
+      saveButton.disabled = false;
+      console.error(error);
+      alert('সংরক্ষণ হয়নি। আগের হিসাব অক্ষত আছে। আবার চেষ্টা করার আগে সংযোগ পরীক্ষা করুন।');
+    }
   };
 
   function renderVehicle() {
