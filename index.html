@@ -2105,7 +2105,9 @@
     const m = appData.members.find(x => Number(x.id) === id);
     const mc = MONTHS_CONFIG.find(x => x.key === key);
     if (!m || !mc) return alert('প্রথমে একটি মাস নির্বাচন করুন।');
-    const amount = Number(document.getElementById('selectedMonthAmount').value);
+    const amountText = document.getElementById('selectedMonthAmount').value.trim();
+    if (amountText === '') return alert('টাকার ঘর ফাঁকা রাখা যাবে না। কোনো পরিবর্তন না করতে চাইলে ফিরে যান।');
+    const amount = Number(amountText);
     if (!Number.isFinite(amount) || amount < 0) return alert('টাকার অঙ্ক শূন্য বা তার বেশি সঠিক সংখ্যা হতে হবে।');
     const uid = uidByMemberId[Number(m.id)];
     if (!uid) return alert(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি; কোনো পরিবর্তন সংরক্ষণ হয়নি।`);
