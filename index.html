@@ -364,6 +364,47 @@
       #dashboard .grid-4 { grid-template-columns:1fr; }
     }
 
+
+    /* Financial-position summary cards: presentation only */
+    #assetSummary .asset-total-card {
+      display:flex; align-items:center; gap:13px; padding:15px;
+      background:#eff6ff; border:1px solid #bfdbfe; border-radius:13px;
+      margin-bottom:14px;
+    }
+    #assetSummary .asset-icon {
+      width:43px; height:43px; flex:0 0 43px; display:grid; place-items:center;
+      border-radius:12px; background:#fff; font-size:1.45rem;
+      box-shadow:0 2px 8px rgba(16,42,67,.07);
+    }
+    #assetSummary .asset-section-title {
+      font-weight:800; color:var(--primary); margin:16px 0 9px;
+    }
+    #assetSummary .asset-card-grid {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+    }
+    #assetSummary .asset-stat-card {
+      min-width:0; padding:12px; border:1px solid #e3eaf0;
+      border-radius:13px; background:#fff; box-shadow:0 3px 12px rgba(16,42,67,.045);
+    }
+    #assetSummary .asset-stat-top { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+    #assetSummary .asset-stat-icon {
+      width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center;
+      border-radius:10px; background:#f1f5f9; font-size:1.15rem;
+    }
+    #assetSummary .asset-stat-label { color:var(--muted); font-size:.78rem; font-weight:650; line-height:1.35; }
+    #assetSummary .asset-stat-value { color:var(--primary); font-size:clamp(1rem,2.4vw,1.3rem); font-weight:800; overflow-wrap:anywhere; }
+    #assetSummary .asset-stat-card.danger .asset-stat-value { color:var(--danger); }
+    #assetSummary .asset-stat-card.success .asset-stat-value { color:var(--success); }
+    #assetSummary .asset-stat-card.warning .asset-stat-value { color:var(--warning); }
+    #assetSummary .asset-stat-note { color:var(--muted); font-size:.72rem; margin-top:5px; line-height:1.4; }
+    #assetSummary .asset-total-card .asset-stat-value { font-size:1.55rem; color:var(--success); font-weight:850; }
+    @media(max-width:480px) {
+      #assetSummary .asset-card-grid { gap:8px; }
+      #assetSummary .asset-stat-card { padding:10px; }
+      #assetSummary .asset-stat-label { font-size:.73rem; }
+      #assetSummary .asset-stat-value { font-size:1rem; }
+    }
+
     .full-report-print { display:none; color:#172033; background:#fff; }
     .full-report-print h1 { text-align:center; color:#173b5e; font-size:20pt; margin:0 0 4px; }
     .full-report-print h2 { color:#173b5e; font-size:13pt; border-bottom:1px solid #9aa9b8; padding-bottom:5px; margin:18px 0 8px; }
@@ -1654,27 +1695,35 @@
     const totalChandaAndVehicleIncome = allSubPaid + vIncome;
     const totalRecordedCollections = totalChandaAndVehicleIncome + officeCollected;
     document.getElementById('assetSummary').innerHTML = `
-      <div style="padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;margin-bottom:12px">
-        <div style="font-weight:700;color:var(--primary)">সর্বমোট চাঁদা ও গাড়ির আয় আদায়</div>
-        <div style="font-size:1.35rem;font-weight:800;color:var(--success);margin-top:4px">${fmt(totalChandaAndVehicleIncome)}</div>
-        <div style="font-size:0.82rem;color:var(--muted)">চাঁদা ${fmt(allSubPaid)} + গাড়ির আয় ${fmt(vIncome)}; অফিস খরচের আলাদা আদায় ${fmt(officeCollected)}</div>
+      <div class="asset-total-card">
+        <div class="asset-icon" aria-hidden="true">📊</div>
+        <div>
+          <div class="asset-stat-label">সর্বমোট চাঁদা ও গাড়ির আয় আদায়</div>
+          <div class="asset-stat-value">${fmt(totalChandaAndVehicleIncome)}</div>
+          <div class="asset-stat-note">চাঁদা ${fmt(allSubPaid)} + গাড়ির আয় ${fmt(vIncome)}; অফিস খরচের আলাদা আদায় ${fmt(officeCollected)}</div>
+        </div>
       </div>
-      <div style="font-weight:700;margin:8px 0 5px;color:var(--primary)">টাকা বর্তমানে কোথায় আছে</div>
-      <div>• <strong>ব্যাংকে:</strong> ${fmt(bankCash)}</div>
-      <div>• <strong>কোষাধ্যক্ষের কাছে নগদ:</strong> ${treasurerCash === null ? 'অজানা—প্রকৃত অঙ্ক যোগ করতে হবে' : fmt(treasurerCash)}</div>
-      <div>• <strong>ব্যাংক ও কোষাধ্যক্ষের মোট নগদ:</strong> <strong>${totalCash === null ? 'কোষাধ্যক্ষের অঙ্ক না থাকায় হিসাব অসম্পূর্ণ' : fmt(totalCash)}</strong></div>
-      <hr style="border:0;border-top:1px solid var(--border);margin:10px 0" />
-      <div style="font-weight:700;margin:8px 0 5px;color:var(--primary)">সম্পদ, আয়-ব্যয় ও বকেয়া</div>
-      <div>• <strong>গাড়ি কেনার মূল্য (স্থায়ী সম্পদ):</strong> ${fmt(appData.vehicleCost)}</div>
-      <div>• <strong>গাড়ির মোট আয়:</strong> ${fmt(vIncome)} | <strong>গাড়ির মোট পরিচালন ব্যয়:</strong> ${fmt(vExpense)}</div>
-      <div>• <strong>গাড়ির নিট পরিচালন লাভ:</strong> ${fmt(vNetProfit)}</div>
-      <div>• <strong>সদস্যদের চাঁদা বকেয়া:</strong> ${fmt(allSubDue)}</div>
-      <div>• <strong>অফিস ভাড়া/খরচ বকেয়া:</strong> ${fmt(allRentDue)}</div>
-      <div>• <strong>সর্বমোট সদস্য বকেয়া:</strong> <span class="text-danger" style="font-weight:700">${fmt(allMemberDue)}</span></div>
-      <div>• <strong>অফিস খরচ আদায়:</strong> ${fmt(officeCollected)} | <strong>অফিস বিল পরিশোধ:</strong> ${fmt(officeBillPaid)}</div>
-      <div>• <strong>সব খাতের রেকর্ডকৃত মোট আদায়:</strong> ${fmt(totalRecordedCollections)}</div>
-      <div>• <strong>গাড়ির ক্রয়মূল্য পুনরুদ্ধার সূচক:</strong> ${recoveryPct}% (হিসাবি অবশিষ্ট: ${fmt(Math.max(0, appData.vehicleCost - vNetProfit))})</div>
-      <p style="font-size:0.78rem;color:var(--muted);margin:10px 0 0">নোট: মোট আদায় আর বর্তমানে হাতে থাকা টাকা এক নয়। ব্যয়, জমা/উত্তোলন ও অন্যান্য লেনদেনের কারণে ব্যাংক-ক্যাশের প্রকৃত স্থিতি আলাদাভাবে দেখানো হয়েছে। গাড়ি কেনার মূল্য সম্পদ হিসেবে দেখানো; পরিচালন ব্যয়ের সঙ্গে যোগ করা হয়নি।</p>
+      <div class="asset-section-title">💰 টাকা বর্তমানে কোথায় আছে</div>
+      <div class="asset-card-grid">
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">🏦</span><span class="asset-stat-label">ব্যাংকে</span></div><div class="asset-stat-value">${fmt(bankCash)}</div></div>
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">👛</span><span class="asset-stat-label">কোষাধ্যক্ষের কাছে নগদ</span></div><div class="asset-stat-value">${treasurerCash === null ? 'অজানা—প্রকৃত অঙ্ক যোগ করতে হবে' : fmt(treasurerCash)}</div></div>
+        <div class="asset-stat-card success" style="grid-column:1/-1"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">💵</span><span class="asset-stat-label">ব্যাংক ও কোষাধ্যক্ষের মোট নগদ</span></div><div class="asset-stat-value">${totalCash === null ? 'কোষাধ্যক্ষের অঙ্ক না থাকায় হিসাব অসম্পূর্ণ' : fmt(totalCash)}</div></div>
+      </div>
+      <div class="asset-section-title">📈 সম্পদ, আয়-ব্যয় ও বকেয়া</div>
+      <div class="asset-card-grid">
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">🚚</span><span class="asset-stat-label">গাড়ি কেনার মূল্য (স্থায়ী সম্পদ)</span></div><div class="asset-stat-value">${fmt(appData.vehicleCost)}</div></div>
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">📥</span><span class="asset-stat-label">গাড়ির মোট আয়</span></div><div class="asset-stat-value">${fmt(vIncome)}</div></div>
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">📤</span><span class="asset-stat-label">গাড়ির মোট পরিচালন ব্যয়</span></div><div class="asset-stat-value">${fmt(vExpense)}</div></div>
+        <div class="asset-stat-card success"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">📈</span><span class="asset-stat-label">গাড়ির নিট পরিচালন লাভ</span></div><div class="asset-stat-value">${fmt(vNetProfit)}</div></div>
+        <div class="asset-stat-card warning"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">👥</span><span class="asset-stat-label">সদস্যদের চাঁদা বকেয়া</span></div><div class="asset-stat-value">${fmt(allSubDue)}</div></div>
+        <div class="asset-stat-card warning"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">🏢</span><span class="asset-stat-label">অফিস ভাড়া/খরচ বকেয়া</span></div><div class="asset-stat-value">${fmt(allRentDue)}</div></div>
+        <div class="asset-stat-card danger"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">⚠️</span><span class="asset-stat-label">সর্বমোট সদস্য বকেয়া</span></div><div class="asset-stat-value">${fmt(allMemberDue)}</div></div>
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">🧾</span><span class="asset-stat-label">অফিস খরচ আদায়</span></div><div class="asset-stat-value">${fmt(officeCollected)}</div></div>
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">✅</span><span class="asset-stat-label">অফিস বিল পরিশোধ</span></div><div class="asset-stat-value">${fmt(officeBillPaid)}</div></div>
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">📚</span><span class="asset-stat-label">সব খাতের রেকর্ডকৃত মোট আদায়</span></div><div class="asset-stat-value">${fmt(totalRecordedCollections)}</div></div>
+        <div class="asset-stat-card"><div class="asset-stat-top"><span class="asset-stat-icon" aria-hidden="true">🎯</span><span class="asset-stat-label">গাড়ির ক্রয়মূল্য পুনরুদ্ধার সূচক</span></div><div class="asset-stat-value">${recoveryPct}%</div><div class="asset-stat-note">হিসাবি অবশিষ্ট: ${fmt(Math.max(0, appData.vehicleCost - vNetProfit))}</div></div>
+      </div>
+      <p style="font-size:0.78rem;color:var(--muted);margin:12px 0 0">নোট: মোট আদায় আর বর্তমানে হাতে থাকা টাকা এক নয়। ব্যয়, জমা/উত্তোলন ও অন্যান্য লেনদেনের কারণে ব্যাংক-ক্যাশের প্রকৃত স্থিতি আলাদাভাবে দেখানো হয়েছে। গাড়ি কেনার মূল্য সম্পদ হিসেবে দেখানো; পরিচালন ব্যয়ের সঙ্গে যোগ করা হয়নি।</p>
     `;
 
     const statementRows = [
