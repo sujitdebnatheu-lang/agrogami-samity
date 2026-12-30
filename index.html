@@ -688,7 +688,7 @@
       <input type="text" id="editMemberPhone" />
     </div>
     <div class="form-group">
-      <label>পুরোনো/প্রারম্ভিক অফিস ভাড়া বকেয়া (৳)</label>
+      <label>পুরোনো/প্রারম্ভিক অফিস ভাড়া বকেয়া (৳) — <span id="modalRentInfo" style="font-weight:normal;color:var(--muted)"></span></label>
       <input type="number" id="directRentDue" min="0" step="1" />
       <div class="modal-actions" style="margin-top:8px">
         <button class="btn-outline btn-sm" type="button" onclick="saveMemberProfileUpdate()">শুধু সদস্যের তথ্য সংরক্ষণ</button>
@@ -2004,6 +2004,10 @@
     document.getElementById('editMemberName').value = m.name || '';
     document.getElementById('editMemberPhone').value = m.phone || '';
     document.getElementById('directRentDue').value = Number(m.rentDue || 0);
+    const paid = getMemberPaid(m);
+    const subDue = Math.max(0, appData.expectedPerMember - paid);
+    document.getElementById('modalSubInfo').textContent = `মোট জমা: ${fmt(paid)} | চাঁদা বকেয়া: ${fmt(subDue)}`;
+    document.getElementById('modalRentInfo').textContent = `হিসাব অনুযায়ী বর্তমান বকেয়া: ${fmt(getOfficeDueForMember(m))}`;
     document.getElementById('selectedMonthKey').value = '';
     document.getElementById('selectedMonthAmount').value = '';
     document.getElementById('selectedMonthAmount').disabled = true;
@@ -2070,14 +2074,17 @@
       return alert('সদস্যের তথ্যে কোনো পরিবর্তন হয়নি।');
     }
     if (!confirm('শুধু এই সদস্যের নাম, ফোন ও অফিস ভাড়ার বকেয়া সংরক্ষণ করবেন? মাসিক চাঁদার হিসাব পরিবর্তন হবে না।')) return;
-    m.name = name; m.phone = phone; m.rentDue = rentDue;
+    m.name = name || previous.name; m.phone = phone || previous.phone; m.rentDue = rentDue;
+    const summary = buildAggregateSummary();
     const updates = {
       [`${ROOT_PATH}/shared/members/${id}/name`]: name,
       [`${ROOT_PATH}/shared/members/${id}/phone`]: phone,
-      [`${ROOT_PATH}/privateData/${uid}/rentDue`]: rentDue
+      [`${ROOT_PATH}/privateData/${uid}/rentDue`]: rentDue,
+      [`${ROOT_PATH}/summary`]: summary
     };
     try {
       await update(ref(db), updates);
+      appData.summary = summary;
       renderAll();
       document.getElementById('modalMemberTitle').textContent = `${m.id}. ${m.name} — মাসভিত্তিক চাঁদা সম্পাদনা`;
       alert('শুধু সদস্যের তথ্য সংরক্ষণ হয়েছে। চাঁদার হিসাব অপরিবর্তিত আছে।');
