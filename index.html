@@ -2030,9 +2030,10 @@
     if (!m || !mc) return;
     const currentKey = document.getElementById('selectedMonthKey').value;
     if (currentKey && currentKey !== key) {
-      const currentValue = Number(document.getElementById('selectedMonthAmount').value);
-      if (Number.isFinite(currentValue) && currentValue !== selectedMemberMonthOriginal &&
-          !confirm('এই মাসের পরিবর্তন এখনো সংরক্ষণ হয়নি। অন্য মাসে গেলে পরিবর্তনটি বাতিল হবে। এগোবেন?')) return;
+      const currentText = document.getElementById('selectedMonthAmount').value.trim();
+      const currentValue = Number(currentText);
+      const hasUnsavedChange = currentText === '' || !Number.isFinite(currentValue) || currentValue !== selectedMemberMonthOriginal;
+      if (hasUnsavedChange && !confirm('এই মাসের পরিবর্তন এখনো সংরক্ষণ হয়নি। অন্য মাসে গেলে পরিবর্তনটি বাতিল হবে। এগোবেন?')) return;
     }
     const amount = Number((m.months && m.months[key]) || 0);
     document.getElementById('selectedMonthKey').value = key;
@@ -2050,9 +2051,10 @@
   window.closeMemberEditModal = function() {
     const key = document.getElementById('selectedMonthKey').value;
     if (key) {
-      const value = Number(document.getElementById('selectedMonthAmount').value);
-      if (Number.isFinite(value) && value !== selectedMemberMonthOriginal &&
-          !confirm('আপনার পরিবর্তন এখনো সংরক্ষণ হয়নি। ফিরে গেলে এটি বাতিল হবে; আগের হিসাব অক্ষত থাকবে। ফিরে যাবেন?')) return;
+      const valueText = document.getElementById('selectedMonthAmount').value.trim();
+      const value = Number(valueText);
+      const hasUnsavedChange = valueText === '' || !Number.isFinite(value) || value !== selectedMemberMonthOriginal;
+      if (hasUnsavedChange && !confirm('আপনার পরিবর্তন এখনো সংরক্ষণ হয়নি। ফিরে গেলে এটি বাতিল হবে; আগের হিসাব অক্ষত থাকবে। ফিরে যাবেন?')) return;
     }
     window.closeModal('memberModal');
   };
@@ -2065,7 +2067,8 @@
     const uid = uidByMemberId[Number(m.id)];
     if (!uid) return alert(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি; কোনো পরিবর্তন সংরক্ষণ হয়নি।`);
     const name = document.getElementById('editMemberName').value.trim();
-    const phone = document.getElementById('editMemberPhone').value.trim();
+    const phoneInput = document.getElementById('editMemberPhone').value.trim();
+    const phone = phoneInput || (m.phone || '');
     const rentDue = Number(document.getElementById('directRentDue').value);
     if (!name) return alert('সদস্যের নাম ফাঁকা রাখা যাবে না।');
     if (!Number.isFinite(rentDue) || rentDue < 0) return alert('অফিস ভাড়ার বকেয়া শূন্য বা তার বেশি সঠিক সংখ্যা হতে হবে।');
