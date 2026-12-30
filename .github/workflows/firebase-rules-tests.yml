@@ -28,6 +28,10 @@ jobs:
           node --check functions/password-reset-guard.js
           node --check functions/auth-password-updated-at.js
           node --check functions/password-reset-session.js
+          node --check functions-staging/index.js
+          node --check functions-staging/guards.js
+      - name: Test isolated staging password reset guards
+        run: node --test functions-staging/guards.test.cjs
       - name: Test forced password reset timestamp guard
         run: node --test tests/password-reset-guard.test.cjs
       - name: Test Firebase Auth password timestamp lookup
@@ -79,6 +83,35 @@ jobs:
         run: npm install --no-save --no-audit --no-fund firebase-tools @firebase/rules-unit-testing firebase
       - name: Install Cloud Functions dependencies
         run: npm install --prefix functions --no-audit --no-fund
+      - name: Check Staging password reset Function JavaScript syntax
+        run: node --check functions-staging/index.js && node --check functions-staging/guards.js
+      - name: Test Staging password reset Function guards
+        run: node --test functions-staging/guards.test.cjs
+      - name: Check Staging RTDB recovery adapter syntax
+        run: node --check functions-staging/rtdb-recovery-adapter.js
+      - name: Test Staging RTDB recovery adapter transactions and tombstones
+        run: node --test functions-staging/rtdb-recovery-adapter.test.cjs
+      - name: Check staging password reset recovery contract syntax
+        run: node --check functions-staging/recovery-contract.js
+      - name: Test staging password reset recovery contract
+        run: node --test functions-staging/recovery-contract.test.cjs
+      - name: Check staging password reset recovery orchestrator and KMS adapter
+        run: node --check functions-staging/recovery-orchestrator.js && node --check functions-staging/kms-password-adapter.js
+      - name: Test staging password reset recovery orchestration and retries
+        run: node --test functions-staging/recovery-orchestrator.test.cjs
+      - name: Install isolated staging Function dependencies
+        run: npm install --prefix functions-staging --no-audit --no-fund
+      - name: Test staging Cloud KMS adapter integrity and identity binding
+        run: node --test functions-staging/kms-password-adapter.test.cjs
+      - name: Load Staging callable exports with project pin enforced
+        run: |
+          GCLOUD_PROJECT=agrogami-test node -e "const f=require('./functions-staging/index.js'); if (typeof f.resetStagingMemberPassword !== 'function' || typeof f.acknowledgeStagingMemberPasswordReset !== 'function') process.exit(1)"
+          if GCLOUD_PROJECT=production node -e "require('./functions-staging/index.js')" >/dev/null 2>&1; then
+            echo "Staging Function unexpectedly loaded outside agrogami-test"
+            exit 1
+          fi
+      - name: Test integrated Staging RTDB, KMS and Firebase recovery flow
+        run: node --test functions-staging/recovery-integration.test.cjs
       - name: Validate isolated staging rules configuration
         run: node preflight-staging-rules.js
       - name: Run staging database rules tests in emulator
