@@ -1222,7 +1222,9 @@
     const due=Math.max(0,appData.expectedPerMember-getMemberPaid(member));
     if(!Number.isFinite(amount)||amount<=0||amount>due)return alert('টাকার পরিমাণ সঠিক দিন। এটি আপনার বর্তমান চাঁদা বকেয়ার বেশি হতে পারবে না।');
     if(!transactionId||transactionId.length<3||!paymentDate)return alert('লেনদেন নম্বর/জমার বিবরণ এবং তারিখ দিন।');
-    const btn=document.getElementById('paymentSubmitBtn');\n    if(!requireSecondActionClick('member-payment-request','paymentSubmitBtn','জমার অনুরোধ পাঠান',JSON.stringify([amount,method,transactionId,paymentDate])))return;\n    btn.disabled=true;
+    const btn=document.getElementById('paymentSubmitBtn');
+    if(!requireSecondActionClick('member-payment-request','paymentSubmitBtn','জমার অনুরোধ পাঠান',JSON.stringify([amount,method,transactionId,paymentDate])))return;
+    btn.disabled=true;
     try{
       const newRef=push(ref(db,'/'+ROOT_PATH+'/paymentRequests/'+session.uid));
       await set(newRef,{memberId:Number(session.memberId),memberName:member?.name||'',amount,method,transactionId,paymentDate,status:'pending',submittedAt:Date.now()});
