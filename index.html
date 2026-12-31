@@ -66,6 +66,18 @@
     .btn-accent:hover { opacity: 0.92; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-light); }
+    .balance-update-btn {
+      min-height: 48px; padding: 11px 18px; border-radius: 12px;
+      font-size: .98rem; font-weight: 750; letter-spacing: .1px;
+      box-shadow: 0 5px 14px rgba(30,58,95,.16);
+      transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+    .balance-update-btn:active { transform: translateY(1px) scale(.99); }
+    .balance-update-btn:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    .balance-update-btn.confirm-pending {
+      background: #b45309; color: #fff; box-shadow: 0 5px 14px rgba(180,83,9,.2);
+    }
+    .balance-update-btn:disabled { opacity: .72; cursor: wait; }
     .btn-success { background: var(--success); color: #fff; }
     .btn-success:hover { opacity: 0.9; }
     .btn-danger { background: var(--danger); color: #fff; }
@@ -652,12 +664,12 @@
         <div class="input-row">
           <label for="bankInput"><strong>ব্যাংক অ্যাকাউন্টে জমা (৳):</strong></label>
           <input type="number" id="bankInput" />
-          <button class="btn-primary admin-only hidden" onclick="updateBankBalance()">আপডেট করুন</button>
+          <button id="updateBankBalanceBtn" class="btn-primary admin-only hidden balance-update-btn" onclick="updateBankBalance()">🏦 আপডেট করুন</button>
         </div>
         <div class="input-row">
           <label for="treasurerCashInput"><strong>কোষাধ্যক্ষের হাতে প্রকৃত নগদ (৳):</strong></label>
           <input type="number" id="treasurerCashInput" min="0" />
-          <button class="btn-primary admin-only hidden" onclick="updateTreasurerCash()">ক্যাশ আপডেট</button>
+          <button id="updateTreasurerCashBtn" class="btn-primary admin-only hidden balance-update-btn" onclick="updateTreasurerCash()">💵 ক্যাশ আপডেট</button>
         </div>
         <div style="margin-top:14px;padding:12px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px">
@@ -682,20 +694,20 @@
         <div class="input-row"><label for="officeRentInput">অফিস ভাড়া (৳):</label><input id="officeRentInput" type="number" min="0" step="0.01" value="0" /></div>
         <div class="input-row"><label for="officeElectricityInput">বিদ্যুৎ বিল (৳):</label><input id="officeElectricityInput" type="number" min="0" step="0.01" value="0" /></div>
         <div class="input-row"><label for="officeOtherInput">অন্যান্য অফিস খরচ (৳):</label><input id="officeOtherInput" type="number" min="0" step="0.01" value="0" /></div>
-        <button class="btn-primary" onclick="addOfficeBill()">মাসের বিল যোগ করুন</button>
+        <button id="addOfficeBillBtn" class="btn-primary balance-update-btn" onclick="addOfficeBill()">🏢 মাসের বিল যোগ করুন</button>
         <hr style="margin:16px 0;border:0;border-top:1px solid var(--border)" />
         <h4>সদস্যের কাছ থেকে অফিস খরচ আদায়</h4>
         <div class="input-row"><label for="officePaymentMember">সদস্য:</label><select id="officePaymentMember"></select></div>
         <div class="input-row"><label for="officePaymentAmount">আদায়ের টাকা (৳):</label><input id="officePaymentAmount" type="number" min="0.01" step="0.01" /></div>
         <div class="input-row"><label for="officePaymentDate">আদায়ের তারিখ:</label><input id="officePaymentDate" type="date" /></div>
-        <button class="btn-primary" onclick="addOfficePayment()">অফিস খরচ আদায় জমা করুন</button>
+        <button id="addOfficePaymentBtn" class="btn-primary balance-update-btn" onclick="addOfficePayment()">💰 অফিস খরচ আদায় জমা করুন</button>
         <hr style="margin:16px 0;border:0;border-top:1px solid var(--border)" />
         <h4>বাস্তবে অফিস বিল পরিশোধের রেকর্ড</h4>
         <div class="input-row"><label for="officeBillPaymentMonth">কোন মাসের বিল:</label><select id="officeBillPaymentMonth"></select></div>
         <div class="input-row"><label for="officeBillPaymentAmount">পরিশোধিত টাকা (৳):</label><input id="officeBillPaymentAmount" type="number" min="0.01" step="0.01" /></div>
         <div class="input-row"><label for="officeBillPaymentDate">পরিশোধের তারিখ:</label><input id="officeBillPaymentDate" type="date" /></div>
         <div class="input-row"><label for="officeBillPaymentSource">কোন হিসাব থেকে:</label><select id="officeBillPaymentSource"><option value="cash">কোষাধ্যক্ষের নগদ</option><option value="bank">ব্যাংক</option></select></div>
-        <button class="btn-primary" onclick="addOfficeBillPayment()">বিল পরিশোধ রেকর্ড করুন</button>
+        <button id="addOfficeBillPaymentBtn" class="btn-primary balance-update-btn" onclick="addOfficeBillPayment()">🧾 বিল পরিশোধ রেকর্ড করুন</button>
         <p style="font-size:0.82rem;color:var(--muted)">এই রেকর্ড হিসাবের জন্য। ব্যাংক ও ক্যাশের বর্তমান স্থিতি আলাদা ঘরে প্রকৃত অঙ্ক অনুযায়ী আপডেট করবেন; এখানে রেকর্ড করলে স্থিতি নিজে থেকে বদলাবে না।</p>
         <div id="officeLedgerSummary" style="margin-top:14px;font-size:0.9rem;line-height:1.7"></div>
       </div>
@@ -921,7 +933,7 @@
     </div>
     <div class="modal-actions">
       <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('vehicleModal')">বাতিল</button>
-      <button class="btn-success" onclick="saveVehicleEntry()">যোগ করুন</button>
+      <button id="saveVehicleEntryBtn" class="btn-success balance-update-btn" onclick="saveVehicleEntry()">🚚 হিসাব যোগ করুন</button>
     </div>
   </div>
 </div>
@@ -1210,20 +1222,25 @@
     const due=Math.max(0,appData.expectedPerMember-getMemberPaid(member));
     if(!Number.isFinite(amount)||amount<=0||amount>due)return alert('টাকার পরিমাণ সঠিক দিন। এটি আপনার বর্তমান চাঁদা বকেয়ার বেশি হতে পারবে না।');
     if(!transactionId||transactionId.length<3||!paymentDate)return alert('লেনদেন নম্বর/জমার বিবরণ এবং তারিখ দিন।');
-    const btn=document.getElementById('paymentSubmitBtn');btn.disabled=true;
+    const btn=document.getElementById('paymentSubmitBtn');
+    if(!requireSecondActionClick('member-payment-request','paymentSubmitBtn','জমার অনুরোধ পাঠান',JSON.stringify([amount,method,transactionId,paymentDate])))return;
+    btn.disabled=true;
     try{
       const newRef=push(ref(db,'/'+ROOT_PATH+'/paymentRequests/'+session.uid));
       await set(newRef,{memberId:Number(session.memberId),memberName:member?.name||'',amount,method,transactionId,paymentDate,status:'pending',submittedAt:Date.now()});
       document.getElementById('paymentAmount').value='';document.getElementById('paymentTxn').value='';
       alert('আপনার জমার অনুরোধ অ্যাডমিনের কাছে পাঠানো হয়েছে। অনুমোদনের পর রশিদ পাবেন।');
     }catch(error){alert('অনুরোধ জমা হয়নি। আবার চেষ্টা করুন।');}
-    finally{btn.disabled=false;}
+    finally{btn.disabled=false;releaseSecondActionClick('member-payment-request','paymentSubmitBtn','জমার অনুরোধ পাঠান');}
   };
   window.reviewChandaRequest = async function(uid,requestId,approve) {
     if(session.role!=='admin'||!secureReady)return alert('শুধু অ্যাডমিন এই কাজ করতে পারবেন।');
     const requestRef=ref(db,'/'+ROOT_PATH+'/paymentRequests/'+uid+'/'+requestId);
     if(!approve){
-      const reason=prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক):')||'';
+      const enteredReason=prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক):');
+      if(enteredReason===null)return;
+      const reason=enteredReason||'';
+      if(!confirm('এই সদস্যের জমার অনুরোধটি কি নিশ্চিতভাবে বাতিল করবেন?'))return;
       try{await update(requestRef,{status:'rejected',rejectionReason:reason,reviewedAt:Date.now()});}
       catch(_){alert('অনুরোধ বাতিল করা যায়নি।');}
       return;
@@ -1279,24 +1296,41 @@
   };
 
   async function saveData() {
-    if (session.role !== 'admin' || !secureReady) { alert('ডেটা সংরক্ষণের জন্য অ্যাডমিন লগইন ও Firebase সংযোগ প্রয়োজন।'); return false; }
-    const members = {};
-    appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
-    const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
-      bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
-      officeBills:appData.officeBills.map(b=>({month:b.month,rent:b.rent,electricity:b.electricity,other:b.other,total:b.total,memberCount:b.memberCount,memberIds:b.memberIds})), officeBillPayments:appData.officeBillPayments, vehicleLogs:appData.vehicleLogs };
-    const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
-    if (missingUid) return alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
-    const summary = buildAggregateSummary();
-    const updates = { [`${ROOT_PATH}/shared/members`]:members, [`${ROOT_PATH}/shared/finance`]:finance, [`${ROOT_PATH}/summary`]:summary };
-    appData.members.forEach(m => {
-      const uid=uidByMemberId[Number(m.id)];
-      if (!uid) throw new Error(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি।`);
-      updates[`${ROOT_PATH}/privateData/${uid}`] = { memberId:Number(m.id), loginId:`member${String(m.id).padStart(2,'0')}`,
-        months:m.months||{}, rentDue:Number(m.rentDue||0), officePayments:appData.officePayments.filter(p=>Number(p.memberId)===Number(m.id)) };
-    });
-    try { await update(ref(db), updates); appData.summary=summary; renderAll(); alert('সকল পরিবর্তন নিরাপদভাবে সংরক্ষিত হয়েছে।'); return true; }
-    catch(e) { console.error(e); alert('সংরক্ষণ হয়নি: '+(e.message||'Firebase error')); return false; }
+    try {
+      if (session.role !== 'admin' || !secureReady) {
+        alert('ডেটা সংরক্ষণের জন্য অ্যাডমিন লগইন ও Firebase সংযোগ প্রয়োজন।');
+        return false;
+      }
+      const members = {};
+      appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
+      const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
+        bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
+        officeBills:appData.officeBills.map(b=>({month:b.month,rent:b.rent,electricity:b.electricity,other:b.other,total:b.total,memberCount:b.memberCount,memberIds:b.memberIds})), officeBillPayments:appData.officeBillPayments, vehicleLogs:appData.vehicleLogs };
+      const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
+      if (missingUid) {
+        alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
+        return false;
+      }
+      const summary = buildAggregateSummary();
+      const updates = { [`${ROOT_PATH}/shared/members`]:members, [`${ROOT_PATH}/shared/finance`]:finance, [`${ROOT_PATH}/summary`]:summary };
+      appData.members.forEach(m => {
+        const uid=uidByMemberId[Number(m.id)];
+        if (!uid) throw new Error(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি।`);
+        updates[`${ROOT_PATH}/privateData/${uid}`] = { memberId:Number(m.id), loginId:`member${String(m.id).padStart(2,'0')}`,
+          months:m.months||{}, rentDue:Number(m.rentDue||0), officePayments:appData.officePayments.filter(p=>Number(p.memberId)===Number(m.id)) };
+      });
+      await update(ref(db), updates);
+      appData.summary=summary;
+      renderAll();
+      alert('সকল পরিবর্তন নিরাপদভাবে সংরক্ষিত হয়েছে।');
+      return true;
+    } catch(e) {
+      console.error(e);
+      alert('সংরক্ষণ হয়নি: '+(e.message||'Firebase error'));
+      return false;
+    } finally {
+      releaseAllSecondActionClicks();
+    }
   }
 
   function buildAggregateSummary() {
@@ -1882,10 +1916,106 @@
     `).join('');
   }
 
-  window.updateBankBalance = function() {
+  const balanceUpdateConfirmations = Object.create(null);
+  const secondActionInFlight = Object.create(null);
+  // উচ্চ-ঝুঁকির ডেটা পরিবর্তনকারী বাটনে একই ইনপুটসহ ৮ সেকেন্ডের মধ্যে দ্বিতীয় চাপ আবশ্যক।
+  function releaseSecondActionClick(key, buttonId, normalLabel) {
+    delete secondActionInFlight[key];
+    const button = document.getElementById(buttonId);
+    if (button) {
+      button.disabled = false;
+      button.classList.remove('confirm-pending');
+      button.textContent = normalLabel;
+    }
+  }
+  function releaseAllSecondActionClicks() {
+    Object.keys(secondActionInFlight).forEach(key => {
+      const item = secondActionInFlight[key];
+      if (item) releaseSecondActionClick(key, item.buttonId, item.normalLabel);
+    });
+  }
+  function requireSecondActionClick(key, buttonId, normalLabel, signature) {
+    const button = document.getElementById(buttonId);
+    if (secondActionInFlight[key]) return false;
+    const current = balanceUpdateConfirmations[key];
+    if (current && current.signature === signature) {
+      clearTimeout(current.timer);
+      delete balanceUpdateConfirmations[key];
+      secondActionInFlight[key] = { buttonId, normalLabel };
+      if (button) {
+        button.disabled = true;
+        button.classList.remove('confirm-pending');
+        button.textContent = 'সংরক্ষণ হচ্ছে…';
+      }
+      return true;
+    }
+    if (current && current.timer) clearTimeout(current.timer);
+    if (button) { button.classList.add('confirm-pending'); button.textContent = '✓ নিশ্চিত করতে আবার চাপুন'; }
+    const timer = setTimeout(() => {
+      const pending = balanceUpdateConfirmations[key];
+      if (pending && pending.signature === signature) {
+        delete balanceUpdateConfirmations[key];
+        if (button) { button.classList.remove('confirm-pending'); button.textContent = normalLabel; }
+      }
+    }, 8000);
+    balanceUpdateConfirmations[key] = { signature, timer };
+    return false;
+  }
+  function resetBalanceUpdateButton(kind) {
+    const config = kind === 'bank'
+      ? { id:'updateBankBalanceBtn', label:'🏦 আপডেট করুন' }
+      : { id:'updateTreasurerCashBtn', label:'💵 ক্যাশ আপডেট' };
+    const button = document.getElementById(config.id);
+    if (!button) return;
+    const pending = balanceUpdateConfirmations[kind];
+    if (pending && pending.timer) clearTimeout(pending.timer);
+    delete balanceUpdateConfirmations[kind];
+    button.disabled = false;
+    button.classList.remove('confirm-pending');
+    button.textContent = config.label;
+  }
+
+  function requireSecondBalanceClick(kind, value) {
+    const config = kind === 'bank'
+      ? { id:'updateBankBalanceBtn', label:'🏦 আপডেট করুন' }
+      : { id:'updateTreasurerCashBtn', label:'💵 ক্যাশ আপডেট' };
+    const button = document.getElementById(config.id);
+    const current = balanceUpdateConfirmations[kind];
+    if (current && current.value === value) {
+      clearTimeout(current.timer);
+      delete balanceUpdateConfirmations[kind];
+      if (button) {
+        button.classList.remove('confirm-pending');
+        button.textContent = config.label;
+      }
+      return true;
+    }
+    if (current && current.timer) clearTimeout(current.timer);
+    if (button) {
+      button.classList.add('confirm-pending');
+      button.textContent = '✓ নিশ্চিত করতে আবার চাপুন';
+    }
+    const timer = setTimeout(() => resetBalanceUpdateButton(kind), 8000);
+    balanceUpdateConfirmations[kind] = { value, timer };
+    return false;
+  }
+
+  window.updateBankBalance = async function() {
     if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ব্যাংক ব্যালেন্স আপডেট করতে পারেন।');
-    appData.bankBalance = Number(document.getElementById('bankInput').value || 0);
-    saveData();
+    const raw = document.getElementById('bankInput').value.trim();
+    const value = Number(raw);
+    if (raw === '' || !Number.isFinite(value) || value < 0) return alert('ব্যাংক অ্যাকাউন্টে জমার সঠিক অঙ্ক লিখুন।');
+    if (!requireSecondBalanceClick('bank', value)) return;
+    const button = document.getElementById('updateBankBalanceBtn');
+    const previous = Number(appData.bankBalance || 0);
+    if (button) { button.disabled = true; button.textContent = 'সংরক্ষণ হচ্ছে…'; }
+    appData.bankBalance = value;
+    try {
+      const saved = await saveData();
+      if (!saved) { appData.bankBalance = previous; renderAll(); }
+    } finally {
+      resetBalanceUpdateButton('bank');
+    }
   };
 
 
@@ -1940,17 +2070,22 @@
     if (!appData.members.length) return alert('সদস্য তালিকা পাওয়া যায়নি।');
     if (![rent,electricity,other].every(v=>Number.isFinite(v)&&v>=0) || rent+electricity+other<=0) return alert('বিলের সঠিক অঙ্ক লিখুন।');
     if (appData.officeBills.some(b=>String(b.month).trim().toLowerCase()===month.toLowerCase())) return alert('এই মাসের বিল আগে যোগ করা হয়েছে।');
+    if (!requireSecondActionClick('office-bill', 'addOfficeBillBtn', '🏢 মাসের বিল যোগ করুন', JSON.stringify([month,rent,electricity,other]))) return;
     const ids=appData.members.map(m=>Number(m.id));
     const totalPaisa=Math.round((rent+electricity+other)*100);
     const base=Math.floor(totalPaisa/ids.length), remainder=totalPaisa%ids.length;
     const memberShares={};
     ids.forEach((id,i)=>memberShares[String(id)]=(base+(i<remainder?1:0))/100);
+    const previousBills=appData.officeBills.slice();
     appData.officeBills.push({month,rent,electricity,other,total:totalPaisa/100,memberCount:ids.length,memberIds:ids,memberShares,createdAt:new Date().toISOString()});
     if (await saveData()) {
       document.getElementById('officeBillMonth').value='';
       document.getElementById('officeRentInput').value='0';
       document.getElementById('officeElectricityInput').value='0';
       document.getElementById('officeOtherInput').value='0';
+    } else {
+      appData.officeBills=previousBills;
+      renderAll();
     }
   };
 
@@ -1962,8 +2097,11 @@
     const member=appData.members.find(m=>Number(m.id)===memberId);
     if (!member || !Number.isFinite(amount) || amount<=0 || !date) return alert('সদস্য, আদায়ের টাকা ও তারিখ সঠিকভাবে দিন।');
     if (amount>getOfficeDueForMember(member)) return alert('আদায়ের টাকা সদস্যের বর্তমান অফিস খরচ বকেয়ার চেয়ে বেশি হতে পারবে না।');
+    if (!requireSecondActionClick('office-payment', 'addOfficePaymentBtn', '💰 অফিস খরচ আদায় জমা করুন', JSON.stringify([memberId,amount,date]))) return;
+    const previousPayments=appData.officePayments.slice();
     appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
     if (await saveData()) document.getElementById('officePaymentAmount').value='';
+    else { appData.officePayments=previousPayments; renderAll(); }
   };
 
 
@@ -1977,16 +2115,29 @@
     if(!bill||!Number.isFinite(amount)||amount<=0||!date) return alert('মাস, পরিশোধিত টাকা ও তারিখ সঠিকভাবে দিন।');
     const paid=appData.officeBillPayments.filter(p=>p.month===month).reduce((sum,p)=>sum+Number(p.amount||0),0);
     if(amount>Number(bill.total||0)-paid+0.001) return alert('এই মাসের বাকি বিলের চেয়ে বেশি টাকা দেখানো যাবে না।');
+    if (!requireSecondActionClick('office-bill-payment', 'addOfficeBillPaymentBtn', '🧾 বিল পরিশোধ রেকর্ড করুন', JSON.stringify([month,amount,date,source]))) return;
+    const previousBillPayments=appData.officeBillPayments.slice();
     appData.officeBillPayments.push({month,amount:Math.round(amount*100)/100,date,source,createdAt:new Date().toISOString()});
     if(await saveData()) document.getElementById('officeBillPaymentAmount').value='';
+    else { appData.officeBillPayments=previousBillPayments; renderAll(); }
   };
 
-  window.updateTreasurerCash = function() {
+  window.updateTreasurerCash = async function() {
     if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ক্যাশ আপডেট করতে পারেন।');
-    const value = document.getElementById('treasurerCashInput').value;
-    if (value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0) return alert('কোষাধ্যক্ষের হাতে থাকা প্রকৃত নগদ অঙ্ক লিখুন।');
-    appData.treasurerCash = Number(value);
-    saveData();
+    const raw = document.getElementById('treasurerCashInput').value.trim();
+    const value = Number(raw);
+    if (raw === '' || !Number.isFinite(value) || value < 0) return alert('কোষাধ্যক্ষের হাতে থাকা প্রকৃত নগদ অঙ্ক লিখুন।');
+    if (!requireSecondBalanceClick('cash', value)) return;
+    const button = document.getElementById('updateTreasurerCashBtn');
+    const previous = appData.treasurerCash;
+    if (button) { button.disabled = true; button.textContent = 'সংরক্ষণ হচ্ছে…'; }
+    appData.treasurerCash = value;
+    try {
+      const saved = await saveData();
+      if (!saved) { appData.treasurerCash = previous; renderAll(); }
+    } finally {
+      resetBalanceUpdateButton('cash');
+    }
   };
 
   window.renderMembers = function() {
@@ -2419,6 +2570,7 @@
       return alert('কোষাধ্যক্ষের প্রারম্ভিক ক্যাশ এখনো দেওয়া হয়নি। আগে ড্যাশবোর্ডে প্রকৃত ক্যাশ আপডেট করুন; তারপর গাড়ির হিসাব যোগ করুন।');
     }
 
+    if (!requireSecondActionClick('vehicle-entry', 'saveVehicleEntryBtn', '🚚 হিসাব যোগ করুন', JSON.stringify([month,amounts,document.getElementById('vDesc').value,document.getElementById('vEntries').value]))) return;
     const previousBank = Number(appData.bankBalance || 0);
     const previousCash = appData.treasurerCash;
     const log = {
@@ -2529,8 +2681,17 @@
     if (session.role !== 'admin' || !secureReady) return alert('ব্যাকআপ শুধু সংযুক্ত অ্যাডমিন রিস্টোর করতে পারবেন।');
     const file = event.target.files[0];
     if (!file) return;
+    if (!confirm('সতর্কতা: এই ব্যাকআপ রিস্টোর করলে অ্যাপের বর্তমান তথ্য প্রতিস্থাপিত হবে। আগে বর্তমান ডেটার আলাদা ব্যাকআপ আছে কি না নিশ্চিত করুন। আপনি কি নিশ্চিতভাবে এগোতে চান?')) {
+      event.target.value = '';
+      return;
+    }
+    if (!confirm('শেষ নিশ্চিতকরণ: নির্বাচিত ব্যাকআপ দিয়ে বর্তমান সমিতির তথ্য প্রতিস্থাপন করবেন? নিশ্চিত না হলে Cancel চাপুন।')) {
+      event.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async e => {
+      const previousAppData = appData;
       try {
         const parsed = JSON.parse(e.target.result);
         if (parsed && Array.isArray(parsed.members) && parsed.members.length === 27) {
@@ -2544,11 +2705,14 @@
           appData.expectedPerMember = EXPECTED_PER_MEMBER;
           const saved = await saveData();
           if (saved) alert('ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।');
+          else { appData = previousAppData; renderAll(); alert('ব্যাকআপ সংরক্ষণ হয়নি; আগের স্ক্রিনের তথ্য ফিরিয়ে আনা হয়েছে।'); }
         } else {
           alert('সঠিক ব্যাকআপ ফাইল নয়।');
         }
       } catch (err) {
-        alert('ফাইল পড়তে সমস্যা হয়েছে।');
+        appData = previousAppData;
+        renderAll();
+        alert('ফাইল পড়তে বা রিস্টোর করতে সমস্যা হয়েছে; আগের স্ক্রিনের তথ্য ফিরিয়ে আনা হয়েছে।');
       }
     };
     reader.readAsText(file);
