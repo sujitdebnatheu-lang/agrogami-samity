@@ -514,10 +514,11 @@
     .months-grid { border-radius:13px; }
     .month-edit-btn { border-radius:10px; }
     #fundPosition .card:first-child { overflow:hidden; }
-    /* Full financial position: calculation steps as icon cards; content and formulas stay untouched */
-    #fundPositionCalculation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
-    #fundPositionCalculation > div { position:relative; display:flex; align-items:center; gap:12px; min-height:76px; box-sizing:border-box; padding:14px 15px 14px 58px; margin:0; border:1px solid #e3ebf1; border-radius:15px; background:linear-gradient(145deg,#fff 0%,#f5f9fc 100%); box-shadow:0 5px 15px rgba(16,42,67,.055); line-height:1.65; overflow-wrap:anywhere; }
-    #fundPositionCalculation > div:before { position:absolute; left:14px; top:50%; transform:translateY(-50%); width:34px; height:34px; display:grid; place-items:center; border-radius:11px; background:#e8f3f4; font-size:1.12rem; }
+    /* Ordered financial calculation cards: CSS only; all text, formulas and data remain unchanged */
+    #fundPositionCalculation { counter-reset:fund-step; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:stretch; }
+    #fundPositionCalculation > div { counter-increment:fund-step; position:relative; display:block; min-width:0; min-height:88px; box-sizing:border-box; padding:29px 16px 15px 62px; margin:0; border:1px solid #e1e9ef; border-radius:15px; background:linear-gradient(145deg,#fff 0%,#f6f9fc 100%); box-shadow:0 5px 15px rgba(16,42,67,.055); line-height:1.75; overflow-wrap:anywhere; }
+    #fundPositionCalculation > div:before { position:absolute; left:15px; top:50%; transform:translateY(-50%); width:35px; height:35px; display:grid; place-items:center; border-radius:11px; background:#e8f3f4; font-size:1.12rem; }
+    #fundPositionCalculation > div:after { content:"ধাপ " counter(fund-step); position:absolute; top:8px; right:11px; padding:2px 8px; border-radius:999px; background:#edf2f7; color:#526779; font-size:.68rem; font-weight:750; line-height:1.5; }
     #fundPositionCalculation > div:nth-of-type(1):before { content:"🧮"; }
     #fundPositionCalculation > div:nth-of-type(2):before { content:"📌"; }
     #fundPositionCalculation > div:nth-of-type(3):before { content:"💰"; }
@@ -532,14 +533,17 @@
     #fundPositionCalculation > div:nth-of-type(12):before { content:"👛"; }
     #fundPositionCalculation > div:nth-of-type(10),
     #fundPositionCalculation > div:nth-of-type(11),
-    #fundPositionCalculation > div:nth-of-type(12) { border-color:#cfe5e2; background:linear-gradient(145deg,#f2fbf9,#eaf5f4); }
-    #fundPositionCalculation > hr { grid-column:1/-1; width:100%; margin:3px 0; border:0; border-top:1px dashed #d8e3e9; }
-    #fundPositionCalculation > p { grid-column:1/-1; margin:3px 0 0; padding:13px 15px; border-radius:13px; background:#fff8e8; border:1px solid #f2e4bf; line-height:1.7; }
+    #fundPositionCalculation > div:nth-of-type(12) { border-color:#bcded7; background:linear-gradient(145deg,#f0fbf8,#e7f4f1); }
+    #fundPositionCalculation > div:nth-of-type(10):after,
+    #fundPositionCalculation > div:nth-of-type(11):after,
+    #fundPositionCalculation > div:nth-of-type(12):after { background:#d8eee8; color:#176b5d; }
+    #fundPositionCalculation > hr { grid-column:1/-1; width:100%; margin:5px 0; border:0; border-top:1px dashed #cbd8e1; }
+    #fundPositionCalculation > p { grid-column:1/-1; margin:2px 0 0; padding:14px 16px; border-radius:13px; background:#fff8e8; border:1px solid #f2e4bf; line-height:1.75; }
     #fundPositionCashCheck > div { padding:12px 14px; margin:7px 0; border:1px solid #e3ebf1; border-radius:12px; background:#f7fafc; }
-    #fundPositionCashCheck > div:before { content:"✓"; display:inline-grid; place-items:center; width:27px; height:27px; margin-right:9px; border-radius:9px; background:#e8f3f4; color:#0f766e; font-weight:800; }
+    #fundPositionCashCheck > div:before { content:"✓"; display:inline-grid; place-items:center; width:27px; height:27px; margin-right:9px; border-radius:9px; background:#e8f3f4; color:#0f766e; font-weight:800; vertical-align:middle; }
     @media(max-width:650px) {
       #fundPositionCalculation { grid-template-columns:1fr; gap:9px; }
-      #fundPositionCalculation > div { min-height:68px; padding:12px 12px 12px 55px; border-radius:13px; }
+      #fundPositionCalculation > div { min-height:76px; padding:28px 13px 13px 56px; border-radius:13px; }
       #fundPositionCalculation > div:before { left:12px; width:32px; height:32px; }
       #fundPositionCalculation > hr, #fundPositionCalculation > p { grid-column:1; }
     }
