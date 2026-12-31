@@ -2675,6 +2675,7 @@
     }
     const reader = new FileReader();
     reader.onload = async e => {
+      const previousAppData = appData;
       try {
         const parsed = JSON.parse(e.target.result);
         if (parsed && Array.isArray(parsed.members) && parsed.members.length === 27) {
@@ -2688,11 +2689,14 @@
           appData.expectedPerMember = EXPECTED_PER_MEMBER;
           const saved = await saveData();
           if (saved) alert('ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।');
+          else { appData = previousAppData; renderAll(); alert('ব্যাকআপ সংরক্ষণ হয়নি; আগের স্ক্রিনের তথ্য ফিরিয়ে আনা হয়েছে।'); }
         } else {
           alert('সঠিক ব্যাকআপ ফাইল নয়।');
         }
       } catch (err) {
-        alert('ফাইল পড়তে সমস্যা হয়েছে।');
+        appData = previousAppData;
+        renderAll();
+        alert('ফাইল পড়তে বা রিস্টোর করতে সমস্যা হয়েছে; আগের স্ক্রিনের তথ্য ফিরিয়ে আনা হয়েছে।');
       }
     };
     reader.readAsText(file);
