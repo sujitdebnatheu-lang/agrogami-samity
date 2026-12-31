@@ -1231,7 +1231,7 @@
       document.getElementById('paymentAmount').value='';document.getElementById('paymentTxn').value='';
       alert('আপনার জমার অনুরোধ অ্যাডমিনের কাছে পাঠানো হয়েছে। অনুমোদনের পর রশিদ পাবেন।');
     }catch(error){alert('অনুরোধ জমা হয়নি। আবার চেষ্টা করুন।');}
-    finally{btn.disabled=false;}
+    finally{btn.disabled=false;releaseSecondActionClick('member-payment-request','paymentSubmitBtn','জমার অনুরোধ পাঠান');}
   };
   window.reviewChandaRequest = async function(uid,requestId,approve) {
     if(session.role!=='admin'||!secureReady)return alert('শুধু অ্যাডমিন এই কাজ করতে পারবেন।');
@@ -1314,6 +1314,7 @@
     });
     try { await update(ref(db), updates); appData.summary=summary; renderAll(); alert('সকল পরিবর্তন নিরাপদভাবে সংরক্ষিত হয়েছে।'); return true; }
     catch(e) { console.error(e); alert('সংরক্ষণ হয়নি: '+(e.message||'Firebase error')); return false; }
+    finally { releaseAllSecondActionClicks(); }
   }
 
   function buildAggregateSummary() {
@@ -1900,14 +1901,36 @@
   }
 
   const balanceUpdateConfirmations = Object.create(null);
+  const secondActionInFlight = Object.create(null);
   // উচ্চ-ঝুঁকির ডেটা পরিবর্তনকারী বাটনে একই ইনপুটসহ ৮ সেকেন্ডের মধ্যে দ্বিতীয় চাপ আবশ্যক।
+  function releaseSecondActionClick(key, buttonId, normalLabel) {
+    delete secondActionInFlight[key];
+    const button = document.getElementById(buttonId);
+    if (button) {
+      button.disabled = false;
+      button.classList.remove('confirm-pending');
+      button.textContent = normalLabel;
+    }
+  }
+  function releaseAllSecondActionClicks() {
+    Object.keys(secondActionInFlight).forEach(key => {
+      const item = secondActionInFlight[key];
+      if (item) releaseSecondActionClick(key, item.buttonId, item.normalLabel);
+    });
+  }
   function requireSecondActionClick(key, buttonId, normalLabel, signature) {
     const button = document.getElementById(buttonId);
+    if (secondActionInFlight[key]) return false;
     const current = balanceUpdateConfirmations[key];
     if (current && current.signature === signature) {
       clearTimeout(current.timer);
       delete balanceUpdateConfirmations[key];
-      if (button) { button.classList.remove('confirm-pending'); button.textContent = normalLabel; }
+      secondActionInFlight[key] = { buttonId, normalLabel };
+      if (button) {
+        button.disabled = true;
+        button.classList.remove('confirm-pending');
+        button.textContent = 'সংরক্ষণ হচ্ছে…';
+      }
       return true;
     }
     if (current && current.timer) clearTimeout(current.timer);
@@ -2037,12 +2060,16 @@
     const base=Math.floor(totalPaisa/ids.length), remainder=totalPaisa%ids.length;
     const memberShares={};
     ids.forEach((id,i)=>memberShares[String(id)]=(base+(i<remainder?1:0))/100);
+    const previousBills=appData.officeBills.slice();
     appData.officeBills.push({month,rent,electricity,other,total:totalPaisa/100,memberCount:ids.length,memberIds:ids,memberShares,createdAt:new Date().toISOString()});
     if (await saveData()) {
       document.getElementById('officeBillMonth').value='';
       document.getElementById('officeRentInput').value='0';
       document.getElementById('officeElectricityInput').value='0';
       document.getElementById('officeOtherInput').value='0';
+    } else {
+      appData.officeBills=previousBills;
+      renderAll();
     }
   };
 
@@ -2055,8 +2082,10 @@
     if (!member || !Number.isFinite(amount) || amount<=0 || !date) return alert('সদস্য, আদায়ের টাকা ও তারিখ সঠিকভাবে দিন।');
     if (amount>getOfficeDueForMember(member)) return alert('আদায়ের টাকা সদস্যের বর্তমান অফিস খরচ বকেয়ার চেয়ে বেশি হতে পারবে না।');
     if (!requireSecondActionClick('office-payment', 'addOfficePaymentBtn', '💰 অফিস খরচ আদায় জমা করুন', JSON.stringify([memberId,amount,date]))) return;
+    const previousPayments=appData.officePayments.slice();
     appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
     if (await saveData()) document.getElementById('officePaymentAmount').value='';
+    else { appData.officePayments=previousPayments; renderAll(); }
   };
 
 
@@ -2071,8 +2100,10 @@
     const paid=appData.officeBillPayments.filter(p=>p.month===month).reduce((sum,p)=>sum+Number(p.amount||0),0);
     if(amount>Number(bill.total||0)-paid+0.001) return alert('এই মাসের বাকি বিলের চেয়ে বেশি টাকা দেখানো যাবে না।');
     if (!requireSecondActionClick('office-bill-payment', 'addOfficeBillPaymentBtn', '🧾 বিল পরিশোধ রেকর্ড করুন', JSON.stringify([month,amount,date,source]))) return;
+    const previousBillPayments=appData.officeBillPayments.slice();
     appData.officeBillPayments.push({month,amount:Math.round(amount*100)/100,date,source,createdAt:new Date().toISOString()});
     if(await saveData()) document.getElementById('officeBillPaymentAmount').value='';
+    else { appData.officeBillPayments=previousBillPayments; renderAll(); }
   };
 
   window.updateTreasurerCash = async function() {
