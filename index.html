@@ -1296,25 +1296,41 @@
   };
 
   async function saveData() {
-    if (session.role !== 'admin' || !secureReady) { alert('ডেটা সংরক্ষণের জন্য অ্যাডমিন লগইন ও Firebase সংযোগ প্রয়োজন।'); return false; }
-    const members = {};
-    appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
-    const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
-      bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
-      officeBills:appData.officeBills.map(b=>({month:b.month,rent:b.rent,electricity:b.electricity,other:b.other,total:b.total,memberCount:b.memberCount,memberIds:b.memberIds})), officeBillPayments:appData.officeBillPayments, vehicleLogs:appData.vehicleLogs };
-    const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
-    if (missingUid) return alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
-    const summary = buildAggregateSummary();
-    const updates = { [`${ROOT_PATH}/shared/members`]:members, [`${ROOT_PATH}/shared/finance`]:finance, [`${ROOT_PATH}/summary`]:summary };
-    appData.members.forEach(m => {
-      const uid=uidByMemberId[Number(m.id)];
-      if (!uid) throw new Error(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি।`);
-      updates[`${ROOT_PATH}/privateData/${uid}`] = { memberId:Number(m.id), loginId:`member${String(m.id).padStart(2,'0')}`,
-        months:m.months||{}, rentDue:Number(m.rentDue||0), officePayments:appData.officePayments.filter(p=>Number(p.memberId)===Number(m.id)) };
-    });
-    try { await update(ref(db), updates); appData.summary=summary; renderAll(); alert('সকল পরিবর্তন নিরাপদভাবে সংরক্ষিত হয়েছে।'); return true; }
-    catch(e) { console.error(e); alert('সংরক্ষণ হয়নি: '+(e.message||'Firebase error')); return false; }
-    finally { releaseAllSecondActionClicks(); }
+    try {
+      if (session.role !== 'admin' || !secureReady) {
+        alert('ডেটা সংরক্ষণের জন্য অ্যাডমিন লগইন ও Firebase সংযোগ প্রয়োজন।');
+        return false;
+      }
+      const members = {};
+      appData.members.forEach(m => { members[String(m.id)] = { name:m.name, role:m.role, phone:m.phone }; });
+      const finance = { expectedPerMember:appData.expectedPerMember, vehicleCost:appData.vehicleCost,
+        bankBalance:appData.bankBalance, treasurerCash:appData.treasurerCash,
+        officeBills:appData.officeBills.map(b=>({month:b.month,rent:b.rent,electricity:b.electricity,other:b.other,total:b.total,memberCount:b.memberCount,memberIds:b.memberIds})), officeBillPayments:appData.officeBillPayments, vehicleLogs:appData.vehicleLogs };
+      const missingUid = appData.members.find(m => !uidByMemberId[Number(m.id)]);
+      if (missingUid) {
+        alert(`সদস্য ${missingUid.id}-এর Firebase UID পাওয়া যায়নি; কিছুই সংরক্ষণ করা হয়নি।`);
+        return false;
+      }
+      const summary = buildAggregateSummary();
+      const updates = { [`${ROOT_PATH}/shared/members`]:members, [`${ROOT_PATH}/shared/finance`]:finance, [`${ROOT_PATH}/summary`]:summary };
+      appData.members.forEach(m => {
+        const uid=uidByMemberId[Number(m.id)];
+        if (!uid) throw new Error(`সদস্য ${m.id}-এর Firebase UID পাওয়া যায়নি।`);
+        updates[`${ROOT_PATH}/privateData/${uid}`] = { memberId:Number(m.id), loginId:`member${String(m.id).padStart(2,'0')}`,
+          months:m.months||{}, rentDue:Number(m.rentDue||0), officePayments:appData.officePayments.filter(p=>Number(p.memberId)===Number(m.id)) };
+      });
+      await update(ref(db), updates);
+      appData.summary=summary;
+      renderAll();
+      alert('সকল পরিবর্তন নিরাপদভাবে সংরক্ষিত হয়েছে।');
+      return true;
+    } catch(e) {
+      console.error(e);
+      alert('সংরক্ষণ হয়নি: '+(e.message||'Firebase error'));
+      return false;
+    } finally {
+      releaseAllSecondActionClicks();
+    }
   }
 
   function buildAggregateSummary() {
