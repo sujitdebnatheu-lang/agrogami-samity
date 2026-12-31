@@ -1237,7 +1237,9 @@
     if(session.role!=='admin'||!secureReady)return alert('শুধু অ্যাডমিন এই কাজ করতে পারবেন।');
     const requestRef=ref(db,'/'+ROOT_PATH+'/paymentRequests/'+uid+'/'+requestId);
     if(!approve){
-      const enteredReason=prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক):');\n      if(enteredReason===null)return;\n      const reason=enteredReason||'';
+      const enteredReason=prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক):');
+      if(enteredReason===null)return;
+      const reason=enteredReason||'';
       try{await update(requestRef,{status:'rejected',rejectionReason:reason,reviewedAt:Date.now()});}
       catch(_){alert('অনুরোধ বাতিল করা যায়নি।');}
       return;
@@ -2028,7 +2030,8 @@
     if (!appData.members.length) return alert('সদস্য তালিকা পাওয়া যায়নি।');
     if (![rent,electricity,other].every(v=>Number.isFinite(v)&&v>=0) || rent+electricity+other<=0) return alert('বিলের সঠিক অঙ্ক লিখুন।');
     if (appData.officeBills.some(b=>String(b.month).trim().toLowerCase()===month.toLowerCase())) return alert('এই মাসের বিল আগে যোগ করা হয়েছে।');
-    if (!requireSecondActionClick('office-bill', 'addOfficeBillBtn', '🏢 মাসের বিল যোগ করুন', JSON.stringify([month,rent,electricity,other]))) return;\n    const ids=appData.members.map(m=>Number(m.id));
+    if (!requireSecondActionClick('office-bill', 'addOfficeBillBtn', '🏢 মাসের বিল যোগ করুন', JSON.stringify([month,rent,electricity,other]))) return;
+    const ids=appData.members.map(m=>Number(m.id));
     const totalPaisa=Math.round((rent+electricity+other)*100);
     const base=Math.floor(totalPaisa/ids.length), remainder=totalPaisa%ids.length;
     const memberShares={};
@@ -2050,7 +2053,8 @@
     const member=appData.members.find(m=>Number(m.id)===memberId);
     if (!member || !Number.isFinite(amount) || amount<=0 || !date) return alert('সদস্য, আদায়ের টাকা ও তারিখ সঠিকভাবে দিন।');
     if (amount>getOfficeDueForMember(member)) return alert('আদায়ের টাকা সদস্যের বর্তমান অফিস খরচ বকেয়ার চেয়ে বেশি হতে পারবে না।');
-    if (!requireSecondActionClick('office-payment', 'addOfficePaymentBtn', '💰 অফিস খরচ আদায় জমা করুন', JSON.stringify([memberId,amount,date]))) return;\n    appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
+    if (!requireSecondActionClick('office-payment', 'addOfficePaymentBtn', '💰 অফিস খরচ আদায় জমা করুন', JSON.stringify([memberId,amount,date]))) return;
+    appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
     if (await saveData()) document.getElementById('officePaymentAmount').value='';
   };
 
@@ -2065,7 +2069,8 @@
     if(!bill||!Number.isFinite(amount)||amount<=0||!date) return alert('মাস, পরিশোধিত টাকা ও তারিখ সঠিকভাবে দিন।');
     const paid=appData.officeBillPayments.filter(p=>p.month===month).reduce((sum,p)=>sum+Number(p.amount||0),0);
     if(amount>Number(bill.total||0)-paid+0.001) return alert('এই মাসের বাকি বিলের চেয়ে বেশি টাকা দেখানো যাবে না।');
-    if (!requireSecondActionClick('office-bill-payment', 'addOfficeBillPaymentBtn', '🧾 বিল পরিশোধ রেকর্ড করুন', JSON.stringify([month,amount,date,source]))) return;\n    appData.officeBillPayments.push({month,amount:Math.round(amount*100)/100,date,source,createdAt:new Date().toISOString()});
+    if (!requireSecondActionClick('office-bill-payment', 'addOfficeBillPaymentBtn', '🧾 বিল পরিশোধ রেকর্ড করুন', JSON.stringify([month,amount,date,source]))) return;
+    appData.officeBillPayments.push({month,amount:Math.round(amount*100)/100,date,source,createdAt:new Date().toISOString()});
     if(await saveData()) document.getElementById('officeBillPaymentAmount').value='';
   };
 
@@ -2517,7 +2522,8 @@
       return alert('কোষাধ্যক্ষের প্রারম্ভিক ক্যাশ এখনো দেওয়া হয়নি। আগে ড্যাশবোর্ডে প্রকৃত ক্যাশ আপডেট করুন; তারপর গাড়ির হিসাব যোগ করুন।');
     }
 
-    if (!requireSecondActionClick('vehicle-entry', 'saveVehicleEntryBtn', '🚚 হিসাব যোগ করুন', JSON.stringify([month,amounts,document.getElementById('vDesc').value,document.getElementById('vEntries').value]))) return;\n    const previousBank = Number(appData.bankBalance || 0);
+    if (!requireSecondActionClick('vehicle-entry', 'saveVehicleEntryBtn', '🚚 হিসাব যোগ করুন', JSON.stringify([month,amounts,document.getElementById('vDesc').value,document.getElementById('vEntries').value]))) return;
+    const previousBank = Number(appData.bankBalance || 0);
     const previousCash = appData.treasurerCash;
     const log = {
       month,
