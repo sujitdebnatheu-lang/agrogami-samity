@@ -1240,6 +1240,7 @@
       const enteredReason=prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক):');
       if(enteredReason===null)return;
       const reason=enteredReason||'';
+      if(!confirm('এই সদস্যের জমার অনুরোধটি কি নিশ্চিতভাবে বাতিল করবেন?'))return;
       try{await update(requestRef,{status:'rejected',rejectionReason:reason,reviewedAt:Date.now()});}
       catch(_){alert('অনুরোধ বাতিল করা যায়নি।');}
       return;
@@ -2634,6 +2635,10 @@
     const file = event.target.files[0];
     if (!file) return;
     if (!confirm('সতর্কতা: এই ব্যাকআপ রিস্টোর করলে অ্যাপের বর্তমান তথ্য প্রতিস্থাপিত হবে। আগে বর্তমান ডেটার আলাদা ব্যাকআপ আছে কি না নিশ্চিত করুন। আপনি কি নিশ্চিতভাবে এগোতে চান?')) {
+      event.target.value = '';
+      return;
+    }
+    if (!confirm('শেষ নিশ্চিতকরণ: নির্বাচিত ব্যাকআপ দিয়ে বর্তমান সমিতির তথ্য প্রতিস্থাপন করবেন? নিশ্চিত না হলে Cancel চাপুন।')) {
       event.target.value = '';
       return;
     }
