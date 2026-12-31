@@ -66,6 +66,18 @@
     .btn-accent:hover { opacity: 0.92; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-light); }
+    .balance-update-btn {
+      min-height: 48px; padding: 11px 18px; border-radius: 12px;
+      font-size: .98rem; font-weight: 750; letter-spacing: .1px;
+      box-shadow: 0 5px 14px rgba(30,58,95,.16);
+      transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+    .balance-update-btn:active { transform: translateY(1px) scale(.99); }
+    .balance-update-btn:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+    .balance-update-btn.confirm-pending {
+      background: #b45309; color: #fff; box-shadow: 0 5px 14px rgba(180,83,9,.2);
+    }
+    .balance-update-btn:disabled { opacity: .72; cursor: wait; }
     .btn-success { background: var(--success); color: #fff; }
     .btn-success:hover { opacity: 0.9; }
     .btn-danger { background: var(--danger); color: #fff; }
@@ -652,12 +664,12 @@
         <div class="input-row">
           <label for="bankInput"><strong>ব্যাংক অ্যাকাউন্টে জমা (৳):</strong></label>
           <input type="number" id="bankInput" />
-          <button class="btn-primary admin-only hidden" onclick="updateBankBalance()">আপডেট করুন</button>
+          <button id="updateBankBalanceBtn" class="btn-primary admin-only hidden balance-update-btn" onclick="updateBankBalance()">🏦 আপডেট করুন</button>
         </div>
         <div class="input-row">
           <label for="treasurerCashInput"><strong>কোষাধ্যক্ষের হাতে প্রকৃত নগদ (৳):</strong></label>
           <input type="number" id="treasurerCashInput" min="0" />
-          <button class="btn-primary admin-only hidden" onclick="updateTreasurerCash()">ক্যাশ আপডেট</button>
+          <button id="updateTreasurerCashBtn" class="btn-primary admin-only hidden balance-update-btn" onclick="updateTreasurerCash()">💵 ক্যাশ আপডেট</button>
         </div>
         <div style="margin-top:14px;padding:12px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px">
@@ -1882,10 +1894,62 @@
     `).join('');
   }
 
-  window.updateBankBalance = function() {
+  const balanceUpdateConfirmations = Object.create(null);
+  function resetBalanceUpdateButton(kind) {
+    const config = kind === 'bank'
+      ? { id:'updateBankBalanceBtn', label:'🏦 আপডেট করুন' }
+      : { id:'updateTreasurerCashBtn', label:'💵 ক্যাশ আপডেট' };
+    const button = document.getElementById(config.id);
+    if (!button) return;
+    const pending = balanceUpdateConfirmations[kind];
+    if (pending && pending.timer) clearTimeout(pending.timer);
+    delete balanceUpdateConfirmations[kind];
+    button.disabled = false;
+    button.classList.remove('confirm-pending');
+    button.textContent = config.label;
+  }
+
+  function requireSecondBalanceClick(kind, value) {
+    const config = kind === 'bank'
+      ? { id:'updateBankBalanceBtn', label:'🏦 আপডেট করুন' }
+      : { id:'updateTreasurerCashBtn', label:'💵 ক্যাশ আপডেট' };
+    const button = document.getElementById(config.id);
+    const current = balanceUpdateConfirmations[kind];
+    if (current && current.value === value) {
+      clearTimeout(current.timer);
+      delete balanceUpdateConfirmations[kind];
+      if (button) {
+        button.classList.remove('confirm-pending');
+        button.textContent = config.label;
+      }
+      return true;
+    }
+    if (current && current.timer) clearTimeout(current.timer);
+    if (button) {
+      button.classList.add('confirm-pending');
+      button.textContent = '✓ নিশ্চিত করতে আবার চাপুন';
+    }
+    const timer = setTimeout(() => resetBalanceUpdateButton(kind), 8000);
+    balanceUpdateConfirmations[kind] = { value, timer };
+    return false;
+  }
+
+  window.updateBankBalance = async function() {
     if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ব্যাংক ব্যালেন্স আপডেট করতে পারেন।');
-    appData.bankBalance = Number(document.getElementById('bankInput').value || 0);
-    saveData();
+    const raw = document.getElementById('bankInput').value.trim();
+    const value = Number(raw);
+    if (raw === '' || !Number.isFinite(value) || value < 0) return alert('ব্যাংক অ্যাকাউন্টে জমার সঠিক অঙ্ক লিখুন।');
+    if (!requireSecondBalanceClick('bank', value)) return;
+    const button = document.getElementById('updateBankBalanceBtn');
+    const previous = Number(appData.bankBalance || 0);
+    if (button) { button.disabled = true; button.textContent = 'সংরক্ষণ হচ্ছে…'; }
+    appData.bankBalance = value;
+    try {
+      const saved = await saveData();
+      if (!saved) { appData.bankBalance = previous; renderAll(); }
+    } finally {
+      resetBalanceUpdateButton('bank');
+    }
   };
 
 
@@ -1981,12 +2045,22 @@
     if(await saveData()) document.getElementById('officeBillPaymentAmount').value='';
   };
 
-  window.updateTreasurerCash = function() {
+  window.updateTreasurerCash = async function() {
     if (session.role !== 'admin' || !secureReady) return alert('শুধুমাত্র সংযুক্ত অ্যাডমিন ক্যাশ আপডেট করতে পারেন।');
-    const value = document.getElementById('treasurerCashInput').value;
-    if (value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0) return alert('কোষাধ্যক্ষের হাতে থাকা প্রকৃত নগদ অঙ্ক লিখুন।');
-    appData.treasurerCash = Number(value);
-    saveData();
+    const raw = document.getElementById('treasurerCashInput').value.trim();
+    const value = Number(raw);
+    if (raw === '' || !Number.isFinite(value) || value < 0) return alert('কোষাধ্যক্ষের হাতে থাকা প্রকৃত নগদ অঙ্ক লিখুন।');
+    if (!requireSecondBalanceClick('cash', value)) return;
+    const button = document.getElementById('updateTreasurerCashBtn');
+    const previous = appData.treasurerCash;
+    if (button) { button.disabled = true; button.textContent = 'সংরক্ষণ হচ্ছে…'; }
+    appData.treasurerCash = value;
+    try {
+      const saved = await saveData();
+      if (!saved) { appData.treasurerCash = previous; renderAll(); }
+    } finally {
+      resetBalanceUpdateButton('cash');
+    }
   };
 
   window.renderMembers = function() {
