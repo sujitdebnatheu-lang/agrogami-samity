@@ -694,20 +694,20 @@
         <div class="input-row"><label for="officeRentInput">অফিস ভাড়া (৳):</label><input id="officeRentInput" type="number" min="0" step="0.01" value="0" /></div>
         <div class="input-row"><label for="officeElectricityInput">বিদ্যুৎ বিল (৳):</label><input id="officeElectricityInput" type="number" min="0" step="0.01" value="0" /></div>
         <div class="input-row"><label for="officeOtherInput">অন্যান্য অফিস খরচ (৳):</label><input id="officeOtherInput" type="number" min="0" step="0.01" value="0" /></div>
-        <button class="btn-primary" onclick="addOfficeBill()">মাসের বিল যোগ করুন</button>
+        <button id="addOfficeBillBtn" class="btn-primary balance-update-btn" onclick="addOfficeBill()">🏢 মাসের বিল যোগ করুন</button>
         <hr style="margin:16px 0;border:0;border-top:1px solid var(--border)" />
         <h4>সদস্যের কাছ থেকে অফিস খরচ আদায়</h4>
         <div class="input-row"><label for="officePaymentMember">সদস্য:</label><select id="officePaymentMember"></select></div>
         <div class="input-row"><label for="officePaymentAmount">আদায়ের টাকা (৳):</label><input id="officePaymentAmount" type="number" min="0.01" step="0.01" /></div>
         <div class="input-row"><label for="officePaymentDate">আদায়ের তারিখ:</label><input id="officePaymentDate" type="date" /></div>
-        <button class="btn-primary" onclick="addOfficePayment()">অফিস খরচ আদায় জমা করুন</button>
+        <button id="addOfficePaymentBtn" class="btn-primary balance-update-btn" onclick="addOfficePayment()">💰 অফিস খরচ আদায় জমা করুন</button>
         <hr style="margin:16px 0;border:0;border-top:1px solid var(--border)" />
         <h4>বাস্তবে অফিস বিল পরিশোধের রেকর্ড</h4>
         <div class="input-row"><label for="officeBillPaymentMonth">কোন মাসের বিল:</label><select id="officeBillPaymentMonth"></select></div>
         <div class="input-row"><label for="officeBillPaymentAmount">পরিশোধিত টাকা (৳):</label><input id="officeBillPaymentAmount" type="number" min="0.01" step="0.01" /></div>
         <div class="input-row"><label for="officeBillPaymentDate">পরিশোধের তারিখ:</label><input id="officeBillPaymentDate" type="date" /></div>
         <div class="input-row"><label for="officeBillPaymentSource">কোন হিসাব থেকে:</label><select id="officeBillPaymentSource"><option value="cash">কোষাধ্যক্ষের নগদ</option><option value="bank">ব্যাংক</option></select></div>
-        <button class="btn-primary" onclick="addOfficeBillPayment()">বিল পরিশোধ রেকর্ড করুন</button>
+        <button id="addOfficeBillPaymentBtn" class="btn-primary balance-update-btn" onclick="addOfficeBillPayment()">🧾 বিল পরিশোধ রেকর্ড করুন</button>
         <p style="font-size:0.82rem;color:var(--muted)">এই রেকর্ড হিসাবের জন্য। ব্যাংক ও ক্যাশের বর্তমান স্থিতি আলাদা ঘরে প্রকৃত অঙ্ক অনুযায়ী আপডেট করবেন; এখানে রেকর্ড করলে স্থিতি নিজে থেকে বদলাবে না।</p>
         <div id="officeLedgerSummary" style="margin-top:14px;font-size:0.9rem;line-height:1.7"></div>
       </div>
@@ -933,7 +933,7 @@
     </div>
     <div class="modal-actions">
       <button class="btn-light" style="color:#333;border-color:#ccc" onclick="closeModal('vehicleModal')">বাতিল</button>
-      <button class="btn-success" onclick="saveVehicleEntry()">যোগ করুন</button>
+      <button id="saveVehicleEntryBtn" class="btn-success balance-update-btn" onclick="saveVehicleEntry()">🚚 হিসাব যোগ করুন</button>
     </div>
   </div>
 </div>
@@ -1222,7 +1222,7 @@
     const due=Math.max(0,appData.expectedPerMember-getMemberPaid(member));
     if(!Number.isFinite(amount)||amount<=0||amount>due)return alert('টাকার পরিমাণ সঠিক দিন। এটি আপনার বর্তমান চাঁদা বকেয়ার বেশি হতে পারবে না।');
     if(!transactionId||transactionId.length<3||!paymentDate)return alert('লেনদেন নম্বর/জমার বিবরণ এবং তারিখ দিন।');
-    const btn=document.getElementById('paymentSubmitBtn');btn.disabled=true;
+    const btn=document.getElementById('paymentSubmitBtn');\n    if(!requireSecondActionClick('member-payment-request','paymentSubmitBtn','জমার অনুরোধ পাঠান',JSON.stringify([amount,method,transactionId,paymentDate])))return;\n    btn.disabled=true;
     try{
       const newRef=push(ref(db,'/'+ROOT_PATH+'/paymentRequests/'+session.uid));
       await set(newRef,{memberId:Number(session.memberId),memberName:member?.name||'',amount,method,transactionId,paymentDate,status:'pending',submittedAt:Date.now()});
@@ -1235,7 +1235,7 @@
     if(session.role!=='admin'||!secureReady)return alert('শুধু অ্যাডমিন এই কাজ করতে পারবেন।');
     const requestRef=ref(db,'/'+ROOT_PATH+'/paymentRequests/'+uid+'/'+requestId);
     if(!approve){
-      const reason=prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক):')||'';
+      const enteredReason=prompt('বাতিলের কারণ লিখুন (ঐচ্ছিক):');\n      if(enteredReason===null)return;\n      const reason=enteredReason||'';
       try{await update(requestRef,{status:'rejected',rejectionReason:reason,reviewedAt:Date.now()});}
       catch(_){alert('অনুরোধ বাতিল করা যায়নি।');}
       return;
@@ -1895,6 +1895,28 @@
   }
 
   const balanceUpdateConfirmations = Object.create(null);
+  // উচ্চ-ঝুঁকির ডেটা পরিবর্তনকারী বাটনে একই ইনপুটসহ ৮ সেকেন্ডের মধ্যে দ্বিতীয় চাপ আবশ্যক।
+  function requireSecondActionClick(key, buttonId, normalLabel, signature) {
+    const button = document.getElementById(buttonId);
+    const current = balanceUpdateConfirmations[key];
+    if (current && current.signature === signature) {
+      clearTimeout(current.timer);
+      delete balanceUpdateConfirmations[key];
+      if (button) { button.classList.remove('confirm-pending'); button.textContent = normalLabel; }
+      return true;
+    }
+    if (current && current.timer) clearTimeout(current.timer);
+    if (button) { button.classList.add('confirm-pending'); button.textContent = '✓ নিশ্চিত করতে আবার চাপুন'; }
+    const timer = setTimeout(() => {
+      const pending = balanceUpdateConfirmations[key];
+      if (pending && pending.signature === signature) {
+        delete balanceUpdateConfirmations[key];
+        if (button) { button.classList.remove('confirm-pending'); button.textContent = normalLabel; }
+      }
+    }, 8000);
+    balanceUpdateConfirmations[key] = { signature, timer };
+    return false;
+  }
   function resetBalanceUpdateButton(kind) {
     const config = kind === 'bank'
       ? { id:'updateBankBalanceBtn', label:'🏦 আপডেট করুন' }
@@ -2004,7 +2026,7 @@
     if (!appData.members.length) return alert('সদস্য তালিকা পাওয়া যায়নি।');
     if (![rent,electricity,other].every(v=>Number.isFinite(v)&&v>=0) || rent+electricity+other<=0) return alert('বিলের সঠিক অঙ্ক লিখুন।');
     if (appData.officeBills.some(b=>String(b.month).trim().toLowerCase()===month.toLowerCase())) return alert('এই মাসের বিল আগে যোগ করা হয়েছে।');
-    const ids=appData.members.map(m=>Number(m.id));
+    if (!requireSecondActionClick('office-bill', 'addOfficeBillBtn', '🏢 মাসের বিল যোগ করুন', JSON.stringify([month,rent,electricity,other]))) return;\n    const ids=appData.members.map(m=>Number(m.id));
     const totalPaisa=Math.round((rent+electricity+other)*100);
     const base=Math.floor(totalPaisa/ids.length), remainder=totalPaisa%ids.length;
     const memberShares={};
@@ -2026,7 +2048,7 @@
     const member=appData.members.find(m=>Number(m.id)===memberId);
     if (!member || !Number.isFinite(amount) || amount<=0 || !date) return alert('সদস্য, আদায়ের টাকা ও তারিখ সঠিকভাবে দিন।');
     if (amount>getOfficeDueForMember(member)) return alert('আদায়ের টাকা সদস্যের বর্তমান অফিস খরচ বকেয়ার চেয়ে বেশি হতে পারবে না।');
-    appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
+    if (!requireSecondActionClick('office-payment', 'addOfficePaymentBtn', '💰 অফিস খরচ আদায় জমা করুন', JSON.stringify([memberId,amount,date]))) return;\n    appData.officePayments.push({memberId,memberName:member.name,amount:Math.round(amount*100)/100,date,createdAt:new Date().toISOString()});
     if (await saveData()) document.getElementById('officePaymentAmount').value='';
   };
 
@@ -2041,7 +2063,7 @@
     if(!bill||!Number.isFinite(amount)||amount<=0||!date) return alert('মাস, পরিশোধিত টাকা ও তারিখ সঠিকভাবে দিন।');
     const paid=appData.officeBillPayments.filter(p=>p.month===month).reduce((sum,p)=>sum+Number(p.amount||0),0);
     if(amount>Number(bill.total||0)-paid+0.001) return alert('এই মাসের বাকি বিলের চেয়ে বেশি টাকা দেখানো যাবে না।');
-    appData.officeBillPayments.push({month,amount:Math.round(amount*100)/100,date,source,createdAt:new Date().toISOString()});
+    if (!requireSecondActionClick('office-bill-payment', 'addOfficeBillPaymentBtn', '🧾 বিল পরিশোধ রেকর্ড করুন', JSON.stringify([month,amount,date,source]))) return;\n    appData.officeBillPayments.push({month,amount:Math.round(amount*100)/100,date,source,createdAt:new Date().toISOString()});
     if(await saveData()) document.getElementById('officeBillPaymentAmount').value='';
   };
 
@@ -2493,7 +2515,7 @@
       return alert('কোষাধ্যক্ষের প্রারম্ভিক ক্যাশ এখনো দেওয়া হয়নি। আগে ড্যাশবোর্ডে প্রকৃত ক্যাশ আপডেট করুন; তারপর গাড়ির হিসাব যোগ করুন।');
     }
 
-    const previousBank = Number(appData.bankBalance || 0);
+    if (!requireSecondActionClick('vehicle-entry', 'saveVehicleEntryBtn', '🚚 হিসাব যোগ করুন', JSON.stringify([month,amounts,document.getElementById('vDesc').value,document.getElementById('vEntries').value]))) return;\n    const previousBank = Number(appData.bankBalance || 0);
     const previousCash = appData.treasurerCash;
     const log = {
       month,
