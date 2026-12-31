@@ -2633,6 +2633,10 @@
     if (session.role !== 'admin' || !secureReady) return alert('ব্যাকআপ শুধু সংযুক্ত অ্যাডমিন রিস্টোর করতে পারবেন।');
     const file = event.target.files[0];
     if (!file) return;
+    if (!confirm('সতর্কতা: এই ব্যাকআপ রিস্টোর করলে অ্যাপের বর্তমান তথ্য প্রতিস্থাপিত হবে। আগে বর্তমান ডেটার আলাদা ব্যাকআপ আছে কি না নিশ্চিত করুন। আপনি কি নিশ্চিতভাবে এগোতে চান?')) {
+      event.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async e => {
       try {
